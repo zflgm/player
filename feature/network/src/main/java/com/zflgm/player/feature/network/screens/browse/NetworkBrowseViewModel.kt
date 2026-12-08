@@ -174,7 +174,7 @@ class NetworkBrowseViewModel(
                 stateInternal.update {
                     it.copy(
                         isLoading = false,
-                        error = NetworkBrowseError("Connection not found"),
+                        error = NetworkBrowseError(systemService.getString(R.string.connection_not_found)),
                     )
                 }
                 return@launch
@@ -309,6 +309,7 @@ class NetworkBrowseViewModel(
         snapshotJob = viewModelScope.launch {
             val source = NetworkUri.snapshotSource(conn, folderPath, recursive)
             val playlistId = targetId ?: playlistRepository.createNetworkSnapshot(name, source)
+            if (targetId != null) playlistRepository.addNetworkSource(playlistId, source)
             // Snapshots append through their scan entry point; curated lists take plain items.
             val targetIsSnapshot = targetId != null &&
                 playlistRepository.getPlaylist(playlistId)?.type == PlaylistType.NETWORK

@@ -7,13 +7,16 @@ import com.zflgm.player.core.data.repository.fake.FakeMediaRepository
 import com.zflgm.player.core.domain.ObservePlaylistUseCase
 import com.zflgm.player.core.media.network.DefaultNetworkDirectoryScanner
 import com.zflgm.player.core.media.network.NetworkClientFactory
+import com.zflgm.player.core.media.network.NetworkConnectionResolver
 import com.zflgm.player.core.media.network.NetworkUri
+import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
 import com.zflgm.player.core.model.NetworkProtocol
 import com.zflgm.player.core.model.PlaylistItemRecord
 import com.zflgm.player.core.model.PlaylistItemSortMode
 import com.zflgm.player.core.model.PlaylistRecord
+import com.zflgm.player.core.model.PlaylistSummary
 import com.zflgm.player.core.model.PlaylistSnapshotDiff
 import com.zflgm.player.core.model.PlaylistType
 import com.zflgm.player.core.model.Video
@@ -120,6 +123,158 @@ class PlaylistDetailViewModelTest {
     }
 
     @Test
+    fun networkAddSheetListsVideoFilesAlongsideFolders() = runTest(dispatcher) {
+        val connection = snapshotConnection()
+        val client = FakeNetworkClient(
+            filesByPath = mapOf(
+                "" to listOf(
+                    NetworkFile("Series", "Series", isDirectory = true),
+                    NetworkFile("Clip.mp4", "Clip.mp4", isDirectory = false),
+                    NetworkFile("notes.txt", "notes.txt", isDirectory = false),
+                ),
+            ),
+        )
+        val viewModel = viewModel(connection = connection, client = client)
+        runCurrent()
+
+        viewModel.onAction(PlaylistDetailUiAction.OnShowAddSheet)
+        viewModel.onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK))
+        viewModel.onAction(PlaylistDetailUiAction.OnOpenAddConnection(connection))
+        advanceUntilIdle()
+
+        val browse = viewModel.state.value.addBrowse ?: error("Browse state missing")
+        assertEquals(listOf("Series"), browse.folders.map { it.name })
+        assertEquals(listOf("Clip.mp4"), browse.files.map { it.name })
+    }
+
+    @Test
+    fun addSheetSkipsVideosAlreadyInThePlaylist() = runTest(dispatcher) {
+        val existing = "content://media/external/video/1"
+        val fresh = "content://media/external/video/2"
+        repository.playlist.value = PlaylistRecord(
+            id = 7,
+            name = "Local list",
+            type = PlaylistType.LOCAL,
+            source = null,
+            items = listOf(PlaylistItemRecord(position = 0, uri = existing)),
+            lastRefreshedAt = null,
+        )
+        mediaRepository.videos += listOf(libraryVideo(existing), libraryVideo(fresh))
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onAction(PlaylistDetailUiAction.OnShowAddSheet)
+        viewModel.onAction(PlaylistDetailUiAction.OnToggleAddVideo(existing))
+        viewModel.onAction(PlaylistDetailUiAction.OnToggleAddVideo(fresh))
+        viewModel.onAction(PlaylistDetailUiAction.OnConfirmAddLocal)
+        advanceUntilIdle()
+
+        assertEquals(listOf(fresh), repository.videoAdds.single().second)
+    }
+
+    @Test
+    fun undoRestoresDeletedRowsAndTheirOrder() = runTest(dispatcher) {
+        val connection = snapshotConnection()
+        val first = "smb://nas/Media/Series/A.mp4?cid=3"
+        val second = "smb://nas/Media/Series/B.mp4?cid=3"
+        repository.playlist.value = PlaylistRecord(
+            id = 7,
+            name = "Series",
+            type = PlaylistType.NETWORK,
+            source = NetworkUri.snapshotSource(connection, "Series", false),
+            items = listOf(
+                PlaylistItemRecord(position = 0, uri = first),
+                PlaylistItemRecord(position = 1, uri = second),
+            ),
+            lastRefreshedAt = null,
+        )
+        val viewModel = viewModel(connection = connection)
+        runCurrent()
+
+        viewModel.onAction(PlaylistDetailUiAction.OnToggleManageMode)
+        viewModel.onAction(PlaylistDetailUiAction.OnToggleSelectedItem(first))
+        viewModel.onAction(PlaylistDetailUiAction.OnDeleteSelected)
+        advanceUntilIdle()
+        viewModel.onAction(PlaylistDetailUiAction.OnUndo)
+        advanceUntilIdle()
+
+        assertEquals(listOf(first), repository.videoAdds.single().second)
+        assertEquals(listOf(first, second), repository.orderReplacements.last())
+    }
+
+    @Test
+    fun undoRestoresThePreviousOrderAfterDragSort() = runTest(dispatcher) {
+        val connection = snapshotConnection()
+        val first = "smb://nas/Media/Series/A.mp4?cid=3"
+        val second = "smb://nas/Media/Series/B.mp4?cid=3"
+        repository.playlist.value = PlaylistRecord(
+            id = 7,
+            name = "Series",
+            type = PlaylistType.NETWORK,
+            source = NetworkUri.snapshotSource(connection, "Series", false),
+            items = listOf(
+                PlaylistItemRecord(position = 0, uri = first),
+                PlaylistItemRecord(position = 1, uri = second),
+            ),
+            lastRefreshedAt = null,
+        )
+        val viewModel = viewModel(connection = connection)
+        runCurrent()
+
+        viewModel.onAction(PlaylistDetailUiAction.ReplaceOrder(listOf(second, first)))
+        advanceUntilIdle()
+        viewModel.onAction(PlaylistDetailUiAction.OnUndo)
+        advanceUntilIdle()
+
+        assertEquals(listOf(listOf(second, first), listOf(first, second)), repository.orderReplacements)
+    }
+
+    @Test
+    fun exportM3UIncludesHeaderMetadataAndEveryUri() = runTest(dispatcher) {
+        var exported: Pair<String, String>? = null
+        val connection = snapshotConnection()
+        repository.playlist.value = snapshotRecord(NetworkUri.snapshotSource(connection, "Series", false))
+        val viewModel = viewModel(connection = connection)
+        // Output is a mutable injected var on the ViewModel.
+        viewModel.output = PlaylistDetailViewModel.Output(
+            navigateUp = {},
+            playPlaylist = { _, _ -> },
+            exportPlaylist = { name, content -> exported = name to content },
+        )
+        runCurrent()
+
+        viewModel.onAction(PlaylistDetailUiAction.ExportM3U)
+
+        assertEquals("Series snapshot", exported?.first)
+        val lines = exported?.second.orEmpty().lines()
+        assertEquals("#EXTM3U", lines.first())
+        assertTrue(lines.contains("#PLAYLIST:Series snapshot"))
+        assertTrue(lines.contains("smb://nas/Media/Series/Deleted.mp4?cid=3"))
+        assertTrue(lines.contains("smb://nas/Media/Series/Second.mp4?cid=3"))
+    }
+
+    @Test
+    fun manageModeDeletesTheSelectedRowsInOneBatch() = runTest(dispatcher) {
+        val connection = snapshotConnection()
+        repository.playlist.value = snapshotRecord(NetworkUri.snapshotSource(connection, "Series", false))
+        val viewModel = viewModel(connection = connection)
+        runCurrent()
+
+        viewModel.onAction(PlaylistDetailUiAction.OnToggleManageMode)
+        viewModel.onAction(PlaylistDetailUiAction.OnToggleSelectedItem("smb://nas/Media/Series/Deleted.mp4?cid=3"))
+        viewModel.onAction(PlaylistDetailUiAction.OnDeleteSelected)
+        advanceUntilIdle()
+
+        assertEquals(1, repository.removedVideoBatches.size)
+        assertEquals(7L, repository.removedVideoBatches.single().first)
+        assertEquals(
+            listOf("smb://nas/Media/Series/Deleted.mp4?cid=3"),
+            repository.removedVideoBatches.single().second,
+        )
+        assertEquals(false, viewModel.state.value.isManaging)
+    }
+
+    @Test
     fun networkRefreshReScansTheSnapshotFolderAndReportsTheDiff() = runTest(dispatcher) {
         val connection = snapshotConnection()
         val source = NetworkUri.snapshotSource(connection, "Media/Series", recursive = false)
@@ -148,7 +303,7 @@ class PlaylistDetailViewModelTest {
                     NetworkUri.build(connection, "Media/Series/b.mkv").toString(),
                 ),
             ),
-            repository.snapshotRefreshes,
+            repository.snapshotRefreshes.map { it.first to it.second },
         )
         assertTrue(repository.replacementCalls.isEmpty())
         assertEquals(1, client.disconnects)
@@ -194,6 +349,40 @@ class PlaylistDetailViewModelTest {
     }
 
     @Test
+    fun networkRefreshReScansEveryLinkedSourceFolder() = runTest(dispatcher) {
+        val connection = snapshotConnection()
+        val first = NetworkUri.snapshotSource(connection, "Series", recursive = false)
+        val second = NetworkUri.snapshotSource(connection, "Movies", recursive = false)
+        repository.playlist.value = snapshotRecord(first)
+        repository.addNetworkSource(7, second)
+        val client = FakeNetworkClient(
+            filesByPath = mapOf(
+                "Series" to listOf(
+                    NetworkFile("Episode.mp4", "Series/Episode.mp4", isDirectory = false),
+                ),
+                "Movies" to listOf(
+                    NetworkFile("Film.mp4", "Movies/Film.mp4", isDirectory = false),
+                ),
+            ),
+        )
+        val viewModel = viewModel(connection = connection, client = client)
+        runCurrent()
+
+        viewModel.onAction(PlaylistDetailUiAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                NetworkUri.build(connection, "Series/Episode.mp4").toString(),
+                NetworkUri.build(connection, "Movies/Film.mp4").toString(),
+            ),
+            repository.snapshotRefreshes.single().second,
+        )
+        assertEquals(listOf(first, second), repository.snapshotRefreshes.single().third)
+        assertEquals(1, client.disconnects)
+    }
+
+    @Test
     fun networkRefreshWithoutItsConnectionSkipsTheScan() = runTest(dispatcher) {
         repository.playlist.value = snapshotRecord("smb://nas/Media/Series?cid=3&subdirs=false")
         val client = FakeNetworkClient(emptyMap())
@@ -205,7 +394,7 @@ class PlaylistDetailViewModelTest {
 
         assertTrue(repository.snapshotRefreshes.isEmpty())
         assertEquals(0, client.disconnects)
-        assertEquals(listOf("Snapshot connection no longer exists"), systemService.toasts)
+        assertEquals(listOf("string-${R.string.snapshot_connection_gone}"), systemService.toasts)
     }
 
     @Test
@@ -342,6 +531,10 @@ class PlaylistDetailViewModelTest {
         m3uParser = M3UParser(context, Dispatchers.Unconfined),
         networkConnectionRepository = FakeNetworkConnectionRepository(listOfNotNull(connection)),
         clientFactory = NetworkClientFactory { client },
+        networkSessions = NetworkSessions(
+            resolver = NetworkConnectionResolver { connection },
+            clientFactory = NetworkClientFactory { client },
+        ),
         directoryScanner = DefaultNetworkDirectoryScanner(),
         systemService = systemService,
         input = PlaylistDetailViewModel.Input(7),

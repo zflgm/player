@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.designsystem.NextIcons
 
@@ -107,10 +108,12 @@ private fun LocalAddContent(
                     SectionHeader(stringResource(R.string.folders))
                 }
                 items(state.addFolders, key = { "folder:${it.path}" }) { folder ->
-                    val allSelected = folder.videoUris.isNotEmpty() &&
-                        folder.videoUris.all { it in state.addSelection }
+                    val selectable = folder.videoUris.filterNot { it in state.existingUris }
+                    val allSelected = selectable.isNotEmpty() && selectable.all { it in state.addSelection }
+                    val alreadyAdded = folder.videoUris.isNotEmpty() && selectable.isEmpty()
                     AddRow(
                         selected = allSelected,
+                        alreadyAdded = alreadyAdded,
                         onClick = { onAction(PlaylistDetailUiAction.OnToggleAddFolder(folder)) },
                         leading = {
                             Icon(imageVector = NextIcons.Folder, contentDescription = null)
@@ -126,6 +129,7 @@ private fun LocalAddContent(
             items(state.addLocalVideos, key = { "video:${it.uriString}" }) { video ->
                 AddRow(
                     selected = video.uriString in state.addSelection,
+                    alreadyAdded = video.uriString in state.existingUris,
                     onClick = { onAction(PlaylistDetailUiAction.OnToggleAddVideo(video.uriString)) },
                     leading = null,
                     title = video.displayName,
@@ -152,6 +156,9 @@ private fun NetworkAddContent(
     onAction: (PlaylistDetailUiAction) -> Unit,
 ) {
     val browse = state.addBrowse
+    val connection = browse?.let { current ->
+        state.addConnections.firstOrNull { it.id == current.connectionId }
+    }
     if (browse == null) {
         if (state.addConnections.isEmpty()) {
             Text(
@@ -200,14 +207,38 @@ private fun NetworkAddContent(
                 modifier = Modifier.weight(1f),
             )
         }
-        Button(
-            onClick = { onAction(PlaylistDetailUiAction.OnAddCurrentFolder) },
-            enabled = !browse.isLoading && !state.isAddingItems && !state.updateActionState.isRunning,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.add_this_folder_recursive))
+            Checkbox(
+                checked = browse.recursive,
+                onCheckedChange = { onAction(PlaylistDetailUiAction.OnToggleAddRecursive) },
+            )
+            Text(
+                text = stringResource(R.string.add_this_folder_recursive),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = { onAction(PlaylistDetailUiAction.OnAddCurrentFolder) },
+                enabled = !browse.isLoading && !state.isAddingItems && !state.updateActionState.isRunning,
+            ) {
+                Text(stringResource(R.string.add))
+            }
+        }
+        if (browse.selectedFiles.isNotEmpty()) {
+            Button(
+                onClick = { onAction(PlaylistDetailUiAction.OnConfirmAddNetworkFiles) },
+                enabled = !state.isAddingItems && !state.updateActionState.isRunning,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(stringResource(R.string.add_selected_to_playlist, browse.selectedFiles.size))
+            }
         }
         when {
             browse.isLoading || state.isAddingItems -> {
@@ -255,6 +286,17 @@ private fun NetworkAddContent(
                             subtitle = null,
                         )
                     }
+                    items(browse.files, key = { "file:${it.path}" }) { file ->
+                        val fileUri = connection?.let { NetworkUri.build(it, file.path).toString() }
+                        AddRow(
+                            selected = file.path in browse.selectedFiles,
+                            alreadyAdded = fileUri != null && fileUri in state.existingUris,
+                            onClick = { onAction(PlaylistDetailUiAction.OnToggleAddNetworkFile(file)) },
+                            leading = null,
+                            title = file.name,
+                            subtitle = null,
+                        )
+                    }
                 }
             }
         }
@@ -274,6 +316,7 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun AddRow(
     selected: Boolean,
+    alreadyAdded: Boolean = false,
     onClick: () -> Unit,
     leading: (@Composable () -> Unit)?,
     title: String,
@@ -283,10 +326,14 @@ private fun AddRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = !alreadyAdded, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
-        Checkbox(checked = selected, onCheckedChange = { onClick() })
+        Checkbox(
+            checked = selected,
+            onCheckedChange = { if (!alreadyAdded) onClick() },
+            enabled = !alreadyAdded,
+        )
         if (leading != null) {
             leading()
             Spacer(Modifier.size(12.dp))
@@ -297,7 +344,14 @@ private fun AddRow(
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
             )
-            if (subtitle != null) {
+            if (alreadyAdded) {
+                Text(
+                    text = stringResource(R.string.already_added),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            } else if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,

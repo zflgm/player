@@ -35,9 +35,9 @@ class NetworkSessions(
 ) {
     private val mutex = Mutex()
 
-    /** Access-ordered LRU keyed by connection id; eviction disconnects the dropped client. */
-    private val clients = object : LinkedHashMap<Long, NetworkClient>(4, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, NetworkClient>): Boolean {
+    /** Access-ordered LRU keyed by connection identity; eviction disconnects the dropped client. */
+    private val clients = object : LinkedHashMap<String, NetworkClient>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, NetworkClient>): Boolean {
             if (size <= MAX_POOLED_CONNECTIONS) return false
             disconnectDetached(eldest.value)
             return true
@@ -72,16 +72,36 @@ class NetworkSessions(
     }
 
     private suspend fun clientFor(connection: NetworkConnection): NetworkClient {
-        clients[connection.id]?.let { existing ->
+        val key = keyOf(connection)
+        clients[key]?.let { existing ->
             if (!existing.isConnected()) existing.connect().getOrThrow()
             return existing
         }
 
         val fresh = clientFactory.create(connection)
         fresh.connect().getOrThrow()
-        clients[connection.id] = fresh
+        clients[key] = fresh
         return fresh
     }
+
+    /**
+     * Ad-hoc connections all carry id 0, so keying the pool by id alone would reuse one client
+     * across different servers. Saved connections keep their stable row id as the key.
+     */
+    private fun keyOf(connection: NetworkConnection): String =
+        if (connection.id > 0L) {
+            "saved:${connection.id}"
+        } else {
+            listOf(
+                connection.protocol.name,
+                connection.host,
+                connection.port?.toString().orEmpty(),
+                connection.username,
+                connection.path,
+                connection.useHttps.toString(),
+                connection.hostKeyFingerprint,
+            ).joinToString("|")
+        }
 
     private fun disconnectDetached(client: NetworkClient) {
         CoroutineScope(Dispatchers.IO).launch { runCatching { client.disconnect() } }

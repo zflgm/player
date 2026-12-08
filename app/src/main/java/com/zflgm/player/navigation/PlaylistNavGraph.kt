@@ -30,6 +30,14 @@ fun EntryProviderScope<NavKey>.playlistNavGraph(
                 startUri = startUri,
             )
         },
+        onExportPlaylist = { name, content ->
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, name)
+                putExtra(Intent.EXTRA_TEXT, content)
+            }
+            context.startActivity(Intent.createChooser(intent, name))
+        },
     )
 }
 

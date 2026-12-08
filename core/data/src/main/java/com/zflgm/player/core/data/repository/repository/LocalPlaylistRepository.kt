@@ -81,10 +81,12 @@ class LocalPlaylistRepository(
     override suspend fun refreshNetworkSnapshot(
         playlistId: Long,
         discoveredUris: List<String>,
+        sources: List<String>,
     ): PlaylistSnapshotDiff {
         val diff = playlistDao.applySnapshot(
             playlistId = playlistId,
             discoveredUris = discoveredUris.distinct(),
+            sources = sources.distinct(),
             refreshedAt = System.currentTimeMillis(),
         )
         return PlaylistSnapshotDiff(added = diff.added, removed = diff.removed)
@@ -106,6 +108,11 @@ class LocalPlaylistRepository(
     override suspend fun removeVideo(playlistId: Long, videoUri: String) {
         playlistDao.requireEditablePlaylist(playlistId)
         playlistDao.removeItem(playlistId, videoUri)
+    }
+
+    override suspend fun removeVideos(playlistId: Long, videoUris: List<String>) {
+        playlistDao.requireEditablePlaylist(playlistId)
+        playlistDao.removeItems(playlistId, videoUris)
     }
 
     override suspend fun replaceOrder(playlistId: Long, orderedUris: List<String>) {

@@ -334,6 +334,7 @@ class ItemDragBackdropTest {
         composeRule.setContent {
             val density = LocalDensity.current
             PlayerTheme(darkTheme = true, dynamicColor = false) {
+                panelTone = MaterialTheme.colorScheme.surfaceVariant
                 BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag(TEST_SPACE_TAG)) {
                     val frameHeight = with(density) { maxHeight.toPx() }
                     ItemDragBackdrop(
@@ -361,8 +362,12 @@ class ItemDragBackdropTest {
         )
     }
 
+    /** The tone the panel paints with, read from the theme under test instead of a pinned palette value. */
+    private var panelTone: Color = Color.Unspecified
+
     private fun isPanelTone(pixel: Int): Boolean {
-        val tone = Color(0xFF4A4B57)
+        val tone = panelTone
+        if (tone == Color.Unspecified) return false
         return android.graphics.Color.red(pixel) in (tone.red * 255).toInt() - 8..(tone.red * 255).toInt() + 8 &&
             android.graphics.Color.green(pixel) in (tone.green * 255).toInt() - 8..(tone.green * 255).toInt() + 8 &&
             android.graphics.Color.blue(pixel) in (tone.blue * 255).toInt() - 8..(tone.blue * 255).toInt() + 8

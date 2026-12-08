@@ -480,15 +480,18 @@ class PlayerService : MediaSessionService() {
         override fun onConnectAsync(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
-        ): ListenableFuture<MediaSession.ConnectionResult> = Futures.immediateFuture(
-            MediaSession.ConnectionResult.accept(
-                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
-                    .buildUpon()
-                    .addSessionCommands(customCommands)
-                    .build(),
-                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
-            ),
-        )
+        ): ListenableFuture<MediaSession.ConnectionResult> {
+            // System controllers keep ordinary playback control; only this app may issue
+            // custom commands that inject URIs or stop the session.
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+            if (controller.packageName == packageName) commands.addSessionCommands(customCommands)
+            return Futures.immediateFuture(
+                MediaSession.ConnectionResult.accept(
+                    commands.build(),
+                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
+                ),
+            )
+        }
 
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -520,6 +523,9 @@ class PlayerService : MediaSessionService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> = serviceScope.future {
+            if (controller.packageName != packageName) {
+                return@future SessionResult(SessionError.ERROR_BAD_VALUE)
+            }
             val command = CustomCommands.fromSessionCommand(customCommand)
                 ?: return@future SessionResult(SessionError.ERROR_BAD_VALUE)
 
@@ -672,7 +678,7 @@ class PlayerService : MediaSessionService() {
                 }
 
                 CustomCommands.GET_SUBTITLE_SPEED -> {
-                    val subtitleSpeed = mediaSession?.player?.playerSpecificSubtitleSpeed ?: 0f
+                    val subtitleSpeed = mediaSession?.player?.playerSpecificSubtitleSpeed ?: 1f
                     return@future SessionResult(
                         SessionResult.RESULT_SUCCESS,
                         Bundle().apply {

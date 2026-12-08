@@ -1,193 +1,192 @@
 package com.zflgm.player.core.ui.designsystem
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.CompareArrows
-import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.CompareArrows
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AppSettingsAlt
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Audiotrack
+import androidx.compose.material.icons.outlined.BrightnessHigh
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Deselect
+import androidx.compose.material.icons.outlined.DeveloperBoard
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.DoubleArrow
+import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.FilterFrames
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.FlipToBack
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.FontDownload
+import androidx.compose.material.icons.outlined.FormatBold
+import androidx.compose.material.icons.outlined.FormatSize
+import androidx.compose.material.icons.outlined.Headset
+import androidx.compose.material.icons.outlined.HeadsetOff
+import androidx.compose.material.icons.outlined.HideSource
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AppSettingsAlt
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Deselect
-import androidx.compose.material.icons.rounded.DeveloperBoard
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.DoubleArrow
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.FilterFrames
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.FlipToBack
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOff
-import androidx.compose.material.icons.rounded.FontDownload
-import androidx.compose.material.icons.rounded.FormatBold
-import androidx.compose.material.icons.rounded.FormatSize
-import androidx.compose.material.icons.rounded.Headset
-import androidx.compose.material.icons.rounded.HeadsetOff
-import androidx.compose.material.icons.rounded.HideSource
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.LocalMovies
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MiscellaneousServices
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PanToolAlt
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.Pinch
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.PriorityHigh
-import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.ResetTv
-import androidx.compose.material.icons.rounded.ScreenRotationAlt
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SmartButton
-import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Straighten
-import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Swipe
-import androidx.compose.material.icons.rounded.SwipeVertical
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Title
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Update
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LocalMovies
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MiscellaneousServices
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PanToolAlt
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.outlined.Pinch
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.PriorityHigh
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Replay10
+import androidx.compose.material.icons.outlined.ResetTv
+import androidx.compose.material.icons.outlined.ScreenRotationAlt
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.SmartButton
+import androidx.compose.material.icons.outlined.Sort
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Swipe
+import androidx.compose.material.icons.outlined.SwipeVertical
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Title
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Update
 
 object NextIcons {
-    val Add = Icons.Rounded.Add
-    val Appearance = Icons.Rounded.Palette
-    val ArrowBack = Icons.AutoMirrored.Rounded.ArrowBack
-    val ArrowForward = Icons.AutoMirrored.Rounded.ArrowForward
-    val ArrowDownward = Icons.Rounded.ArrowDownward
-    val ArrowUpward = Icons.Rounded.ArrowUpward
-    val Audio = Icons.Rounded.Audiotrack
-    val Background = Icons.Rounded.FlipToBack
-    val Bold = Icons.Rounded.FormatBold
-    val Brightness = Icons.Rounded.BrightnessHigh
-    val Calendar = Icons.Rounded.CalendarMonth
-    val Caption = Icons.Rounded.ClosedCaption
-    val Check = Icons.Rounded.Check
-    val CheckBox = Icons.Rounded.CheckCircle
-    val CheckBoxOutline = Icons.Rounded.RadioButtonUnchecked
-    val Contrast = Icons.Rounded.Contrast
-    val DarkMode = Icons.Rounded.DarkMode
-    val DashBoard = Icons.Rounded.Dashboard
-    val Decoder = Icons.Rounded.DeveloperBoard
-    val Delete = Icons.Rounded.Delete
-    val DoubleTap = Icons.Rounded.DoubleArrow
-    val Edit = Icons.Rounded.Edit
-    val Fast = Icons.Rounded.FastForward
-    val FileOpen = Icons.Rounded.FileOpen
-    val Focus = Icons.Rounded.CenterFocusStrong
-    val Folder = Icons.Rounded.Folder
-    val FolderOff = Icons.Rounded.FolderOff
-    val Font = Icons.Rounded.FontDownload
-    val FontSize = Icons.Rounded.FormatSize
-    val Headset = Icons.Rounded.Headset
-    val HeadsetOff = Icons.Rounded.HeadsetOff
-    val Info = Icons.Rounded.Info
-    val Home = Icons.Rounded.Home
+    val Add = Icons.Outlined.Add
+    val Appearance = Icons.Outlined.Palette
+    val ArrowBack = Icons.AutoMirrored.Outlined.ArrowBack
+    val ArrowForward = Icons.AutoMirrored.Outlined.ArrowForward
+    val ArrowDownward = Icons.Outlined.ArrowDownward
+    val ArrowUpward = Icons.Outlined.ArrowUpward
+    val Audio = Icons.Outlined.Audiotrack
+    val Background = Icons.Outlined.FlipToBack
+    val Bold = Icons.Outlined.FormatBold
+    val Brightness = Icons.Outlined.BrightnessHigh
+    val Calendar = Icons.Outlined.CalendarMonth
+    val Caption = Icons.Outlined.ClosedCaption
+    val Check = Icons.Outlined.Check
+    val CheckBox = Icons.Outlined.CheckCircle
+    val CheckBoxOutline = Icons.Outlined.RadioButtonUnchecked
+    val Contrast = Icons.Outlined.Contrast
+    val DarkMode = Icons.Outlined.DarkMode
+    val DashBoard = Icons.Outlined.Dashboard
+    val Decoder = Icons.Outlined.DeveloperBoard
+    val Delete = Icons.Outlined.Delete
+    val DoubleTap = Icons.Outlined.DoubleArrow
+    val Edit = Icons.Outlined.Edit
+    val Fast = Icons.Outlined.FastForward
+    val FileOpen = Icons.Outlined.FileOpen
+    val Focus = Icons.Outlined.CenterFocusStrong
+    val Folder = Icons.Outlined.Folder
+    val FolderOff = Icons.Outlined.FolderOff
+    val Font = Icons.Outlined.FontDownload
+    val FontSize = Icons.Outlined.FormatSize
+    val Headset = Icons.Outlined.Headset
+    val HeadsetOff = Icons.Outlined.HeadsetOff
+    val Info = Icons.Outlined.Info
+    val Home = Icons.Outlined.Home
     val HomeOutline = Icons.Outlined.Home
-    val Network = Icons.Rounded.Lan
-    val Cloud = Icons.Rounded.Cloud
-    val Dns = Icons.Rounded.Dns
-    val Storage = Icons.Rounded.Storage
-    val Language = Icons.Rounded.Translate
-    val Length = Icons.Rounded.Straighten
-    val Link = Icons.Rounded.Link
-    val Location = Icons.Rounded.LocationOn
-    val Movie = Icons.Rounded.LocalMovies
-    val Pip = Icons.Rounded.PictureInPictureAlt
-    val Pinch = Icons.Rounded.Pinch
-    val Play = Icons.Rounded.PlayArrow
-    val Player = Icons.Rounded.PlayCircle
-    val Playlist = Icons.AutoMirrored.Rounded.PlaylistPlay
-    val PlaylistAdd = Icons.AutoMirrored.Rounded.PlaylistAdd
-    val Priority = Icons.Rounded.PriorityHigh
-    val Radar = Icons.Rounded.Radar
-    val Replay = Icons.Rounded.Replay10
-    val Resume = Icons.Rounded.ResetTv
-    val Rotation = Icons.Rounded.ScreenRotationAlt
-    val Search = Icons.Rounded.Search
-    val Selection = Icons.Rounded.DoneAll
-    val Settings = Icons.Rounded.Settings
-    val Share = Icons.Rounded.Share
-    val SmartButton = Icons.Rounded.SmartButton
-    val Style = Icons.Rounded.Style
-    val Subtitle = Icons.Rounded.Subtitles
-    val Size = Icons.AutoMirrored.Rounded.CompareArrows
-    val Sensitivity = Icons.Rounded.Tune
-    val Speed = Icons.Rounded.Speed
-    val SwipeHorizontal = Icons.Rounded.Swipe
-    val SwipeVertical = Icons.Rounded.SwipeVertical
-    val Tap = Icons.Rounded.TouchApp
-    val Timer = Icons.Rounded.Timer
-    val Title = Icons.Rounded.Title
-    val Update = Icons.Rounded.Update
-    val Video = Icons.Rounded.Movie
-    val VolumeUp = Icons.AutoMirrored.Rounded.VolumeUp
-    val ButtonsPosition = Icons.Rounded.AppSettingsAlt
-    val Close = Icons.Rounded.Close
-    val History = Icons.Rounded.History
-    val Pan = Icons.Rounded.PanToolAlt
-    val HideSource = Icons.Rounded.HideSource
-    val SelectAll = Icons.Rounded.SelectAll
-    val DeselectAll = Icons.Rounded.Deselect
-    val FastForward = Icons.Rounded.FastForward
-    val BugReport = Icons.Rounded.BugReport
-    val Copy = Icons.Rounded.ContentCopy
-    val Move = Icons.AutoMirrored.Rounded.DriveFileMove
-    val ExtraSettings = Icons.Rounded.MiscellaneousServices
-    val MoreVert = Icons.Rounded.MoreVert
-    val More = Icons.Rounded.MoreHoriz
-    val DeleteSweep = Icons.Rounded.DeleteSweep
-    val Image = Icons.Rounded.Image
-    val Frame = Icons.Rounded.FilterFrames
-    val Lock = Icons.Rounded.Lock
-    val Fingerprint = Icons.Rounded.Fingerprint
-    val DragHandle = Icons.Rounded.DragHandle
-    val Reorder = Icons.Rounded.SwapVert
-    val Sort = Icons.Rounded.Sort
+    val Network = Icons.Outlined.Lan
+    val Cloud = Icons.Outlined.Cloud
+    val Dns = Icons.Outlined.Dns
+    val Storage = Icons.Outlined.Storage
+    val Language = Icons.Outlined.Translate
+    val Length = Icons.Outlined.Straighten
+    val Link = Icons.Outlined.Link
+    val Location = Icons.Outlined.LocationOn
+    val Movie = Icons.Outlined.LocalMovies
+    val Pip = Icons.Outlined.PictureInPictureAlt
+    val Pinch = Icons.Outlined.Pinch
+    val Play = Icons.Outlined.PlayArrow
+    val Player = Icons.Outlined.PlayCircle
+    val Playlist = Icons.AutoMirrored.Outlined.PlaylistPlay
+    val PlaylistAdd = Icons.AutoMirrored.Outlined.PlaylistAdd
+    val Priority = Icons.Outlined.PriorityHigh
+    val Radar = Icons.Outlined.Radar
+    val Replay = Icons.Outlined.Replay10
+    val Resume = Icons.Outlined.ResetTv
+    val Rotation = Icons.Outlined.ScreenRotationAlt
+    val Search = Icons.Outlined.Search
+    val Selection = Icons.Outlined.DoneAll
+    val Settings = Icons.Outlined.Settings
+    val Share = Icons.Outlined.Share
+    val SmartButton = Icons.Outlined.SmartButton
+    val Style = Icons.Outlined.Style
+    val Subtitle = Icons.Outlined.Subtitles
+    val Size = Icons.AutoMirrored.Outlined.CompareArrows
+    val Sensitivity = Icons.Outlined.Tune
+    val Speed = Icons.Outlined.Speed
+    val SwipeHorizontal = Icons.Outlined.Swipe
+    val SwipeVertical = Icons.Outlined.SwipeVertical
+    val Tap = Icons.Outlined.TouchApp
+    val Timer = Icons.Outlined.Timer
+    val Title = Icons.Outlined.Title
+    val Update = Icons.Outlined.Update
+    val Video = Icons.Outlined.Movie
+    val VolumeUp = Icons.AutoMirrored.Outlined.VolumeUp
+    val ButtonsPosition = Icons.Outlined.AppSettingsAlt
+    val Close = Icons.Outlined.Close
+    val History = Icons.Outlined.History
+    val Pan = Icons.Outlined.PanToolAlt
+    val HideSource = Icons.Outlined.HideSource
+    val SelectAll = Icons.Outlined.SelectAll
+    val DeselectAll = Icons.Outlined.Deselect
+    val FastForward = Icons.Outlined.FastForward
+    val BugReport = Icons.Outlined.BugReport
+    val Copy = Icons.Outlined.ContentCopy
+    val Move = Icons.AutoMirrored.Outlined.DriveFileMove
+    val ExtraSettings = Icons.Outlined.MiscellaneousServices
+    val MoreVert = Icons.Outlined.MoreVert
+    val More = Icons.Outlined.MoreHoriz
+    val DeleteSweep = Icons.Outlined.DeleteSweep
+    val Image = Icons.Outlined.Image
+    val Frame = Icons.Outlined.FilterFrames
+    val Lock = Icons.Outlined.Lock
+    val Fingerprint = Icons.Outlined.Fingerprint
+    val DragHandle = Icons.Outlined.DragHandle
+    val Reorder = Icons.Outlined.SwapVert
+    val Sort = Icons.Outlined.Sort
 }

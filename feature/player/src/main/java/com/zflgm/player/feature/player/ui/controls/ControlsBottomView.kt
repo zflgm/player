@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.NavigateNext
+import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -183,7 +183,7 @@ fun ControlsBottomView(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
+                            imageVector = Icons.AutoMirrored.Outlined.NavigateNext,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )

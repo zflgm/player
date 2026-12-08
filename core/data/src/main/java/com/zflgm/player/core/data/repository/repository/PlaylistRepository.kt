@@ -32,7 +32,11 @@ interface PlaylistRepository {
 
     suspend fun appendNetworkSnapshotItems(playlistId: Long, videoUris: List<String>): Int
 
-    suspend fun refreshNetworkSnapshot(playlistId: Long, discoveredUris: List<String>): PlaylistSnapshotDiff
+    suspend fun refreshNetworkSnapshot(
+        playlistId: Long,
+        discoveredUris: List<String>,
+        sources: List<String> = emptyList(),
+    ): PlaylistSnapshotDiff
 
     suspend fun rename(playlistId: Long, name: String)
 
@@ -41,6 +45,8 @@ interface PlaylistRepository {
     suspend fun addVideos(playlistId: Long, videoUris: List<String>): Int
 
     suspend fun removeVideo(playlistId: Long, videoUri: String)
+
+    suspend fun removeVideos(playlistId: Long, videoUris: List<String>)
 
     /** Rewrites `position`; allowed for local playlists and network snapshots, not for linked M3U lists. */
     suspend fun replaceOrder(playlistId: Long, orderedUris: List<String>)

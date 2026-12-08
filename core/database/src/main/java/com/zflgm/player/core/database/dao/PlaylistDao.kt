@@ -88,6 +88,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_item WHERE playlist_id = :playlistId AND uri = :uri")
     suspend fun deleteItem(playlistId: Long, uri: String)
 
+    @Query("DELETE FROM playlist_item WHERE playlist_id = :playlistId AND uri IN (:uris)")
+    suspend fun deleteItemsByUris(playlistId: Long, uris: List<String>)
+
     @Query("DELETE FROM playlist_item WHERE playlist_id = :playlistId")
     suspend fun deleteItemsForPlaylist(playlistId: Long)
 
@@ -186,7 +189,12 @@ interface PlaylistDao {
      * not part of the scan and a refresh must not eat them.
      */
     @Transaction
-    suspend fun applySnapshot(playlistId: Long, discoveredUris: List<String>, refreshedAt: Long): SnapshotDiff {
+    suspend fun applySnapshot(
+        playlistId: Long,
+        discoveredUris: List<String>,
+        sources: List<String>,
+        refreshedAt: Long,
+    ): SnapshotDiff {
         val playlist = getPlaylistEntity(playlistId)
         require(playlist?.type == SNAPSHOT_PLAYLIST_TYPE) {
             "Only network snapshots can be re-scanned"
@@ -194,9 +202,9 @@ interface PlaylistDao {
         val currentItems = getItems(playlistId)
         val discovered = discoveredUris.distinct()
         val stillThere = discovered.toSet()
-        val source = playlist.source
+        val sourceUris = (listOfNotNull(playlist.source) + sources).distinct()
         val gone = currentItems.filter { item ->
-            item.uri !in stillThere && (source == null || isUnderFolder(item.uri, source))
+            item.uri !in stillThere && sourceUris.any { source -> isUnderFolder(item.uri, source) }
         }
         if (gone.isNotEmpty()) {
             deleteItems(gone)
@@ -245,6 +253,13 @@ interface PlaylistDao {
             )
         }
         return insertItems(newItems).count { it != -1L }
+    }
+
+    @Transaction
+    suspend fun removeItems(playlistId: Long, uris: List<String>) {
+        if (uris.isEmpty()) return
+        deleteItemsByUris(playlistId, uris)
+        normalizePositions(playlistId)
     }
 
     @Transaction

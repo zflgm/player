@@ -3,6 +3,7 @@ package com.zflgm.player.feature.network.screens.addconnection
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.zflgm.player.core.common.di.DiQualifiers
+import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.data.repository.NetworkConnectionRepository
 import com.zflgm.player.core.media.network.NetworkClientFactory
 import com.zflgm.player.core.media.network.keys.SshKeyStore
@@ -11,6 +12,7 @@ import com.zflgm.player.core.media.network.sftp.HostKeyMismatch
 import com.zflgm.player.core.model.NetworkAuthentication
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkProtocol
+import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.base.MviViewModel
 import java.io.FileNotFoundException
 import kotlinx.coroutines.CancellationException
@@ -81,6 +83,7 @@ class AddConnectionViewModel(
     private val clientFactory: NetworkClientFactory,
     private val sshKeyStore: SshKeyStore,
     @Named(DiQualifiers.APPLICATION_SCOPE) private val applicationScope: CoroutineScope,
+    private val systemService: SystemService,
 ) : MviViewModel<AddConnectionUiState, AddConnectionAction>() {
 
     data class Input(val connectionId: Long?, val prefillHost: String? = null)
@@ -439,14 +442,14 @@ class AddConnectionViewModel(
 
     private fun Throwable.actionableMessage(): String = when {
         findCause<HostKeyMismatch>() != null ->
-            "The SSH host key doesn't match the trusted fingerprint."
+            systemService.getString(R.string.host_key_mismatch)
         findCause<FileNotFoundException>() != null ->
-            "The private key is missing. Choose it again."
+            systemService.getString(R.string.private_key_missing)
         causeMessages().any { message ->
             message.contains("passphrase", ignoreCase = true) ||
                 message.contains("decrypt", ignoreCase = true)
         } ->
-            "The private key passphrase is incorrect or missing."
+            systemService.getString(R.string.private_key_wrong_passphrase)
         causeMessages().any { message ->
             message.contains("key", ignoreCase = true) &&
                 (
@@ -455,13 +458,13 @@ class AddConnectionViewModel(
                         message.contains("invalid pem", ignoreCase = true)
                     )
         } ->
-            "The private key format isn't supported or the file is malformed."
+            systemService.getString(R.string.private_key_malformed)
         causeMessages().any { message ->
             message.contains("auth", ignoreCase = true) ||
                 message.contains("exhausted available", ignoreCase = true)
         } ->
-            "Authentication was rejected. Check your credentials and try again."
-        else -> message ?: "Couldn't connect. Check the details and try again."
+            systemService.getString(R.string.authentication_rejected)
+        else -> message ?: systemService.getString(R.string.connection_failed)
     }
 
     private fun Throwable.toSaveError(): SaveState.Error {

@@ -132,7 +132,13 @@ class FtpClient(private val connection: NetworkConnection) : NetworkClient {
         // A fresh control connection per stream avoids conflicting with browsing / other streams.
         val streamClient = newClient()
         check(streamClient.loginAndPrepare()) { "FTP login failed" }
-        if (offset > 0) streamClient.restartOffset = offset
+        if (offset > 0) {
+            if (streamClient.sendCommand("REST", offset.toString()) != 350) {
+                runCatching { streamClient.disconnect() }
+                error("FTP server does not support byte ranges")
+            }
+            streamClient.restartOffset = offset
+        }
         val raw = streamClient.retrieveFileStream(path)
             ?: run {
                 runCatching { streamClient.disconnect() }

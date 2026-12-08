@@ -28,6 +28,7 @@ import com.zflgm.player.core.common.extensions.getInitialDirectoryUri
 import com.zflgm.player.core.common.extensions.getMediaContentUri
 import com.zflgm.player.core.common.service.registerForSuspendActivityResult
 import com.zflgm.player.core.data.repository.PlaylistRepository
+import com.zflgm.player.core.domain.ObservePlaylistUseCase
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.model.playlistUriDisplayName
 import com.zflgm.player.core.ui.R as coreUiR
@@ -86,6 +87,7 @@ internal fun playlistItemToMarkPlayed(
 class PlayerActivity : ComponentActivity() {
 
     private val playlistRepository: PlaylistRepository by inject()
+    private val observePlaylist: ObservePlaylistUseCase by inject()
 
     private val viewModel: PlayerViewModel by viewModel { parametersOf(playerOutput()) }
     val playerPreferences get() = viewModel.state.value.playerPreferences
@@ -308,9 +310,10 @@ class PlayerActivity : ComponentActivity() {
         uri: Uri,
         playlistId: Long?,
     ) = withContext(Dispatchers.Default) {
-        val savedQueue = playlistId
-            ?.let { playlistRepository.getPlaylist(it) }
-            ?.toMediaQueue(selectedUri = uri.toString())
+        val savedQueue = playlistId?.let { id ->
+            observePlaylist(id).first()?.toMediaQueue(selectedUri = uri.toString())
+                ?: playlistRepository.getPlaylist(id)?.toMediaQueue(selectedUri = uri.toString())
+        }
 
         if (playlistId != null) {
             val mediaItems = savedQueue?.mediaItems ?: listOf(

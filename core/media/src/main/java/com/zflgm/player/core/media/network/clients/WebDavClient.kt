@@ -90,9 +90,9 @@ class WebDavClient(private val connection: NetworkConnection) : NetworkClient {
         }
         if (offset > 0) builder.header("Range", "bytes=$offset-")
         val response = httpClient.newCall(builder.build()).execute()
-        if (!response.isSuccessful) {
+        if (!response.isSuccessful || (offset > 0 && response.code != 206)) {
             response.close()
-            error("WebDAV request failed: ${response.code}")
+            error("WebDAV request failed or ignored Range: ${response.code}")
         }
         val body = response.body?.byteStream() ?: run {
             response.close()

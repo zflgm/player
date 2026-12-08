@@ -7,7 +7,9 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSpec
 import java.io.IOException
 import java.io.InputStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -42,17 +44,29 @@ class NetworkDataSource(
         try {
             runBlocking {
                 val resolved = withTimeoutOrNull(OPEN_TIMEOUT_MS) {
-                    sessions.target(dataSpec.uri)
-                } ?: throw IOException("Timed out opening ${dataSpec.uri}")
-                target = resolved
-                val fileSize = resolved.client.fileSize(resolved.filePath)
+                    val connectionTarget = sessions.target(dataSpec.uri)
+                    // Blocking protocol handshakes must be cancellable by the timeout too;
+                    // otherwise a stalled SMB/FTP open keeps the loader thread indefinitely.
+                    withContext(Dispatchers.IO) {
+                        val fileSize = connectionTarget.client.fileSize(connectionTarget.filePath)
 
-                bytesRemaining = when {
-                    dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
-                    fileSize >= 0 -> (fileSize - dataSpec.position).coerceAtLeast(0)
-                    else -> C.LENGTH_UNSET.toLong()
+                        bytesRemaining = when {
+                            dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
+                            fileSize >= 0 -> (fileSize - dataSpec.position).coerceAtLeast(0)
+                            else -> C.LENGTH_UNSET.toLong()
+                        }
+                        stream = connectionTarget.client.openStream(
+                            connectionTarget.filePath,
+                            dataSpec.position,
+                        )
+                    }
+                    connectionTarget
+                } ?: run {
+                    runCatching { stream?.close() }
+                    stream = null
+                    throw IOException("Timed out opening ${dataSpec.uri}")
                 }
-                stream = resolved.client.openStream(resolved.filePath, dataSpec.position)
+                target = resolved
             }
         } catch (e: IOException) {
             throw e
@@ -135,7 +149,10 @@ class NetworkDataSource(
                 stream = resolved.client.openStream(resolved.filePath, nextReadPosition)
             }
         } catch (e: IOException) {
-            if (retry >= MAX_READ_RETRIES) throw e
+            // A failed reopen leaves the old handle unusable. Surface the error so Media3's
+            // load policy retries the whole item instead of reading from a dead stream.
+            stream = null
+            throw e
         }
     }
 

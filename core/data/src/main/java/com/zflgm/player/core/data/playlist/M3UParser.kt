@@ -108,6 +108,7 @@ class M3UParser(
 
         val entries = mutableListOf<M3UPlaylistItem>()
         val seenUris = mutableSetOf<String>()
+        var skipped = 0
         var playlistName: String? = null
         var pending = PendingEntryMetadata()
 
@@ -131,7 +132,9 @@ class M3UParser(
                 line.startsWith('#') -> Unit
                 else -> {
                     val resolvedUri = resolveMediaUri(line, source)
-                    if (resolvedUri != null && seenUris.add(resolvedUri)) {
+                    if (resolvedUri == null) {
+                        skipped++
+                    } else if (seenUris.add(resolvedUri)) {
                         entries += M3UPlaylistItem(
                             uri = resolvedUri,
                             title = pending.title ?: deriveItemTitle(resolvedUri),
@@ -151,6 +154,7 @@ class M3UParser(
         M3UPlaylist(
             playlistName = playlistName ?: derivePlaylistName(source),
             items = entries,
+            skippedEntries = skipped,
         )
     }
 

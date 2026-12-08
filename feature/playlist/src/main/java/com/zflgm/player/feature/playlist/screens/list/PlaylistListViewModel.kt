@@ -165,6 +165,12 @@ class PlaylistListViewModel(
         try {
             val playlist = parse().getOrThrow()
             val playlistId = playlistRepository.createM3U(type, source, playlist)
+            if (playlist.skippedEntries > 0) {
+                systemService.showToast(
+                    systemService.getString(R.string.m3u_entries_skipped).format(playlist.skippedEntries),
+                    Toast.LENGTH_SHORT,
+                )
+            }
             stateInternal.update {
                 it.copy(
                     creationDialog = PlaylistCreationDialog.NONE,

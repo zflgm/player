@@ -63,7 +63,7 @@ internal class FakePlaylistRepository : PlaylistRepository {
 
     val snapshotCreations = mutableListOf<Pair<String, String>>()
     val snapshotAppends = mutableListOf<Pair<Long, List<String>>>()
-    val snapshotRefreshes = mutableListOf<Pair<Long, List<String>>>()
+    val snapshotRefreshes = mutableListOf<Triple<Long, List<String>, List<String>>>()
     var snapshotDiff = PlaylistSnapshotDiff(added = 0, removed = 0)
 
     override suspend fun createNetworkSnapshot(name: String, source: String): Long {
@@ -79,8 +79,9 @@ internal class FakePlaylistRepository : PlaylistRepository {
     override suspend fun refreshNetworkSnapshot(
         playlistId: Long,
         discoveredUris: List<String>,
+        sources: List<String>,
     ): PlaylistSnapshotDiff {
-        snapshotRefreshes += playlistId to discoveredUris
+        snapshotRefreshes += Triple(playlistId, discoveredUris, sources)
         return snapshotDiff
     }
 
@@ -88,9 +89,20 @@ internal class FakePlaylistRepository : PlaylistRepository {
 
     override suspend fun delete(playlistId: Long) = Unit
 
-    override suspend fun addVideos(playlistId: Long, videoUris: List<String>): Int = 0
+    val videoAdds = mutableListOf<Pair<Long, List<String>>>()
+
+    override suspend fun addVideos(playlistId: Long, videoUris: List<String>): Int {
+        videoAdds += playlistId to videoUris
+        return 0
+    }
 
     override suspend fun removeVideo(playlistId: Long, videoUri: String) = Unit
+
+    val removedVideoBatches = mutableListOf<Pair<Long, List<String>>>()
+
+    override suspend fun removeVideos(playlistId: Long, videoUris: List<String>) {
+        removedVideoBatches += playlistId to videoUris
+    }
 
     val orderReplacements = mutableListOf<List<String>>()
     var insertionOrderRestorations = 0

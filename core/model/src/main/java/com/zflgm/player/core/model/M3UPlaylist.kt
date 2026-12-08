@@ -3,6 +3,8 @@ package com.zflgm.player.core.model
 data class M3UPlaylist(
     val playlistName: String,
     val items: List<M3UPlaylistItem>,
+    /** Entries that could not be resolved and were left out of [items]. */
+    val skippedEntries: Int = 0,
 )
 
 data class M3UPlaylistItem(

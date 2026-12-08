@@ -439,6 +439,7 @@
     <string name="test_and_save">Test &amp; Save</string>
     <string name="connecting">Connecting…</string>
     <string name="connection_failed">Couldn\'t connect. Check the details and try again.</string>
+    <string name="connection_not_found">Connection not found</string>
     <string name="no_connections_title">No connections yet</string>
     <string name="no_connections_description">Add an SMB, FTP, SFTP or WebDAV connection to browse and play videos from your network.</string>
     <string name="empty_folder">This folder is empty</string>
@@ -580,5 +581,24 @@
     <string name="add_selected_to_playlist">Add to playlist (%1$d)</string>
     <string name="add_this_folder_recursive">Add this folder (including subfolders)</string>
     <string name="add_items_succeeded">%1$d videos added</string>
+    <string name="add_items_with_duplicates">%1$d videos added, %2$d duplicates skipped</string>
+    <string name="selected_items_count">%1$d selected</string>
+    <string name="filter_by_group">Filter by group</string>
+    <string name="all_groups">All groups</string>
+    <string name="already_added">Already added</string>
+    <string name="undo">Undo</string>
+    <string name="changes_applied">Changes applied</string>
+    <string name="snapshot_source_missing">Snapshot source is missing</string>
+    <string name="snapshot_connection_missing">Snapshot connection is missing</string>
+    <string name="snapshot_connection_gone">Snapshot connection no longer exists</string>
+    <string name="snapshot_scan_all_failed">Could not scan any linked folder</string>
+    <string name="linked_source_missing">Linked playlist source is missing</string>
+    <string name="snapshot_not_parsed">Network snapshots are re-scanned, not parsed</string>
+    <string name="local_playlist_no_source">Local playlists do not have a linked source</string>
+    <string name="m3u_entries_skipped">%1$d entries were skipped because they could not be resolved</string>
+    <string name="playlist_manage">Manage items</string>
+    <string name="playlist_export">Export M3U</string>
+    <string name="playlist_copy_to">Copy to playlist</string>
+    <string name="playlist_delete_selected">Delete selected</string>
     <string name="snapshot_scan_partial">%1$d folders were unreadable and skipped</string>
 </resources>

@@ -118,6 +118,7 @@ internal fun PlaylistDetailScreenContent(
         ?.toUri()
         ?: videoUris.firstOrNull()
     var sortMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var groupMenuExpanded by rememberSaveable { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = rememberTvListFocusRequester()
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -197,6 +198,45 @@ internal fun PlaylistDetailScreenContent(
                 },
                 actions = {
                     if (!state.isSearching) {
+                        val groups = playlist?.items
+                            ?.mapNotNull { it.groupTitle?.takeIf(String::isNotBlank) }
+                            ?.distinct()
+                            ?.sorted()
+                            .orEmpty()
+                        if (groups.size > 1 && playlist != null) {
+                            Box {
+                                IconButton(
+                                    onClick = { groupMenuExpanded = true },
+                                    modifier = Modifier.tvFocusRing(),
+                                ) {
+                                    Icon(
+                                        imageVector = NextIcons.Style,
+                                        contentDescription = stringResource(R.string.filter_by_group),
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = groupMenuExpanded,
+                                    onDismissRequest = { groupMenuExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.all_groups)) },
+                                        onClick = {
+                                            groupMenuExpanded = false
+                                            onAction(PlaylistDetailUiAction.OnSelectGroup(null))
+                                        },
+                                    )
+                                    groups.forEach { group ->
+                                        DropdownMenuItem(
+                                            text = { Text(group) },
+                                            onClick = {
+                                                groupMenuExpanded = false
+                                                onAction(PlaylistDetailUiAction.OnSelectGroup(group))
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (playlist != null && playlist.isOrderEditable && playlist.items.size > 1) {
                             val hasDuration = playlist.items.hasSortableDuration()
                             Box {
@@ -290,6 +330,32 @@ internal fun PlaylistDetailScreenContent(
                                 onDismissRequest = { moreExpanded = false },
                             ) {
                                 if (playlist?.isOrderEditable == true) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.playlist_manage)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = NextIcons.DeleteSweep,
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        onClick = {
+                                            moreExpanded = false
+                                            onAction(PlaylistDetailUiAction.OnToggleManageMode)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.playlist_export)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = NextIcons.FileOpen,
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        onClick = {
+                                            moreExpanded = false
+                                            onAction(PlaylistDetailUiAction.ExportM3U)
+                                        },
+                                    )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.add_to_playlist)) },
                                         leadingIcon = {
@@ -392,6 +458,11 @@ internal fun PlaylistDetailScreenContent(
                             contentFocusRequester = contentFocusRequester,
                             isTv = isTv,
                             searchQuery = state.searchQuery,
+                            isManaging = state.isManaging,
+                            selectedUris = state.selectedUris,
+                            copyTargets = state.copyTargets,
+                            selectedGroup = state.selectedGroup,
+                            undoAvailable = state.undo != null,
                             showPlayFab = !state.isSearching && playbackStartUri != null,
                             actionsEnabled = !state.updateActionState.isRunning,
                             scaffoldPadding = scaffoldPadding,
@@ -434,6 +505,11 @@ private fun PlaylistDetailContent(
     contentFocusRequester: FocusRequester,
     isTv: Boolean,
     searchQuery: String,
+    isManaging: Boolean,
+    selectedUris: Set<String>,
+    copyTargets: List<com.zflgm.player.core.model.PlaylistSummary>,
+    selectedGroup: String?,
+    undoAvailable: Boolean,
     showPlayFab: Boolean,
     actionsEnabled: Boolean,
     scaffoldPadding: PaddingValues,
@@ -444,16 +520,15 @@ private fun PlaylistDetailContent(
     var isDragging by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val hapticFeedback = LocalHapticFeedback.current
-    val visibleItems = remember(displayedItems, searchQuery) {
+    val visibleItems = remember(displayedItems, searchQuery, selectedGroup) {
         val query = searchQuery.trim()
-        if (query.isEmpty()) {
-            displayedItems
-        } else {
-            displayedItems.filter { item ->
-                item.displayTitle.contains(query, ignoreCase = true) ||
+        displayedItems
+            .filter { item -> selectedGroup == null || item.groupTitle == selectedGroup }
+            .filter { item ->
+                query.isEmpty() ||
+                    item.displayTitle.contains(query, ignoreCase = true) ||
                     item.supportingText.contains(query, ignoreCase = true)
             }
-        }
     }
 
     // Dragging rewrites the stored order, so it is only offered when the visible rows *are* the
@@ -461,7 +536,9 @@ private fun PlaylistDetailContent(
     val canReorder = !isTv &&
         playlist.isOrderEditable &&
         searchQuery.isBlank() &&
-        visibleItems.size > 1
+        visibleItems.size > 1 &&
+        !isManaging &&
+        selectedGroup == null
 
     LaunchedEffect(playlist.items) {
         if (!isDragging) displayedItems = playlist.items
@@ -486,6 +563,70 @@ private fun PlaylistDetailContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
+            }
+        }
+        var copyMenuExpanded by rememberSaveable { mutableStateOf(false) }
+        if (undoAvailable) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.changes_applied),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { onAction(PlaylistDetailUiAction.OnUndo) }) {
+                    Text(stringResource(R.string.undo))
+                }
+            }
+        }
+        if (isManaging) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.selected_items_count, selectedUris.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Box {
+                    TextButton(
+                        onClick = { copyMenuExpanded = true },
+                        enabled = selectedUris.isNotEmpty(),
+                    ) {
+                        Text(stringResource(R.string.playlist_copy_to))
+                    }
+                    DropdownMenu(
+                        expanded = copyMenuExpanded,
+                        onDismissRequest = { copyMenuExpanded = false },
+                    ) {
+                        copyTargets.forEach { target ->
+                            DropdownMenuItem(
+                                text = { Text(target.name) },
+                                onClick = {
+                                    copyMenuExpanded = false
+                                    onAction(PlaylistDetailUiAction.OnCopySelectedTo(target.id))
+                                },
+                            )
+                        }
+                    }
+                }
+                TextButton(
+                    onClick = { onAction(PlaylistDetailUiAction.OnDeleteSelected) },
+                    enabled = selectedUris.isNotEmpty(),
+                ) {
+                    Text(stringResource(R.string.playlist_delete_selected))
+                }
+                TextButton(onClick = { onAction(PlaylistDetailUiAction.OnToggleManageMode) }) {
+                    Text(stringResource(R.string.done))
+                }
             }
         }
         Box(modifier = Modifier.weight(1f)) {
@@ -553,7 +694,14 @@ private fun PlaylistDetailContent(
                                         )
                                     },
                                 ),
-                                onClick = onPlay,
+                                selected = item.uri in selectedUris,
+                                onClick = {
+                                    if (isManaging) {
+                                        onAction(PlaylistDetailUiAction.OnToggleSelectedItem(item.uri))
+                                    } else {
+                                        onPlay()
+                                    }
+                                },
                                 onRemove = {
                                     onAction(PlaylistDetailUiAction.ShowRemoveDialogFor(item))
                                 },
@@ -606,6 +754,7 @@ private fun RemoveVideoDialog(
 @Composable
 private fun PlaylistVideoRow(
     item: PlaylistItem,
+    selected: Boolean = false,
     isFirstItem: Boolean,
     isLastItem: Boolean,
     isTv: Boolean,
@@ -633,6 +782,15 @@ private fun PlaylistVideoRow(
         onClick = onClick,
         leadingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selected) {
+                    Icon(
+                        imageVector = NextIcons.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                }
                 Box(
                     modifier = Modifier
                         .width(min(100.dp, LocalConfiguration.current.screenWidthDp.dp * 0.30f))

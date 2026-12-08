@@ -1,6 +1,9 @@
 package com.zflgm.player.feature.player.utils
 
+import com.zflgm.player.core.model.Playlist
+import com.zflgm.player.core.model.PlaylistItem
 import com.zflgm.player.core.model.PlaylistItemRecord
+import com.zflgm.player.core.model.Video
 import com.zflgm.player.core.model.PlaylistRecord
 import com.zflgm.player.core.model.PlaylistType
 import org.junit.Assert.assertEquals
@@ -71,6 +74,42 @@ class PlaylistPlaybackContractTest {
 
         assertEquals("日本語", queue?.mediaItems?.first()?.mediaMetadata?.title)
         assertNull(queue?.mediaItems?.last()?.mediaMetadata?.title)
+    }
+
+    @Test
+    fun enrichedQueueUsesLibraryTitleForRowsWithoutTheirOwn() {
+        val uri = "content://media/external/video/9"
+        val playlist = Playlist(
+            id = 3,
+            name = "Local list",
+            type = PlaylistType.LOCAL,
+            source = null,
+            items = listOf(
+                PlaylistItem(
+                    position = 0,
+                    uri = uri,
+                    title = null,
+                    tvgLogo = null,
+                    duration = 0,
+                    groupTitle = null,
+                    video = Video(
+                        id = 9,
+                        path = "/storage/Movies/Trip.mp4",
+                        duration = 1000,
+                        uriString = uri,
+                        nameWithExtension = "Trip.mp4",
+                        width = 1920,
+                        height = 1080,
+                        size = 100,
+                    ),
+                ),
+            ),
+            lastRefreshedAt = null,
+        )
+
+        val queue = playlist.toMediaQueue(selectedUri = uri)
+
+        assertEquals("Trip", queue?.mediaItems?.single()?.mediaMetadata?.title)
     }
 
     private fun playlistRecord() = PlaylistRecord(

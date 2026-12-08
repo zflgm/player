@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -195,7 +195,7 @@ private fun PinKeyIcon(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.Backspace,
+            imageVector = Icons.AutoMirrored.Outlined.Backspace,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )

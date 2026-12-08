@@ -118,11 +118,14 @@ private class FakePlaylistRepository(
     override suspend fun refreshNetworkSnapshot(
         playlistId: Long,
         discoveredUris: List<String>,
+        sources: List<String>,
     ): PlaylistSnapshotDiff = error("Not used")
     override suspend fun rename(playlistId: Long, name: String) = error("Not used")
     override suspend fun delete(playlistId: Long) = error("Not used")
     override suspend fun addVideos(playlistId: Long, videoUris: List<String>): Int = error("Not used")
     override suspend fun removeVideo(playlistId: Long, videoUri: String) = error("Not used")
+
+    override suspend fun removeVideos(playlistId: Long, videoUris: List<String>) = error("Not used")
     override suspend fun replaceOrder(playlistId: Long, orderedUris: List<String>) = error("Not used")
     override suspend fun restoreInsertionOrder(playlistId: Long) = error("Not used")
     override suspend fun replacePlaylistOrder(orderedIds: List<Long>) = error("Not used")

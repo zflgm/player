@@ -40,11 +40,13 @@ fun EntryProviderScope<NavKey>.playlistListEntry(
 fun EntryProviderScope<NavKey>.playlistDetailEntry(
     onNavigateUp: () -> Unit,
     onPlayPlaylist: (playlistId: Long, startUri: Uri) -> Unit,
+    onExportPlaylist: (name: String, m3u: String) -> Unit,
 ) {
     entry<PlaylistDetailRoute> { route ->
         val output = PlaylistDetailViewModel.Output(
             navigateUp = onNavigateUp,
             playPlaylist = onPlayPlaylist,
+            exportPlaylist = onExportPlaylist,
         )
         val viewModel = koinViewModel<PlaylistDetailViewModel>(
             parameters = {

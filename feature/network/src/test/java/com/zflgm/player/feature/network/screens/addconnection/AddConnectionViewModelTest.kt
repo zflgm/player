@@ -2,9 +2,11 @@ package com.zflgm.player.feature.network.screens.addconnection
 
 import android.net.TestUri
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.data.repository.NetworkConnectionRepository
 import com.zflgm.player.core.media.network.NetworkClient
 import com.zflgm.player.core.media.network.NetworkClientFactory
@@ -16,6 +18,7 @@ import com.zflgm.player.core.model.NetworkAuthentication
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
 import com.zflgm.player.core.model.NetworkProtocol
+import com.zflgm.player.core.ui.R as CoreUiR
 import com.zflgm.player.feature.network.MainDispatcherRule
 import java.io.File
 import java.io.FileNotFoundException
@@ -876,6 +879,7 @@ class AddConnectionViewModelTest {
         factory,
         keyStore,
         CoroutineScope(SupervisorJob() + mainDispatcherRule.testDispatcher),
+        FakeSystemService(),
     )
 
     private fun clear(viewModel: AddConnectionViewModel) {
@@ -1035,4 +1039,28 @@ private class FakeSshKeyStore(
         }
         deleted += fileName
     }
+}
+
+private class FakeSystemService : SystemService {
+    override fun initialize(activity: ComponentActivity) = Unit
+
+    override suspend fun pickFolder(): android.net.Uri? = null
+
+    override fun getString(stringResId: Int): String = when (stringResId) {
+        CoreUiR.string.host_key_mismatch -> "The SSH host key doesn't match the trusted fingerprint."
+        CoreUiR.string.private_key_missing -> "The private key is missing. Choose it again."
+        CoreUiR.string.private_key_wrong_passphrase -> "The private key passphrase is incorrect or missing."
+        CoreUiR.string.private_key_malformed -> "The private key format isn't supported or the file is malformed."
+        CoreUiR.string.authentication_rejected -> "Authentication was rejected. Check your credentials and try again."
+        CoreUiR.string.connection_failed -> "Couldn't connect. Check the details and try again."
+        else -> "string-$stringResId"
+    }
+
+    override fun getQuantityString(
+        pluralsResId: Int,
+        quantity: Int,
+        vararg formatArgs: Any,
+    ): String = "quantity-$pluralsResId"
+
+    override fun showToast(text: String, duration: Int) = Unit
 }

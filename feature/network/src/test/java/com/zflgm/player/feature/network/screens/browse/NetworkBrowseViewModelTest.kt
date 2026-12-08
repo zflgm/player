@@ -565,6 +565,7 @@ private class FakePlaylistRepository : PlaylistRepository {
     override suspend fun refreshNetworkSnapshot(
         playlistId: Long,
         discoveredUris: List<String>,
+        sources: List<String>,
     ): PlaylistSnapshotDiff = error("Not used")
 
     override suspend fun rename(playlistId: Long, name: String) = error("Not used")
@@ -576,11 +577,17 @@ private class FakePlaylistRepository : PlaylistRepository {
 
     override suspend fun removeVideo(playlistId: Long, videoUri: String) = error("Not used")
 
+    override suspend fun removeVideos(playlistId: Long, videoUris: List<String>) = error("Not used")
+
     override suspend fun replaceOrder(playlistId: Long, orderedUris: List<String>) = error("Not used")
     override suspend fun restoreInsertionOrder(playlistId: Long) = error("Not used")
     override suspend fun replacePlaylistOrder(orderedIds: List<Long>) = error("Not used")
     override suspend fun setItemSort(playlistId: Long, sort: PlaylistItemSortMode) = error("Not used")
-    override suspend fun addNetworkSource(playlistId: Long, source: String) = error("Not used")
+    val addedNetworkSources = mutableListOf<Pair<Long, String>>()
+
+    override suspend fun addNetworkSource(playlistId: Long, source: String) {
+        addedNetworkSources += playlistId to source
+    }
     override suspend fun getNetworkSources(playlistId: Long): List<String> = error("Not used")
     override suspend fun markNetworkSourcesRefreshed(playlistId: Long, refreshedAt: Long) =
         error("Not used")

@@ -3,7 +3,7 @@
 
     <style name="Theme.Player.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
-        <item name="windowSplashScreenBackground">#171B1C</item>
+        <item name="windowSplashScreenBackground">#181112</item>
         <item name="postSplashScreenTheme">@style/Theme.Player</item>
     </style>
 
