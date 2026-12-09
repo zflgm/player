@@ -999,6 +999,9 @@ private class FakeNetworkClient(
 
     override suspend fun fileSize(path: String): Long = error("Not used")
 
+    override suspend fun deleteFile(path: String): Result<Unit> = error("Not used")
+
+
     override suspend fun openStream(path: String, offset: Long): InputStream = error("Not used")
 }
 

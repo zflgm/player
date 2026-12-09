@@ -43,6 +43,34 @@ class NetworkSessionsTest {
         assertEquals(1, created.size)
     }
 
+    @Test
+    fun `delete goes to the pooled client of the URI's own host`() = runTest {
+        val deleted = mutableListOf<String>()
+        val sessions = NetworkSessions(
+            resolver = NetworkConnectionResolver { error("saved connections are not used") },
+            clientFactory = NetworkClientFactory { FakeClient(deleted) },
+        )
+
+        val result = sessions.delete("ftp://192.168.1.10/Shows/Episode.mp4".toUri())
+
+        assertEquals(Result.success(Unit), result)
+        assertEquals(listOf("/Shows/Episode.mp4"), deleted)
+    }
+
+    @Test
+    fun `delete reports the server's refusal instead of pretending it worked`() = runTest {
+        val sessions = NetworkSessions(
+            resolver = NetworkConnectionResolver { error("saved connections are not used") },
+            clientFactory = NetworkClientFactory {
+                FakeClient(mutableListOf(), failure = IllegalStateException("550 Permission denied"))
+            },
+        )
+
+        val result = sessions.delete("ftp://192.168.1.10/Shows/Episode.mp4".toUri())
+
+        assertEquals("550 Permission denied", result.exceptionOrNull()?.message)
+    }
+
     private fun sessions(created: MutableList<NetworkConnection>) = NetworkSessions(
         resolver = NetworkConnectionResolver { error("saved connections are not used") },
         clientFactory = NetworkClientFactory { connection ->
@@ -51,7 +79,10 @@ class NetworkSessionsTest {
         },
     )
 
-    private class FakeClient : NetworkClient {
+    private class FakeClient(
+        private val deleted: MutableList<String> = mutableListOf(),
+        private val failure: Throwable? = null,
+    ) : NetworkClient {
         override val rootPath: String = ""
 
         override suspend fun connect(): Result<Unit> = Result.success(Unit)
@@ -67,5 +98,11 @@ class NetworkSessionsTest {
 
         override suspend fun openStream(path: String, offset: Long): InputStream =
             ByteArrayInputStream(ByteArray(0))
+
+        override suspend fun deleteFile(path: String): Result<Unit> {
+            if (failure != null) return Result.failure(failure)
+            deleted += path
+            return Result.success(Unit)
+        }
     }
 }

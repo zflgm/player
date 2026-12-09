@@ -152,6 +152,16 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
         return (sess.connectShare(shareName) as DiskShare).also { diskShare = it }
     }
 
+    override suspend fun deleteFile(path: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!isConnected()) connect().getOrThrow()
+            // The server refuses to delete a file this client still holds open, and the player keeps a
+            // lease on exactly the file the user is watching, so the handles go first.
+            clearLeases()
+            ensureShare().rm(smbPath(path.trim('/')))
+        }
+    }
+
     /** Returns the file handle for [path], opening it on first use and keeping it for later seeks. */
     private fun acquireLease(path: String): FileLease = synchronized(leaseLock) {
         val existing = currentLease?.takeIf { it.path == path }

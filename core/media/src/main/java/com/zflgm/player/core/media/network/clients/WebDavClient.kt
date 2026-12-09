@@ -83,6 +83,13 @@ class WebDavClient(private val connection: NetworkConnection) : NetworkClient {
         }.getOrDefault(-1L)
     }
 
+    override suspend fun deleteFile(path: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = sardine ?: error("Not connected")
+            client.delete(buildUrl(path))
+        }
+    }
+
     override suspend fun openStream(path: String, offset: Long): InputStream = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(buildUrl(path))
         if (!connection.isAnonymous) {

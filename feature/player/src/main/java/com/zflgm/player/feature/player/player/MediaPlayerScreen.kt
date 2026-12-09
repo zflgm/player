@@ -54,6 +54,7 @@ val LocalUseMaterialYouControls = compositionLocalOf { false }
 fun MediaPlayerScreen(
     viewModel: PlayerViewModel,
     player: Player?,
+    onDeleteClick: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -61,6 +62,7 @@ fun MediaPlayerScreen(
         player = player,
         state = state,
         onAction = viewModel::onAction,
+        onDeleteClick = onDeleteClick,
     )
 }
 
@@ -70,6 +72,7 @@ internal fun MediaPlayerContent(
     player: Player?,
     state: PlayerUiState,
     onAction: (PlayerAction) -> Unit,
+    onDeleteClick: () -> Unit = {},
 ) {
     val playerPreferences = state.playerPreferences
     val isPreview = LocalInspectionMode.current
@@ -199,6 +202,7 @@ internal fun MediaPlayerContent(
             player = player,
             state = state,
             onAction = onAction,
+            onDeleteClick = onDeleteClick,
             controlsVisibilityState = controlsVisibilityState,
             tapGestureState = tapGestureState,
             seekGestureState = seekGestureState,

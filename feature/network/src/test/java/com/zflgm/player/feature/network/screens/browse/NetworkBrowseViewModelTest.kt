@@ -496,6 +496,9 @@ private class FakeNetworkClient(
 
     override suspend fun fileSize(path: String): Long = error("Not used")
 
+    override suspend fun deleteFile(path: String): Result<Unit> = error("Not used")
+
+
     override suspend fun openStream(path: String, offset: Long): InputStream = error("Not used")
 }
 
@@ -576,6 +579,9 @@ private class FakePlaylistRepository : PlaylistRepository {
     }
 
     override suspend fun removeVideo(playlistId: Long, videoUri: String) = error("Not used")
+
+    override suspend fun removeVideoEverywhere(videoUri: String) = Unit
+
 
     override suspend fun removeVideos(playlistId: Long, videoUris: List<String>) = error("Not used")
 

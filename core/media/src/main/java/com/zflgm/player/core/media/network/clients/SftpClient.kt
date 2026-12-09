@@ -97,6 +97,15 @@ class SftpClient(
         }.getOrDefault(-1L)
     }
 
+    override suspend fun deleteFile(path: String): Result<Unit> = browseLock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = sftpClient ?: error("Not connected")
+                client.rm(path)
+            }
+        }
+    }
+
     override suspend fun openStream(path: String, offset: Long): InputStream = withContext(Dispatchers.IO) {
         val ssh = newClient()
         try {

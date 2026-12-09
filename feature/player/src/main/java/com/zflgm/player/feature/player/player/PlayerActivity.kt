@@ -1,21 +1,33 @@
 package com.zflgm.player.feature.player
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.res.stringResource
 import androidx.core.util.Consumer
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
@@ -30,7 +42,9 @@ import com.zflgm.player.core.common.service.registerForSuspendActivityResult
 import com.zflgm.player.core.data.repository.PlaylistRepository
 import com.zflgm.player.core.domain.ObservePlaylistUseCase
 import com.zflgm.player.core.media.network.NetworkUri
+import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.model.playlistUriDisplayName
+import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.R as coreUiR
 import com.zflgm.player.core.ui.theme.PlayerTheme
 import com.zflgm.player.feature.player.extensions.OpenDocumentAtInitialUri
@@ -51,6 +65,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -83,11 +98,33 @@ internal fun playlistItemToMarkPlayed(
     return playlistId to mediaItemUri
 }
 
+/** The video a delete confirmation is about, carrying the name the dialog prints. */
+private data class DeleteTarget(val uri: Uri, val name: String)
+
 @SuppressLint("UnsafeOptInUsageError")
 class PlayerActivity : ComponentActivity() {
 
     private val playlistRepository: PlaylistRepository by inject()
     private val observePlaylist: ObservePlaylistUseCase by inject()
+    private val networkSessions: NetworkSessions by inject()
+
+    /** The video the confirmation dialog is asking about; null keeps the dialog off screen. */
+    private var deleteTarget by mutableStateOf<DeleteTarget?>(null)
+
+    /** Held between handing the system delete sheet its request and reading its answer back. */
+    private var pendingLocalDelete: DeleteTarget? = null
+
+    private val deleteRequestLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val target = pendingLocalDelete ?: return@registerForActivityResult
+        pendingLocalDelete = null
+        if (result.resultCode == Activity.RESULT_OK) {
+            onLocalVideoDeleted(target)
+        } else {
+            resumePlaybackAfterRefusedDelete()
+        }
+    }
 
     private val viewModel: PlayerViewModel by viewModel { parametersOf(playerOutput()) }
     val playerPreferences get() = viewModel.state.value.playerPreferences
@@ -105,6 +142,7 @@ class PlayerActivity : ComponentActivity() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val uri = mediaItem?.localConfiguration?.uri
             intent.data = uri
+            updateCanDeleteCurrentVideo(uri)
             markPlaylistItemPlayed(mediaItemUri = uri?.toString(), transitionReason = reason)
         }
 
@@ -160,10 +198,23 @@ class PlayerActivity : ComponentActivity() {
             }
 
             PlayerTheme(darkTheme = true) {
-                MediaPlayerScreen(
-                    viewModel = viewModel,
-                    player = player,
-                )
+                Box {
+                    MediaPlayerScreen(
+                        viewModel = viewModel,
+                        player = player,
+                        onDeleteClick = ::requestDeleteCurrentVideo,
+                    )
+                    deleteTarget?.let { target ->
+                        DeleteVideoDialog(
+                            target = target,
+                            onDismiss = { deleteTarget = null },
+                            onConfirm = {
+                                deleteTarget = null
+                                deleteVideo(target)
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -183,11 +234,154 @@ class PlayerActivity : ComponentActivity() {
         },
     )
 
+    /**
+     * A delete tap on the control bar.
+     *
+     * A network file is deleted from here, so a dialog has to ask first: nothing on the server can undo
+     * it. A local file on Android 11+ goes straight to MediaStore's own sheet, which names the file and
+     * already is a confirmation — asking twice for the same file teaches people to tap through both.
+     */
+    private fun requestDeleteCurrentVideo() {
+        val item = mediaController?.currentMediaItem ?: return
+        val uri = item.localConfiguration?.uri ?: return
+        val name = item.mediaMetadata.title?.toString()?.takeIf(String::isNotBlank)
+            ?: uri.lastPathSegment.orEmpty()
+        val target = DeleteTarget(uri, name)
+
+        when {
+            NetworkUri.isNetworkUri(uri) -> deleteTarget = target
+            // The system sheet only understands MediaStore's own URIs; a file picked through SAF has a
+            // document URI and would make createDeleteRequest throw instead of asking anything.
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && uri.authority == MediaStore.AUTHORITY ->
+                requestSystemDelete(target)
+            else -> deleteTarget = target
+        }
+    }
+
+    /**
+     * Only a source a delete can actually reach gets the button: a NAS path, a media store entry or a
+     * plain file. An http stream is somebody else's server and has no file to remove.
+     */
+    private fun updateCanDeleteCurrentVideo(uri: Uri?) {
+        val scheme = uri?.scheme?.lowercase()
+        val canDelete = uri != null && (
+            NetworkUri.isNetworkUri(uri) ||
+                scheme == ContentResolver.SCHEME_CONTENT ||
+                scheme == ContentResolver.SCHEME_FILE
+            )
+        viewModel.onAction(PlayerAction.UpdateCanDeleteCurrentVideo(canDelete))
+    }
+
+    private fun deleteVideo(target: DeleteTarget) {
+        if (NetworkUri.isNetworkUri(target.uri)) deleteNetworkVideo(target) else deleteLocalVideo(target)
+    }
+
+    private fun deleteNetworkVideo(target: DeleteTarget) {
+        lifecycleScope.launch {
+            releasePlaybackForDelete()
+            val result = networkSessions.delete(target.uri)
+            if (result.isSuccess) {
+                finishDelete(target)
+            } else {
+                resumePlaybackAfterRefusedDelete()
+                val reason = result.exceptionOrNull()?.message.orEmpty()
+                showToast(
+                    if (reason.isBlank()) {
+                        getString(coreUiR.string.player_delete_failed_generic)
+                    } else {
+                        getString(coreUiR.string.player_delete_failed, reason)
+                    },
+                )
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun deleteLocalVideo(target: DeleteTarget) {
+        lifecycleScope.launch {
+            releasePlaybackForDelete()
+            val removed = withContext(Dispatchers.IO) {
+                runCatching { contentResolver.delete(target.uri, null, null) > 0 }.getOrDefault(false)
+            }
+            if (removed) {
+                finishDelete(target)
+            } else {
+                resumePlaybackAfterRefusedDelete()
+                showToast(getString(coreUiR.string.player_delete_failed_generic))
+            }
+        }
+    }
+
+    /**
+     * Hands the deletion to the system sheet, which is the only way to remove another app's media on
+     * Android 11 and later. Playback stops first so the answer cannot land on a video that already
+     * played on in the background.
+     */
+    private fun requestSystemDelete(target: DeleteTarget) {
+        mediaController?.run {
+            pause()
+            stop()
+        }
+        runCatching {
+            val request = MediaStore.createDeleteRequest(contentResolver, listOf(target.uri))
+            pendingLocalDelete = target
+            deleteRequestLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+        }.onFailure {
+            resumePlaybackAfterRefusedDelete()
+            showToast(getString(coreUiR.string.player_delete_failed_generic))
+        }
+    }
+
+    private fun onLocalVideoDeleted(target: DeleteTarget) {
+        lifecycleScope.launch { finishDelete(target) }
+    }
+
+    /**
+     * Stops playback before the file goes away. The player holds an open handle on exactly this file,
+     * and SMB servers refuse to delete a file that is still open, so the handle has to be released first.
+     */
+    private suspend fun releasePlaybackForDelete() {
+        withContext(Dispatchers.Main) {
+            mediaController?.run {
+                pause()
+                stop()
+            }
+        }
+        delay(RELEASE_GRACE_MS)
+    }
+
+    /** Puts playback back where it was when a delete was cancelled or the server refused it. */
+    private fun resumePlaybackAfterRefusedDelete() {
+        mediaController?.run {
+            prepare()
+            play()
+        }
+    }
+
+    /** Drops every row pointing at the deleted file and lets the queue move on to the next video. */
+    private suspend fun finishDelete(target: DeleteTarget) {
+        runCatching { playlistRepository.removeVideoEverywhere(target.uri.toString()) }
+        withContext(Dispatchers.Main) {
+            val controller = mediaController
+            if (controller == null || controller.mediaItemCount <= 1) {
+                finishAndStopPlayerSession()
+                return@withContext
+            }
+            controller.removeMediaItem(controller.currentMediaItemIndex)
+            controller.prepare()
+            controller.play()
+        }
+        showToast(getString(coreUiR.string.player_video_deleted, target.name))
+    }
+
+    private fun showToast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
     private fun markPlaylistItemPlayed(
         mediaItemUri: String?,
         transitionReason: Int,
-    ) {
-        val target = playlistItemToMarkPlayed(
+    ) {        val target = playlistItemToMarkPlayed(
             playlistId = intent.playlistIdOrNull(),
             mediaItemUri = mediaItemUri,
             transitionReason = transitionReason,
@@ -456,4 +650,54 @@ class PlayerActivity : ComponentActivity() {
     fun removeOnWindowAttributesChangedListener(listener: Consumer<WindowManager.LayoutParams?>) {
         onWindowAttributesChangedListener.remove(listener)
     }
+
+    private companion object {
+        /**
+         * Time given to the stopped player to let go of the file handle. Deleting an SMB file that is
+         * still open fails with a sharing violation, and the release happens on the playback thread
+         * after [Player.stop] returns.
+         */
+        const val RELEASE_GRACE_MS = 250L
+    }
+}
+
+/**
+ * The one question the player asks before a file leaves the server for good. It names the file,
+ * because the title on screen is what the user was watching, not necessarily what the row is called.
+ */
+@Composable
+private fun DeleteVideoDialog(
+    target: DeleteTarget,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    NextDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(coreUiR.string.player_delete_video_title)) },
+        content = {
+            Text(
+                text = stringResource(
+                    if (NetworkUri.isNetworkUri(target.uri)) {
+                        coreUiR.string.player_delete_video_message_network
+                    } else {
+                        coreUiR.string.player_delete_video_message_local
+                    },
+                    target.name,
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(coreUiR.string.delete),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(coreUiR.string.cancel))
+            }
+        },
+    )
 }

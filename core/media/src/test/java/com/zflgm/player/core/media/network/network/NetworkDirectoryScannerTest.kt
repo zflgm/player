@@ -130,6 +130,9 @@ class NetworkDirectoryScannerTest {
 
         override suspend fun fileSize(path: String): Long = 0
 
+        override suspend fun deleteFile(path: String): Result<Unit> = error("Not used")
+
+
         override suspend fun openStream(path: String, offset: Long): InputStream = error("Not used")
     }
 }

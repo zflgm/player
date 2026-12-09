@@ -3,11 +3,13 @@ package com.zflgm.player.feature.player.ui.controls
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Icon
@@ -25,17 +27,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.zflgm.player.core.ui.R
+import com.zflgm.player.core.ui.designsystem.NextIcons
 import com.zflgm.player.core.ui.extensions.copy
 import com.zflgm.player.core.ui.theme.PlayerTheme
 import com.zflgm.player.feature.player.buttons.PlayerButton
 import com.zflgm.player.feature.player.buttons.PlayerButtonBlackAlpha
 
 const val PLAYLIST_TEST_TAG = "openPlaylist"
+const val DELETE_TEST_TAG = "deleteCurrentVideo"
 
 @Composable
 fun ControlsTopView(
@@ -43,7 +48,9 @@ fun ControlsTopView(
     title: String,
     queuePosition: String? = null,
     onBackClick: () -> Unit = {},
+    onDeleteClick: () -> Unit = {},
     onPlaylistClick: () -> Unit = {},
+    showDelete: Boolean = true,
 ) {
     val firstControlFocusRequester = remember { FocusRequester() }
     val systemBarsPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
@@ -91,6 +98,26 @@ fun ControlsTopView(
                     color = Color.White.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // A live stream has no file to remove, so the button is not offered at all rather than
+        // sitting there only to refuse the tap.
+        if (showDelete) {
+            PlayerButton(
+                modifier = Modifier.testTag(DELETE_TEST_TAG),
+                onClick = onDeleteClick,
+                containerColor = PlayerButtonBlackAlpha,
+                // Deleting takes the file off the server for good, so the target is deliberately larger
+                // than the other controls: a near miss here costs a file, not a missed tap.
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                Icon(
+                    imageVector = NextIcons.Delete,
+                    contentDescription = stringResource(R.string.delete),
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(26.dp),
                 )
             }
         }

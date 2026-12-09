@@ -27,4 +27,13 @@ interface NetworkClient {
 
     /** Opens a read stream starting at [offset] bytes. The caller is responsible for closing it. */
     suspend fun openStream(path: String, offset: Long = 0L): InputStream
+
+    /**
+     * Permanently deletes the file at [path]. Directories are not supported: a folder is a container
+     * the user built up, and deleting one by accident takes a whole season with it.
+     *
+     * Fails when the account may read but not write, so the caller has to surface the reason instead
+     * of pretending the file is gone.
+     */
+    suspend fun deleteFile(path: String): Result<Unit>
 }

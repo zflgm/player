@@ -69,6 +69,8 @@ class PlayerViewModel(
             is PlayerAction.ToggleTimeDisplay -> toggleTimeDisplay()
             is PlayerAction.OnVideoZoomEvent -> onVideoZoomEvent(action.event)
             is PlayerAction.OnSubtitleOptionEvent -> onSubtitleOptionEvent(action.event)
+            is PlayerAction.UpdateCanDeleteCurrentVideo ->
+                stateInternal.update { it.copy(canDeleteCurrentVideo = action.canDelete) }
         }
     }
 
@@ -133,6 +135,8 @@ data class PlayerUiState(
     val playerPreferences: PlayerPreferences = PlayerPreferences(),
     val playWhenReady: Boolean = true,
     val decoderServiceState: DecoderServiceState = DecoderServiceState(),
+    /** False for sources that cannot be deleted, such as a live http stream. */
+    val canDeleteCurrentVideo: Boolean = false,
 )
 
 sealed interface PlayerAction {
@@ -149,4 +153,5 @@ sealed interface PlayerAction {
     data object ToggleTimeDisplay : PlayerAction
     data class OnVideoZoomEvent(val event: VideoZoomEvent) : PlayerAction
     data class OnSubtitleOptionEvent(val event: SubtitleOptionsEvent) : PlayerAction
+    data class UpdateCanDeleteCurrentVideo(val canDelete: Boolean) : PlayerAction
 }

@@ -58,6 +58,7 @@ internal fun MediaPlayerControls(
     controlBarHeights: ControlBarHeights,
     onPictureInPictureClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDeleteClick: () -> Unit = {},
 ) {
     val playerPreferences = state.playerPreferences
     val metadataState = rememberMetadataState(player)
@@ -154,6 +155,8 @@ internal fun MediaPlayerControls(
                     controlBarHeights = controlBarHeights,
                     onShowOverlay = ::showOverlay,
                     onBackClick = { onAction(PlayerAction.NavigateUp) },
+                    onDeleteClick = onDeleteClick,
+                    canDeleteCurrentVideo = state.canDeleteCurrentVideo,
                     onToggleTimeDisplay = { onAction(PlayerAction.ToggleTimeDisplay) },
                     onPictureInPictureClick = onPictureInPictureClick,
                     middleControlsModifier = Modifier.thenIf(isTv) {

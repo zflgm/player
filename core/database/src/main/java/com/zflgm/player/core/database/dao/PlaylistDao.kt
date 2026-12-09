@@ -94,6 +94,13 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_item WHERE playlist_id = :playlistId")
     suspend fun deleteItemsForPlaylist(playlistId: Long)
 
+    /**
+     * Drops [uri] from every playlist. Used when the file itself is deleted: a row pointing at a file
+     * that no longer exists plays as an error, and nothing but a refresh could clear it.
+     */
+    @Query("DELETE FROM playlist_item WHERE uri = :uri")
+    suspend fun deleteItemEverywhere(uri: String)
+
     @Query(
         """
         UPDATE playlist

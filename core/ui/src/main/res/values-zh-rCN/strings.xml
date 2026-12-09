@@ -149,6 +149,12 @@
     <string name="share">分享</string>
     <string name="delete_file">下列文件会被永久删除</string>
     <string name="delete">删除</string>
+    <string name="player_delete_video_title">删除这个视频？</string>
+    <string name="player_delete_video_message_network">将从服务器永久删除「%1$s」，无法恢复。</string>
+    <string name="player_delete_video_message_local">将从本机永久删除「%1$s」，无法恢复。</string>
+    <string name="player_video_deleted">已删除「%1$s」</string>
+    <string name="player_delete_failed">删除失败：%1$s</string>
+    <string name="player_delete_failed_generic">删除失败</string>
     <string name="autoplay_settings">自动播放</string>
     <string name="autoplay_settings_description">自动播放当前文件夹中的下一个视频</string>
     <string name="best_fit">最合适</string>

@@ -128,6 +128,19 @@ class FtpClient(private val connection: NetworkConnection) : NetworkClient {
         }.getOrDefault(-1L)
     }
 
+    override suspend fun deleteFile(path: String): Result<Unit> = browseLock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = ftpClient ?: error("Not connected")
+                // `DELE` answers 250 on success; a 550 is the usual "read-only account" answer and is
+                // worth surfacing verbatim, since the reason is the only thing the user can act on.
+                check(client.deleteFile(path)) {
+                    client.replyString.trim().ifEmpty { "FTP server refused to delete $path" }
+                }
+            }
+        }
+    }
+
     override suspend fun openStream(path: String, offset: Long): InputStream = withContext(Dispatchers.IO) {
         // A fresh control connection per stream avoids conflicting with browsing / other streams.
         val streamClient = newClient()

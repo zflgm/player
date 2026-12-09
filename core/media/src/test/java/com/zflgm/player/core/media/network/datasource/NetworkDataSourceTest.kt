@@ -110,6 +110,9 @@ class NetworkDataSourceTest {
         override suspend fun listFiles(path: String): Result<List<NetworkFile>> = Result.success(emptyList())
         override suspend fun fileSize(path: String): Long = data.size.toLong()
 
+        override suspend fun deleteFile(path: String): Result<Unit> = error("Not used")
+
+
         override suspend fun openStream(path: String, offset: Long): InputStream {
             openedOffsets += offset
             val eofAfter = eofAfterFirstStreamBytes.takeIf { openedCount == 0 && it >= 0 }

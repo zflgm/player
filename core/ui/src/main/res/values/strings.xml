@@ -170,6 +170,12 @@
     <string name="seconds">%1$s seconds</string>
     <string name="share">Share</string>
     <string name="delete">Delete</string>
+    <string name="player_delete_video_title">Delete this video?</string>
+    <string name="player_delete_video_message_network">This permanently deletes “%1$s” from the server. It cannot be undone.</string>
+    <string name="player_delete_video_message_local">This permanently deletes “%1$s” from this device. It cannot be undone.</string>
+    <string name="player_video_deleted">Deleted “%1$s”</string>
+    <string name="player_delete_failed">Unable to delete: %1$s</string>
+    <string name="player_delete_failed_generic">Unable to delete this file</string>
     <string name="delete_permanently">Delete permanently</string>
     <string name="restore">Restore</string>
     <string name="trash">Trash</string>

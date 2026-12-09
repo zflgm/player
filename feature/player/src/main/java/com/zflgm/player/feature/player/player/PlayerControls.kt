@@ -59,6 +59,8 @@ fun PlayerControls(
     controlBarHeights: ControlBarHeights,
     onShowOverlay: (OverlayView) -> Unit,
     onBackClick: () -> Unit,
+    onDeleteClick: () -> Unit = {},
+    canDeleteCurrentVideo: Boolean = true,
     onToggleTimeDisplay: () -> Unit,
     onPictureInPictureClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -92,6 +94,8 @@ fun PlayerControls(
                 ControlsTopView(
                     title = title,
                     queuePosition = queuePosition,
+                    onDeleteClick = onDeleteClick,
+                    showDelete = canDeleteCurrentVideo,
                     onPlaylistClick = { onShowOverlay(OverlayView.PLAYLIST) },
                     onBackClick = onBackClick,
                 )

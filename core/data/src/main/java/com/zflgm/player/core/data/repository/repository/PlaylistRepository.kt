@@ -48,6 +48,12 @@ interface PlaylistRepository {
 
     suspend fun removeVideos(playlistId: Long, videoUris: List<String>)
 
+    /**
+     * Drops [videoUri] from every playlist. A deleted file has to go everywhere at once: leaving the row
+     * behind means a playlist entry that fails to play and can only be cleared by refreshing.
+     */
+    suspend fun removeVideoEverywhere(videoUri: String)
+
     /** Rewrites `position`; allowed for local playlists and network snapshots, not for linked M3U lists. */
     suspend fun replaceOrder(playlistId: Long, orderedUris: List<String>)
 

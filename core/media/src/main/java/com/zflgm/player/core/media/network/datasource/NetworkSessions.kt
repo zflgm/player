@@ -55,6 +55,17 @@ class NetworkSessions(
         clientFor(connection)
     }
 
+    /**
+     * Deletes the file [uri] points at, through the pooled client for its connection.
+     *
+     * The path is resolved under the lock, but the delete itself runs outside it: an unreachable NAS
+     * can sit in a delete for the whole socket timeout, and browsing should not wait behind that.
+     */
+    suspend fun delete(uri: Uri): Result<Unit> = runCatching {
+        val target = target(uri)
+        target.client.deleteFile(target.filePath).getOrThrow()
+    }
+
     /** Disconnects every pooled client. The pool stays usable — the next request reconnects. */
     suspend fun release() = mutex.withLock {
         clients.values.forEach(::disconnectDetached)

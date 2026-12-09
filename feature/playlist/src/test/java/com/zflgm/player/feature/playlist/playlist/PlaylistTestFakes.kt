@@ -100,6 +100,9 @@ internal class FakePlaylistRepository : PlaylistRepository {
 
     val removedVideoBatches = mutableListOf<Pair<Long, List<String>>>()
 
+    override suspend fun removeVideoEverywhere(videoUri: String) = Unit
+
+
     override suspend fun removeVideos(playlistId: Long, videoUris: List<String>) {
         removedVideoBatches += playlistId to videoUris
     }
@@ -199,6 +202,9 @@ internal class FakeNetworkClient(
     }
 
     override suspend fun fileSize(path: String): Long = error("Not used")
+
+    override suspend fun deleteFile(path: String): Result<Unit> = error("Not used")
+
 
     override suspend fun openStream(path: String, offset: Long): InputStream = error("Not used")
 }

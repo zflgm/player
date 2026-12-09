@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -28,8 +29,13 @@ class ControlsTopViewTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
+    /**
+     * Entering the bar lands on the playlist button rather than the delete button: the queue is what
+     * people come up here for, and a stray centre press on a destructive button costs a file. The two
+     * buttons sit side by side, so the way back still passes through delete first.
+     */
     @Test
-    fun enteringGroupFocusesTheOnlyTopButtonWithoutTrappingNavigationToBack() {
+    fun enteringGroupFocusesThePlaylistButtonWithoutTrappingNavigationToBack() {
         val groupFocusRequester = FocusRequester()
         var backClicked = false
         composeRule.setContent {
@@ -42,15 +48,51 @@ class ControlsTopViewTest {
             }
         }
         val playlist = composeRule.onNodeWithTag(PLAYLIST_TEST_TAG)
+        val delete = composeRule.onNodeWithTag(DELETE_TEST_TAG)
 
         composeRule.runOnIdle { groupFocusRequester.requestFocus() }
-        playlist.assertIsFocused().performKeyInput {
+        playlist.assertIsFocused()
+
+        // The right edge of the bar: there is nothing further right to wrap around to.
+        playlist.performKeyInput { pressKey(Key.DirectionRight) }
+        playlist.assertIsFocused()
+
+        playlist.performKeyInput { pressKey(Key.DirectionLeft) }
+        delete.assertIsFocused()
+        delete.performKeyInput {
             pressKey(Key.DirectionLeft)
             pressKey(Key.DirectionCenter)
         }
         composeRule.runOnIdle { assertTrue(backClicked) }
-        playlist.performKeyInput { pressKey(Key.DirectionRight) }
-        playlist.assertIsFocused()
+    }
+
+    @Test
+    fun deleteButtonRemovesTheCurrentVideo() {
+        var deleted = false
+        composeRule.setContent {
+            PlayerTheme {
+                ControlsTopView(
+                    title = "Video",
+                    onDeleteClick = { deleted = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(DELETE_TEST_TAG).assertIsDisplayed().performClick()
+
+        composeRule.runOnIdle { assertTrue(deleted) }
+    }
+
+    /** A live stream has no file behind it, so the button is left out rather than refusing taps. */
+    @Test
+    fun deleteButtonIsNotOfferedForSourcesWithoutAFile() {
+        composeRule.setContent {
+            PlayerTheme {
+                ControlsTopView(title = "Stream", showDelete = false)
+            }
+        }
+
+        composeRule.onNodeWithTag(DELETE_TEST_TAG).assertDoesNotExist()
     }
 
     @Test
