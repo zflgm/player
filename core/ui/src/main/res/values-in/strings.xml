@@ -11,11 +11,7 @@
     <string name="about_description">Versi, dukungan, kredit</string>
     <string name="about_name">Tentang</string>
     <string name="ascending">Naik</string>
-    <string name="descending">Turun</string>
-    <string name="fast_seek">Pencarian cepat</string>
-    <string name="fast_seek_description">Cari key frame terdekat, bukan yang tepat.</string>
     <string name="grant_permission">Berikan Izin</string>
-    <string name="group_videos">Kelompokkan video berdasarkan folder</string>
     <string name="duration">Durasi</string>
     <string name="location">Lokasi</string>
     <string name="menu">Menu</string>
@@ -25,12 +21,9 @@
     <string name="permission_info">Aplikasi Player memerlukan izin \"%1$s\" untuk mengakses dan memutar media. Tanpa izin tersebut, akses dan pemutaran media tidak akan berfungsi. Untuk menggunakan aplikasi sepenuhnya, berikan izin.</string>
     <string name="permission_not_granted">Izin Tidak Diberikan</string>
     <string name="permission_settings">Aplikasi Player memerlukan izin \"%1$s\" untuk mengakses dan memutar media. Tanpa izin tersebut, akses dan pemutaran media tidak akan berfungsi. Untuk menggunakan aplikasi sepenuhnya, berikan izin dari pengaturan karena izin tersebut ditolak secara permanen.</string>
-    <string name="player_controls_exit">Navigasi ke atas</string>
     <string name="permission_request">Permintaan Izin</string>
     <string name="player_controls_next">Pemain berikutnya</string>
-    <string name="player_controls_play_pause">Jeda permainan pemain</string>
     <string name="player_controls_previous">Pemain sebelumnya</string>
-    <string name="player_controls_progress">Bilah kemajuan pemain</string>
     <string name="player_description">Penampilan pemain, kontrol pemutaran</string>
     <string name="player_name">Pemain</string>
     <string name="quick_settings">Pengaturan Cepat</string>
@@ -52,7 +45,6 @@
     <string name="select_subtitle_track">Pilih trek subtitle</string>
     <string name="sort">Urutkan</string>
     <string name="title">Judul</string>
-    <string name="title_activity_player">Aktivitas Player</string>
     <string name="playback">Pemutaran</string>
     <string name="interface_name">Antarmuka</string>
     <string name="a_z">A-Z</string>
@@ -62,10 +54,8 @@
     <string name="smallest">Terkecil</string>
     <string name="largest">Terbesar</string>
     <string name="dark_theme">Tema Gelap</string>
-    <string name="video_zoom">Perbesar video</string>
     <string name="dynamic_theme">Tema warna dinamis</string>
     <string name="dynamic_theme_description">Terapkan warna dari wallpaper sistem ke tema aplikasi</string>
-    <string name="controls_lock">Kunci kontrol</string>
     <string name="controls_unlock">Buka kunci kontrol</string>
     <string name="select_playback_speed">Pilih kecepatan pemutaran</string>
     <string name="audio">Audio</string>
@@ -87,10 +77,7 @@
     <string name="no">Tidak</string>
     <string name="scan">Pindai</string>
     <string name="media_library">Pustaka media</string>
-    <string name="force_rescan_storage">Paksakan pemindaian penyimpanan</string>
-    <string name="force_rescan_storage_desc">Perhatian: Memulai pemindaian ulang penyimpanan dapat meningkatkan penggunaan sumber daya pada perangkat Anda</string>
     <string name="media_library_description">Pindai dan kelola pustaka media</string>
-    <string name="scanning_storage">Memindai penyimpanan…</string>
     <string name="manage_folders">Kelola folder</string>
     <string name="manage_folders_desc">Pilih folder yang akan dikecualikan dari pustaka media</string>
     <string name="video">Video</string>
@@ -109,8 +96,6 @@
     <string name="default_playback_speed">Kecepatan putar default</string>
     <string name="enter_a_network_url">Masukkan URL jaringan:</string>
     <string name="network_stream">Aliran Jaringan</string>
-    <string name="play_file">Buka file video untuk diputar</string>
-    <string name="play_url">Masukkan URL video untuk diputar</string>
     <string name="default_name">Bawaan</string>
     <string name="monospace">Monospace</string>
     <string name="sans_serif">Sans Serif</string>
@@ -123,13 +108,6 @@
     <string name="subtitle_background">Latar belakang subtitle</string>
     <string name="subtitle_background_desc">Aktifkan latar belakang untuk teks subtitle</string>
     <string name="decoder">Dekoder</string>
-    <string name="decoder_desc">Pilihan dekoder perangkat keras dan perangkat lunak</string>
-    <string name="video_software_decoders">Dekoder video perangkat lunak</string>
-    <string name="video_software_decoders_desc">Gunakan dekoder video perangkat lunak aplikasi (eksperimental)</string>
-    <string name="decoder_priority">Prioritas dekoder</string>
-    <string name="prefer_device_decoders">Pilih dekoder perangkat</string>
-    <string name="prefer_app_decoders">Pilih dekoder aplikasi</string>
-    <string name="device_decoders_only">Dekoder perangkat saja</string>
     <string name="embedded_styles">Gaya tersemat</string>
     <string name="embedded_styles_desc">Terapkan gaya tersemat yang ada dalam file subtitle, seperti ASS dan sebagainya</string>
     <string name="controller_timeout">Batas waktu pengontrol</string>
@@ -137,15 +115,10 @@
     <string name="seconds">%1$s detik</string>
     <string name="share">Bagikan</string>
     <string name="delete">Hapus</string>
-    <string name="delete_file">File berikut akan dihapus secara permanen</string>
     <string name="subtitle_text_encoding">Pengkodean teks subtitle</string>
     <string name="fast_playback_speed">Kecepatan %.1fx</string>
     <string name="long_press_gesture">Gestur tekan lama</string>
     <string name="long_press_gesture_desc">Tekan lama untuk memutar dengan kecepatan %.1fx</string>
-    <string name="best_fit">Paling sesuai</string>
-    <string name="stretch">Pelebaran</string>
-    <string name="crop">Pangkas</string>
-    <string name="hundred_percent">100%</string>
     <string name="zoom_gesture">Gestur pembesaran</string>
     <string name="high_contrast_dark_theme">Tema gelap kontras tinggi</string>
     <string name="high_contrast_dark_theme_desc">Gunakan latar belakang hitam pekat untuk tema gelap</string>
@@ -173,17 +146,13 @@
     <string name="frame_rate">Laju bingkai</string>
     <string name="sample_rate">Laju sampel</string>
     <string name="okay">Oke</string>
-    <string name="properties">Properti</string>
-    <string name="no_subtitle_tracks_found">Trek subtitle untuk video ini tidak tersedia atau tidak didukung.</string>
     <string name="volume_boost">Peningkatan volume</string>
     <string name="volume_boost_desc">Tingkatkan volume audio hingga 200%</string>
     <string name="open_subtitle">Buka subtitle lokal</string>
-    <string name="no_audio_tracks_found">Trek audio untuk video ini tidak tersedia atau tidak didukung.</string>
     <string name="rename">Ganti nama</string>
     <string name="rename_to">Ganti nama menjadi</string>
     <string name="mark_last_played_media">Tandai media yang terakhir diputar</string>
     <string name="mark_last_played_media_desc">Tandai media terakhir yang diputar di beranda dan di setiap folder</string>
-    <string name="open_local_video">Buka video lokal</string>
     <string name="open_network_stream">Buka aliran jaringan</string>
     <string name="exit">Keluar</string>
     <string name="play_next_video">Putar video selanjutnya</string>
@@ -205,7 +174,6 @@
     <string name="system_volume_panel">Panel volume sistem</string>
     <string name="system_caption_style_desc">Klik untuk membuka preferensi teks sistem</string>
     <string name="unknown_error">Terjadi kesalahan yang tidak diketahui</string>
-    <string name="loop_mode">Putar berulang</string>
     <string name="loop_mode_off">Pengulangan: Mati</string>
     <string name="loop_mode_one">Ulangi: Satu</string>
     <string name="loop_mode_all">Ulangi: Semua</string>
@@ -222,7 +190,6 @@
     <string name="grid">Kisi</string>
     <string name="info">Info</string>
     <string name="play">Putar</string>
-    <string name="recently_played">Baru-baru ini dimainkan</string>
     <string name="delete_one_video">Hapus 1 video?</string>
     <string name="delete_videos">Hapus %1$d video?</string>
     <string name="delete_one_folder">Hapus 1 folder?</string>
@@ -249,7 +216,6 @@
     <string name="popular_folders">Folder populer</string>
     <string name="clear_history">Hapus riwayat</string>
     <string name="no_results_found">Tidak ada hasil yang ditemukan</string>
-    <string name="search_results">Hasil pencarian</string>
     <string name="now_playing">Sedang diputar</string>
     <string name="no_videos_in_queue">Tidak ada video dalam antrian</string>
     <string name="reorder">Urutkan ulang</string>
@@ -263,7 +229,6 @@
     <string name="frame_at_position_desc">Gunakan bingkai pada posisi tertentu dalam video</string>
     <string name="hybrid">Hibrida (pintar)</string>
     <string name="hybrid_desc">Mencoba menggunakan bingkai pertama. Jika sebagian besar berwarna solid, gunakan bingkai dari posisi tertentu dalam video sebagai gantinya</string>
-    <string name="hybrid_slow">Lebih lambat</string>
     <string name="frame_position">Posisi bingkai</string>
     <string name="frame_position_value">Bingkai di %1$.0f%% durasi video</string>
     <string name="thumbnail_setting_change_confirmation">Mengubah pengaturan ini akan menghapus cache thumbnail. Thumbnail akan dibuat lagi saat daftar media dibuka. Lanjutkan?</string>
@@ -284,8 +249,6 @@
     <string name="reset_volume_gesture_sensitivity">Atur ulang sensitivitas gestur volume</string>
     <string name="brightness_gesture_sensitivity">Sensitivitas gestur kecerahan</string>
     <string name="reset_brightness_gesture_sensitivity">Atur ulang sensitivitas gestur kecerahan</string>
-    <string name="shuffle_on">Acak aktif</string>
-    <string name="shuffle_off">Acak nonaktif</string>
     <string name="crash_screen_title">Ups</string>
     <string name="crash_screen_subtitle">Sepertinya %s mengalami galat tak terduga. Pertimbangkan untuk membagikan log kerusakan dalam isu GitHub.</string>
     <string name="crash_screen_logs_title">Log kerusakan:</string>
@@ -298,9 +261,6 @@
     <string name="material_you_controls">Kontrol Material You</string>
     <string name="material_you_controls_description">Gunakan kontrol bergaya Material You</string>
     <string name="gestures_name">Gestur</string>
-    <string name="forgot_pin">Lupa PIN?</string>
-    <string name="reset_vault_pin_confirmation">Mengatur ulang PIN Anda akan menghapus secara permanen semua video yang saat ini ada di brankas, karena video-video tersebut tidak dapat dibuka lagi. Lanjutkan?</string>
-    <string name="reset_pin_and_delete_all">Mengatur ulang PIN &amp; hapus semua</string>
     <string name="copy">Salin</string>
     <string name="move">Pindahkan</string>
     <string name="copying_videos_in_progress">Menyalin…</string>
@@ -335,7 +295,6 @@
     <plurals name="videos_relocated_to_movies">
         <item quantity="other">Tidak dapat mengembalikan %1$d video ke folder asalnya — dipindahkan ke Movies/</item>
     </plurals>
-    <string name="hiding_videos">Menyembunyikan…</string>
     <string name="set_vault_pin">Atur PIN brankas</string>
     <string name="set_vault_pin_description">Buat PIN 4 digit untuk melindungi video tersembunyi Anda</string>
     <string name="confirm_vault_pin">Konfirmasi PIN</string>
@@ -364,7 +323,6 @@
     <string name="connection_name">Nama</string>
     <string name="protocol">Protokol</string>
     <string name="host">Host</string>
-    <string name="port">Port</string>
     <string name="port_hint">Port (default %1$d)</string>
     <string name="path_share">Nama jalur / share</string>
     <string name="username">Nama pengguna</string>
@@ -400,9 +358,7 @@
     <string name="private_key_wrong_passphrase">Frasa sandi kunci privat salah atau tidak ada.</string>
     <string name="authentication_rejected">Autentikasi ditolak. Periksa kredensial Anda dan coba lagi.</string>
     <string name="host_key_mismatch">Kunci host SSH tidak cocok dengan sidik jari tepercaya.</string>
-    <string name="sftp_root_inaccessible">Jalur root SFTP tidak ada atau tidak dapat diakses.</string>
     <string name="playlists">Daftar Putar</string>
-    <string name="create_playlist">Buat daftar putar</string>
     <string name="rename_playlist">Ubah nama daftar putar</string>
     <string name="playlist_name">Nama daftar putar</string>
     <string name="create">Buat</string>
@@ -419,8 +375,6 @@
     <string name="remove_video">Hapus video</string>
     <string name="remove_video_confirmation">Hapus \"%1$s\" dari daftar putar ini?</string>
     <string name="reorder_playlist">Ubah urutan daftar putar</string>
-    <string name="finish_reordering">Selesai mengubah urutan</string>
-    <string name="reorder_playlist_item">Ubah urutan item daftar putar</string>
     <string name="empty_playlist_title">Daftar putar ini kosong</string>
     <string name="empty_playlist_description">Pilih video di Beranda dan pilih Tambahkan ke daftar putar.</string>
     <string name="playlist_unavailable">Daftar putar ini tidak lagi tersedia.</string>
@@ -445,8 +399,6 @@
         <item quantity="other">%d video</item>
     </plurals>
     <string name="select_decoders">Pilih dekoder</string>
-    <string name="video_decoder">Dekoder Video</string>
-    <string name="audio_decoder">Dekoder audio</string>
     <string name="decoder_mode_hardware">Perangkat Keras</string>
     <string name="decoder_mode_system_software">Perangkat Lunak+</string>
     <string name="decoder_mode_app_software">Perangkat lunak</string>
@@ -467,7 +419,6 @@
     <string name="m3u_file_playlist">Berkas M3U</string>
     <string name="m3u_file_permission_failed">­Tidak dapat mengakses berkas ini. Pilih lagi atau gunakan berkas lain.</string>
     <string name="refresh_playlist">Segarkan daftar putar</string>
-    <string name="refreshing_playlist">Menyegarkan daftar putar</string>
     <string name="playlist_refresh_succeeded">Daftar putar disegarkan.</string>
     <string name="playlist_refresh_failed">Tidak dapat memperbarui daftar putar. Item yang tersimpan tidak berubah.</string>
     <string name="last_refreshed">Terakhir diperbarui %1$s</string>
@@ -480,10 +431,8 @@
     <string name="move_to_trash_info">Item yang dipilih akan dipindahkan ke sampah.</string>
     <string name="trash_empty_title">Sampah kosong</string>
     <string name="trash_empty_description">Video yang Anda pindahkan ke sampah akan muncul di sini. Anda dapat memulihkannya atau menghapusnya secara permanen.</string>
-    <string name="pick_file">Pilih file</string>
     <string name="clear_all">Hapus semua</string>
     <string name="clear_history_confirmation">Hapus semua video yang telah ditonton dari riwayat?</string>
-    <string name="open_vault_description">Akses video tersembunyi Anda</string>
     <string name="unlock_with_biometrics">Buka kunci dengan biometrik</string>
     <string name="use_vault_pin">Gunakan PIN vault</string>
     <string name="vault_biometric_setup_title">Gunakan biometrik untuk membuka kunci?</string>
@@ -495,6 +444,5 @@
     <string name="vault_biometric_unavailable">Atur sidik jari atau wajah yang didukung di pengaturan perangkat Anda untuk mengaktifkan pembukaan kunci biometrik.</string>
     <string name="ftp_sftp">FTP/SFTP</string>
     <string name="use_sftp">Gunakan SFTP</string>
-    <string name="settings_description">Preferensi aplikasi</string>
     <string name="more">Lainnya</string>
 </resources>

@@ -6,16 +6,12 @@
     <string name="appearance_name">Dukje</string>
     <string name="ascending">Në ngjitje</string>
     <string name="cancel">Anulo</string>
-    <string name="descending">Zbritës</string>
     <string name="disable">Çaktivizo</string>
     <string name="done">Gatue</string>
     <string name="double_tap">Gjest me dy goditje</string>
     <string name="double_tap_description">Zgjidh veprimin e gjestit me dy goditje</string>
     <string name="error_playing_video">Gabim: S\'mundet me lujtë videon</string>
-    <string name="fast_seek">Kërkim i shpejtë</string>
-    <string name="fast_seek_description">Kërko çeljen më të afërt të kuadrit, jo atë ekzakt.</string>
     <string name="grant_permission">Jep Leje</string>
-    <string name="group_videos">Gripo videot sipas dosjes</string>
     <string name="duration">Kohëzgjatja</string>
     <string name="location">Vendndodhja</string>
     <string name="menu">Meny</string>
@@ -26,11 +22,8 @@
     <string name="permission_not_granted">Leja Nuk U Dha</string>
     <string name="permission_request">Kërkesë Leje</string>
     <string name="permission_settings">Aplikacioni Player ka nevojë për lejen \"%1$s\" me qasë dhe me lujtë media. Pa të, qasja dhe luajtja e medias s\'do të funksionojë. Për me e përdorë plotësisht aplikacionin, jep lejen prej cilësimeve pasi u refuzua përfundimisht.</string>
-    <string name="player_controls_exit">Ngjit lart</string>
     <string name="player_controls_next">Tjetra te lojtari</string>
-    <string name="player_controls_play_pause">Luaj pauzë te lojtari</string>
     <string name="player_controls_previous">E mëparshmja te lojtari</string>
-    <string name="player_controls_progress">Shiriti i progresit të lojtarit</string>
     <string name="player_description">Pamja e lojtarit, kontrollet e luajtjes</string>
     <string name="player_name">Lojtari</string>
     <string name="gestures_name">Gjeste</string>
@@ -54,7 +47,6 @@
     <string name="size">Madhësia</string>
     <string name="sort">Rendit</string>
     <string name="title">Titull</string>
-    <string name="title_activity_player">Aktiviteti i Player</string>
     <string name="unknown_error">Ndodhi një gabim i panjohun</string>
     <string name="playback">Luajtja</string>
     <string name="interface_name">Ndërfaqja</string>
@@ -65,10 +57,8 @@
     <string name="smallest">Më e vogëla</string>
     <string name="largest">Më e madhja</string>
     <string name="dark_theme">Temë e errët</string>
-    <string name="video_zoom">Zmadhimi i videos</string>
     <string name="dynamic_theme">Temë me ngjyra dinamike</string>
     <string name="dynamic_theme_description">Apliko ngjyrat nga sfondi i sistemit në temën e aplikacionit</string>
-    <string name="controls_lock">Blloko kontrollet</string>
     <string name="controls_unlock">Zhblloko kontrollet</string>
     <string name="select_playback_speed">Zgjidh shpejtësinë e luajtjes</string>
     <string name="audio">Audio</string>
@@ -89,10 +79,7 @@
     <string name="no">Jo</string>
     <string name="scan">Skano</string>
     <string name="media_library">Biblioteka e medias</string>
-    <string name="force_rescan_storage">Detyro riskanimin e ruajtjes</string>
-    <string name="force_rescan_storage_desc">Kujdes: Nisja e riskanimit të plotë të ruajtjes mund të shkaktojë rritje të përdorimit të burimeve në pajisjen tënde</string>
     <string name="media_library_description">Skano dhe menaxho bibliotekën e medias</string>
-    <string name="scanning_storage">Duke skanuar ruajtjen…</string>
     <string name="manage_folders">Menaxho dosjet</string>
     <string name="manage_folders_desc">Zgjidh dosjet me u përjashtuem nga biblioteka e medias</string>
     <string name="video">Video</string>
@@ -111,8 +98,6 @@
     <string name="default_playback_speed">Shpejtësia e parazgjedhun e luajtjes</string>
     <string name="enter_a_network_url">Shkruaj URL të rrjetit:</string>
     <string name="network_stream">Transmetim Rrjeti</string>
-    <string name="play_file">Hap skadar video me lujtë</string>
-    <string name="play_url">Shkruaj url video me lujtë</string>
     <string name="default_name">Parazgjedhja</string>
     <string name="monospace">Monospace</string>
     <string name="sans_serif">Sans Serif</string>
@@ -125,13 +110,6 @@
     <string name="subtitle_background">Sfond titulli</string>
     <string name="subtitle_background_desc">Aktivizo sfond për tekstin e titullit</string>
     <string name="decoder">Dekodifikuesi</string>
-    <string name="decoder_desc">Prioriteti i dekodifikuesit, opsionet e dekodifikuesit të luajtjes</string>
-    <string name="video_software_decoders">Dekodifikues video softuerësh</string>
-    <string name="video_software_decoders_desc">Përdor dekodifikues video softuerësh të aplikacionit (eksperimental)</string>
-    <string name="decoder_priority">Prioriteti i dekodifikuesit</string>
-    <string name="prefer_device_decoders">Prefero dekodifikuesit e pajisjes</string>
-    <string name="prefer_app_decoders">Prefero dekodifikuesit e aplikacionit</string>
-    <string name="device_decoders_only">Vetëm dekodifikuesit e pajisjes</string>
     <string name="embedded_styles">Stile të ngulitura</string>
     <string name="embedded_styles_desc">Apliko stilet e ngulituara që gjenden në skadaret e titullit, si ASS dhe të tjera</string>
     <string name="controller_timeout">Koha jashtë e kontrolluesit</string>
@@ -139,15 +117,10 @@
     <string name="seconds">%1$s sekonda</string>
     <string name="share">Ndaj</string>
     <string name="delete">Fshi</string>
-    <string name="delete_file">Skadari i mëposhtëm do të fshihet përfundimisht</string>
     <string name="subtitle_text_encoding">Enkodimi i tekstit të titullit</string>
     <string name="fast_playback_speed">%.1fx shpejtësi</string>
     <string name="long_press_gesture">Gjest me shtypje të gjatë</string>
     <string name="long_press_gesture_desc">Shtyp gjatë me lujtë me shpejtësi %.1fx</string>
-    <string name="best_fit">Përshtatje optimale</string>
-    <string name="stretch">Zgjero</string>
-    <string name="crop">Preje</string>
-    <string name="hundred_percent">100%</string>
     <string name="zoom_gesture">Gjest zmadhimi</string>
     <string name="zoom_gesture_description">Shtrydh me dy gishta me zmadhue videon</string>
     <string name="high_contrast_dark_theme">Temë e errët me kontrast të lartë</string>
@@ -179,17 +152,13 @@
     <string name="language">Gjuha</string>
     <string name="frame_rate">Shkalla e kuadrove</string>
     <string name="okay">Në rregull</string>
-    <string name="properties">Vetitë</string>
     <string name="volume_boost">Rritja e volumit</string>
     <string name="volume_boost_desc">Rrit volumin audio deri në 200%</string>
     <string name="open_subtitle">Hap titull lokal</string>
-    <string name="no_subtitle_tracks_found">Pistat e titullit për ket video janë të padisponueshme ose të pambështetura.</string>
-    <string name="no_audio_tracks_found">Pistat audio për ket video janë të padisponueshme ose të pambështetura.</string>
     <string name="rename">Riemërto</string>
     <string name="rename_to">Riemërto në</string>
     <string name="mark_last_played_media">Shëno median e fundit të luajtur</string>
     <string name="mark_last_played_media_desc">Shëno median e fundit të luajtur në kryefaqe dhe në çdo dosje</string>
-    <string name="open_local_video">Hap video lokale</string>
     <string name="open_network_stream">Hap transmetim rrjeti</string>
     <string name="exit">Dil</string>
     <string name="play_next_video">Luaj videon tjetër</string>
@@ -206,7 +175,6 @@
     <string name="stop_player_session">Ndalo sesionin e lojtarit</string>
     <string name="background_play">Luajtje në sfond</string>
     <string name="background_play_description">Luaj në sfond kur shtyp kryefaqen ose ekrani bllokohet.</string>
-    <string name="loop_mode">Mënyra e lakut</string>
     <string name="loop_mode_off">Laku: Joaktiv</string>
     <string name="loop_mode_one">Laku: Një</string>
     <string name="loop_mode_all">Laku: Krejt</string>
@@ -224,7 +192,6 @@
     <string name="grid">Rrjet</string>
     <string name="info">Info</string>
     <string name="play">Luaj</string>
-    <string name="recently_played">Luajtur së fundi</string>
     <string name="delete_one_video">Fshi 1 video?</string>
     <string name="delete_videos">Fshi %1$d video?</string>
     <string name="delete_one_folder">Fshi 1 dosje?</string>
@@ -251,8 +218,6 @@
     <string name="reset_volume_gesture_sensitivity">Rivendos ndjeshmërinë e gjestit të volumit</string>
     <string name="brightness_gesture_sensitivity">Ndjeshmëria e gjestit të ndriçimit</string>
     <string name="reset_brightness_gesture_sensitivity">Rivendos ndjeshmërinë e gjestit të ndriçimit</string>
-    <string name="shuffle_on">Trazimi aktiv</string>
-    <string name="shuffle_off">Trazimi joaktiv</string>
     <string name="crash_screen_title">Ups</string>
     <string name="crash_screen_subtitle">Duket se %s hasi në gabim të papritur. Konsidero ndarjen e regjistrave të rrëzimit në një çështje GitHub.</string>
     <string name="crash_screen_logs_title">Regjistrat e rrëzimit:</string>
@@ -277,7 +242,6 @@
     <string name="popular_folders">Dosjet popullore</string>
     <string name="clear_history">Pastro historikun</string>
     <string name="no_results_found">Nuk u gjetën rezultate</string>
-    <string name="search_results">Rezultatet e kërkimit</string>
     <string name="now_playing">Po luhet tash</string>
     <string name="no_videos_in_queue">Nuk ka video në radhë</string>
     <string name="reorder">Rirendit</string>
@@ -291,7 +255,6 @@
     <string name="frame_at_position_desc">Përdor kuadrin në pozicion specifik në video</string>
     <string name="hybrid">Hibride (smart)</string>
     <string name="hybrid_desc">Tenton me përdorë kuadrin e parë. Nëse është kryesisht ngjyrë uniforme, përdor kuadrin nga pozicion specifik në video</string>
-    <string name="hybrid_slow">Më ngadalë</string>
     <string name="frame_position">Pozicioni i kuadrit</string>
     <string name="frame_position_value">Kuadri në %1$.0f%% të kohëzgjatjes së videos</string>
     <string name="thumbnail_setting_change_confirmation">Ndryshimi i ket cilësimi do të pastrojë cache-in e miniaturave. Miniaturat do të gjenerohen sëri kur hapet lista e medias. Vazhdo?</string>
@@ -312,7 +275,6 @@
         <item quantity="one">Nuk u rikthye dot te dosja e saj origjinale — u zhvendos te Movies/</item>
         <item quantity="other">Nuk u rikthyen dot %1$d video te dosjet e tyre origjinale — u zhvendosën te Movies/</item>
     </plurals>
-    <string name="hiding_videos">Po fshihet…</string>
     <string name="set_vault_pin">Cakto PIN-in e kasafortës</string>
     <string name="set_vault_pin_description">Krijo një PIN me 4 shifra për të mbrojtur videot e tua të fshehura</string>
     <string name="confirm_vault_pin">Konfirmo PIN-in</string>
@@ -332,9 +294,6 @@
     <string name="sort_by">Rendit sipas</string>
     <string name="name">Emri</string>
     <string name="date_hidden">Data e fshehjes</string>
-    <string name="forgot_pin">Harrove PIN-in?</string>
-    <string name="reset_vault_pin_confirmation">Rivendosja e PIN-it tënd do të fshijë përgjithmonë të gjitha videot që janë aktualisht në kasafortë, pasi ato nuk mund të shkyçen më. Të vazhdohet?</string>
-    <string name="reset_pin_and_delete_all">Rivendos PIN-in &amp; fshij të gjitha</string>
     <string name="copy">Kopjo</string>
     <string name="move">Zhvendos</string>
     <string name="copying_videos_in_progress">Po kopjohet…</string>
@@ -370,7 +329,6 @@
     <string name="connection_name">Emri</string>
     <string name="protocol">Protokolli</string>
     <string name="host">Hosti</string>
-    <string name="port">Porta</string>
     <string name="port_hint">Porta (parazgjedhur %1$d)</string>
     <string name="path_share">Shtegu / Emri i ndarjes</string>
     <string name="username">Emri i përdoruesit</string>
@@ -406,9 +364,7 @@
     <string name="private_key_wrong_passphrase">Fjalëkalimi i çelësit privat është i pasaktë ose mungon.</string>
     <string name="authentication_rejected">Vërtetimi u refuzua. Kontrollo kredencialet e tua dhe provo përsëri.</string>
     <string name="host_key_mismatch">Çelësi i hostit SSH nuk përputhet me gjurmën e besuar.</string>
-    <string name="sftp_root_inaccessible">Shtegu rrënjë SFTP mungon ose është i paarritshëm.</string>
     <string name="playlists">Lista luajtjeje</string>
-    <string name="create_playlist">Krijo listë luajtjeje</string>
     <string name="rename_playlist">Riemërto listën e luajtjes</string>
     <string name="playlist_name">Emri i listës së luajtjes</string>
     <string name="create">Krijo</string>
@@ -425,8 +381,6 @@
     <string name="remove_video">Hiq videon</string>
     <string name="remove_video_confirmation">Të hiqet “%1$s” nga kjo listë luajtjeje?</string>
     <string name="reorder_playlist">Rirendit listën e luajtjes</string>
-    <string name="finish_reordering">Përfundo rirenditjen</string>
-    <string name="reorder_playlist_item">Rirendit artikullin e listës së luajtjes</string>
     <string name="empty_playlist_title">Kjo listë luajtjeje është bosh</string>
     <string name="empty_playlist_description">Zgjidh video te Kreu dhe zgjidh \'Shto te lista e luajtjes\'.</string>
     <string name="playlist_unavailable">Kjo listë luajtjeje nuk është më e disponueshme.</string>

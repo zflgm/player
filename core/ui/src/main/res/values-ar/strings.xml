@@ -7,7 +7,6 @@
     <string name="double_tap">إيماءة النقرتين</string>
     <string name="double_tap_description">اختيار ايماءة النقرتين</string>
     <string name="grant_permission">إعطاء الاذونات</string>
-    <string name="player_controls_exit">الانتقال لأعلى</string>
     <string name="player_controls_next">تشغيل التالي</string>
     <string name="player_description">مظهر المشغل وعناصر التحكم</string>
     <string name="quick_settings">الإعدادات السريعة</string>
@@ -15,7 +14,6 @@
     <string name="resume_description">حدد ما إذا كنت تريد استئناف تشغيل مقاطع الفيديو التي شُغلت من النقطة التي توقفت عندها</string>
     <string name="seek_gesture_description">اسحب أفقيًا للتقدم للأمام أو للخلف</string>
     <string name="select_audio_track">حدد مسار الصوت</string>
-    <string name="title_activity_player">نشاط Player</string>
     <string name="interface_name">الواجهة</string>
     <string name="z_a">ي-أ</string>
     <string name="shortest">الأقصر</string>
@@ -33,21 +31,15 @@
     <string name="about_name">حول التطبيق</string>
     <string name="appearance_description">تخصيص التطبيق وفقًا لاحتياجاتك</string>
     <string name="cancel">ألغِ</string>
-    <string name="descending">تنازلي</string>
     <string name="error_playing_video">خطأ: لا يمكن تشغيل الفيديو</string>
-    <string name="fast_seek">التقدم السريع</string>
-    <string name="fast_seek_description">التقدم إلى أقرب إطار رئيسي بدلاً عن المطابق.</string>
     <string name="duration">المدة</string>
-    <string name="group_videos">تجميع الفيديوهات حسب المجلد</string>
     <string name="navigate_up">الانتقال لأعلى</string>
     <string name="location">الموقع</string>
     <string name="permission_info">يحتاج تطبيق Player إلى إذن \"%1$s\" للوصول إلى الوسائط وتشغيلها. بدونها لن يعمل التطبيق بشكل كامل، امنح الإذن.</string>
-    <string name="player_controls_progress">شريط التقدم</string>
     <string name="menu">القائمة</string>
     <string name="no_videos_found">لا توجد فيديوهات</string>
     <string name="open_settings">افتح الإعدادات</string>
     <string name="permission_not_granted">الإذن غير ممنوح</string>
-    <string name="player_controls_play_pause">التشغيل والإيقاف المؤقت للمشغل</string>
     <string name="permission_request">طلب الإذن</string>
     <string name="permission_settings">يحتاج تطبيق Player إلى إذن\"%1$s\" للوصول إلى الوسائط وتشغيلها. بدونها لن يعمل التطبيق بشكل كامل، امنح الإذن من الإعدادات لأنه رُفض نهائيًا.</string>
     <string name="player_name">المشغل</string>
@@ -65,14 +57,12 @@
     <string name="yes">نعم</string>
     <string name="a_z">أ-ي</string>
     <string name="title">العنوان</string>
-    <string name="video_zoom">تكبير الفيديو</string>
     <string name="preferred_subtitle_lang">لغة الترجمة المفضلة</string>
     <string name="dynamic_theme_description">تطبيق الألون من خلفية الجهاز</string>
     <string name="longest">الأطول</string>
     <string name="off">إيقاف التشغيل</string>
     <string name="on">مفعّل</string>
     <string name="audio">الصوت</string>
-    <string name="force_rescan_storage_desc">تحذير: قد يؤدي بدء إعادة فحص التخزين إلى زيادة استخدام الموارد على جهازك</string>
     <string name="preferred_subtitle_lang_description">لغة الترجمة التي تريد استخدامها افتراضيًا</string>
     <string name="system_default">تفضيلات النظام</string>
     <string name="play_pause_ff_rewind">تشغيل/إيقاف مؤقت والتقديم السريع/الترجيع</string>
@@ -81,17 +71,14 @@
     <string name="enable">تمكين</string>
     <string name="no">ﻻ</string>
     <string name="media_library">مكتبة الوسائط</string>
-    <string name="force_rescan_storage">إعادة فحص التخزين إجباريًا</string>
     <string name="media_library_description">فحص وإدارة مكتبة الوسائط</string>
     <string name="manage_folders_desc">حدد المجلدات المراد استبعادها من مكتبة الوسائط</string>
     <string name="playback">التشغيل</string>
     <string name="videos">فيديوهات</string>
     <string name="unknown_error">لقد حدث خطأ ما</string>
     <string name="seek_gesture">ايماءة التقديم</string>
-    <string name="controls_lock">قفل أزرار التحكم</string>
     <string name="controls_unlock">فتح أزرار التحكم</string>
     <string name="select_subtitle_track">حدد مسار الترجمة</string>
-    <string name="scanning_storage">فحص التخزين…</string>
     <string name="player_screen_orientation">اتجاه شاشة المشغل</string>
     <string name="automatic">تلقائي (مستشعر)</string>
     <string name="landscape">أفقي</string>
@@ -104,10 +91,6 @@
     <string name="portrait">عمودي</string>
     <string name="video_orientation">اتجاه الفيديو</string>
     <string name="default_playback_speed">سرعة التشغيل الافتراضية</string>
-    <string name="device_decoders_only">فك التشفير العتادي فقط</string>
-    <string name="video_software_decoders_desc">استخدام فك التشفير البرمجي للتطبيق (تجريبي)</string>
-    <string name="play_file">افتح ملف الفيديو للتشغيل</string>
-    <string name="play_url">أدخل url الفيديو للتشغيل</string>
     <string name="default_name">الافتراضي</string>
     <string name="monospace">Monospace</string>
     <string name="sans_serif">Sans Serif</string>
@@ -127,15 +110,9 @@
     <string name="subtitle_text_encoding">ترميز نص الترجمة</string>
     <string name="share">مشاركة</string>
     <string name="delete">حذف</string>
-    <string name="delete_file">سيحذف هذا الملف نهائيًا</string>
     <string name="autoplay_settings_description">تشغيل الفيديو التالي في المجلد الحالي تلقائيًا</string>
     <string name="autoplay_settings">تشغيل تلقائي</string>
-    <string name="decoder_desc">خيارات فك التشفير العتادي والبرمجي</string>
     <string name="decoder">وحدة فك التشفير</string>
-    <string name="decoder_priority">أولوية وحدة فك التشفير</string>
-    <string name="video_software_decoders">فك التشفير البرمجي</string>
-    <string name="prefer_app_decoders">فضّل فك تشفير التطبيق</string>
-    <string name="prefer_device_decoders">فضل فك التشفير العتادي</string>
     <string name="high_contrast_dark_theme_desc">استخدم خلفية سوداء قاتمة للنمط الداكن</string>
     <string name="fields">الحقول</string>
     <string name="zoom_gesture_description">افتح اصبعيك لتكبير الفيديو</string>
@@ -145,7 +122,6 @@
     <string name="require_audio_focus">التركيز الصوتي المطلوب</string>
     <string name="pause_on_headset_disconnect_desc">الإيقاف مؤقتًا عند فصل سماعة الرأس عن الجهاز</string>
     <string name="audio_desc">خيارات تشغيل الصوت</string>
-    <string name="properties">الخصائص</string>
     <string name="fast_playback_speed">سرعة %.1fx</string>
     <string name="high_contrast_dark_theme">نمط داكن عالي التباين</string>
     <string name="seconds">%1$s ثانية</string>
@@ -155,7 +131,6 @@
     <string name="zoom_gesture">ايماءة التكبير</string>
     <string name="system_volume_panel_desc">عرض لوحة التحكم بالصوت الخاصة بالنظام أثناء ضبط الصوت باستخدام سماعة الرأس</string>
     <string name="system_caption_style">نمط التسمية التوضيحية للنظام</string>
-    <string name="hundred_percent">100%</string>
     <string name="system_volume_panel">لوحة التحكم بالصوت الخاصة بالنظام</string>
     <string name="thumbnail">الصورة المصغرة</string>
     <string name="subtitle_track">مسار الترجمة</string>
@@ -170,12 +145,9 @@
     <string name="audio_track">مسار الصوت</string>
     <string name="require_audio_focus_desc">أوقف تشغيل المشغلات الأخرى أثناء تشغيل هذا المشغل لمقاطع الفيديو، والعكس.</string>
     <string name="sample_rate">معدل العينة</string>
-    <string name="best_fit">الملاءمة الأفضل</string>
-    <string name="stretch">تمدد</string>
     <string name="file">ملف</string>
     <string name="resolution">الدقة</string>
     <string name="format">الصيغة</string>
-    <string name="crop">قص</string>
     <string name="seek_increment">زمن التحريك</string>
     <string name="volume_boost">معزز الصوت</string>
     <string name="volume_boost_desc">تعزيز الصوت حتى 200%</string>
@@ -186,12 +158,9 @@
     <string name="open_subtitle">فتح ترجمة محلية</string>
     <string name="mark_last_played_media">تعليم آخر فيديو شُغِل</string>
     <string name="mark_last_played_media_desc">تعليم آخر فيديو شُغِل في شاشة البداية وفي كل مجلد</string>
-    <string name="open_local_video">فتح فيديو محلي</string>
     <string name="open_network_stream">فتح بث شبكة</string>
     <string name="exit">خروج</string>
     <string name="play_next_video">تشغيل الفيديو التالي</string>
-    <string name="no_audio_tracks_found">مسار الصوت لهذا الفيديو إما غير متوفرة أو غير مدعومة.</string>
-    <string name="no_subtitle_tracks_found">مسار الترجمة لهذا الفيديو إما غير متوفرة أو غير مدعومة.</string>
     <string name="skip_silence">تخطي الصمت</string>
     <string name="folder">مجلد</string>
     <string name="folders">مجلدات</string>
@@ -206,7 +175,6 @@
     <string name="enable_pip_from_settings">تم تعطيل ميزة الصورة داخل صورة. قم بتمكينها في الإعدادات لاستخدام هذه الميزة.</string>
     <string name="stop_player_session">إيقاف جلسة المشغل</string>
     <string name="loop_mode_off">التكرار: موقف</string>
-    <string name="loop_mode">وضع التكرار</string>
     <string name="loop_mode_all">تكرار: الكل</string>
     <string name="loop_mode_one">التكرار: واحدة</string>
     <string name="by">من %1$s</string>
@@ -223,7 +191,6 @@
     <string name="support_the_developer_on">ادعم المطور على %1$s</string>
     <string name="info">المعلومات</string>
     <string name="play">شغّل</string>
-    <string name="recently_played">مشغل حديثا</string>
     <string name="delete_one_video">حذف فيديو 1؟</string>
     <string name="delete_videos">حذف %1$d فيديو؟</string>
     <string name="delete_one_folder">حذف مجلد 1؟</string>
@@ -244,8 +211,6 @@
     <string name="reset_seek_increment">إعادة ضبط القفز الزمني</string>
     <string name="reset_controller_timeout">إعادة ضبط مهلة وحدة التحكم</string>
     <string name="reset_default_playback_speed">إعادة ضبط سرعة التشغيل الافتراضية</string>
-    <string name="shuffle_on">الخلط مفعل</string>
-    <string name="shuffle_off">الخلط موقف</string>
     <string name="crash_screen_title">اوبس</string>
     <string name="crash_screen_subtitle">يبدو أن %s تعرض لخطأ غير متوقع. يرجى مراعاة مشاركة سجلات الانهيار عبر فتح مشكلة في GitHub.</string>
     <string name="crash_screen_logs_title">سجلات الانهيار:</string>
@@ -270,7 +235,6 @@
     <string name="popular_folders">المجلدات المشهورة</string>
     <string name="clear_history">مسح السجل</string>
     <string name="no_results_found">لا نتيجة</string>
-    <string name="search_results">نتيجة البحث</string>
     <string name="now_playing">يُشغّل الآن</string>
     <string name="no_videos_in_queue">لا فيديوهات على القائمة</string>
     <string name="reorder">إعادة ترتيب</string>
@@ -284,7 +248,6 @@
     <string name="frame_at_position_desc">استخدم الإطار في موقع محدد في الفيديو</string>
     <string name="hybrid">هجين (ذكي)</string>
     <string name="hybrid_desc">محاولات لاستخدام الإطار الأول. إذا كان اللون في الغالب ثابتا، استخدم إطارا من موقع محدد في الفيديو بدلا من ذلك</string>
-    <string name="hybrid_slow">أبطأ</string>
     <string name="frame_position">وضع الإطار</string>
     <string name="frame_position_value">الإطار بنسبة %1$.0f%% من مدة الفيديو</string>
     <string name="thumbnail_setting_change_confirmation">تغيير هذا الإعداد سيمسح ذاكرة التخزين المؤقتة للصور المصغرة. سيتم إنشاء الصور المصغرة مرة أخرى عند فتح قائمة الوسائط. هل تستمر؟</string>
@@ -315,7 +278,6 @@
         <item quantity="many">تعذّرت استعادة %1$d فيديو إلى مجلداتها الأصلية — تم نقلها إلى Movies/</item>
         <item quantity="other">تعذّرت استعادة %1$d فيديو إلى مجلداتها الأصلية — تم نقلها إلى Movies/</item>
     </plurals>
-    <string name="hiding_videos">جارٍ الإخفاء…</string>
     <string name="set_vault_pin">تعيين رمز الخزنة</string>
     <string name="set_vault_pin_description">أنشئ رمزاً مكوّناً من 4 أرقام لحماية فيديوهاتك المخفية</string>
     <string name="confirm_vault_pin">تأكيد الرمز</string>
@@ -335,9 +297,6 @@
     <string name="sort_by">ترتيب حسب</string>
     <string name="name">الاسم</string>
     <string name="date_hidden">تاريخ الإخفاء</string>
-    <string name="forgot_pin">أنسيت رمز PIN؟</string>
-    <string name="reset_vault_pin_confirmation">إعادة تعيين الرمز ستؤدي إلى حذف جميع الفيديوهات الموجودة حاليًا في الخزنة نهائيًا، لأنه لن يعد بالإمكان فتحها. أتريد الاستمرار؟</string>
-    <string name="reset_pin_and_delete_all">إعادة تعيين الرمز وحذف الكل</string>
     <string name="copy">نسخ</string>
     <string name="move">نقل</string>
     <string name="copying_videos_in_progress">جارٍ النسخ…</string>
@@ -394,7 +353,6 @@
     <string name="connection_name">الاسم</string>
     <string name="protocol">البروتوكول</string>
     <string name="host">المضيف</string>
-    <string name="port">المنفذ</string>
     <string name="port_hint">المنفذ (الافتراضي %1$d)</string>
     <string name="path_share">المسار / اسم المشاركة</string>
     <string name="username">اسم المستخدم</string>
@@ -430,9 +388,7 @@
     <string name="private_key_wrong_passphrase">عبارة مرور المفتاح الخاص غير صحيحة أو مفقودة.</string>
     <string name="authentication_rejected">تم رفض المصادقة. تحقق من بيانات الاعتماد الخاصة بك وحاول مرة أخرى.</string>
     <string name="host_key_mismatch">مفتاح مضيف SSH لا يطابق البصمة الموثوقة.</string>
-    <string name="sftp_root_inaccessible">مسار جذر SFTP مفقود أو يتعذر الوصول إليه.</string>
     <string name="playlists">قوائم التشغيل</string>
-    <string name="create_playlist">إنشاء قائمة تشغيل</string>
     <string name="rename_playlist">إعادة تسمية قائمة التشغيل</string>
     <string name="playlist_name">اسم قائمة التشغيل</string>
     <string name="create">إنشاء</string>
@@ -449,8 +405,6 @@
     <string name="remove_video">إزالة فيديو</string>
     <string name="remove_video_confirmation">إزالة \"%1$s\" من قائمة التشغيل هذه؟</string>
     <string name="reorder_playlist">إعادة ترتيب قائمة التشغيل</string>
-    <string name="finish_reordering">إنهاء إعادة الترتيب</string>
-    <string name="reorder_playlist_item">إعادة ترتيب عنصر قائمة التشغيل</string>
     <string name="empty_playlist_title">قائمة التشغيل هذه فارغة</string>
     <string name="empty_playlist_description">اختر فيديوهات في الشاشة الرئيسية واختر إضافة إلى قائمة التشغيل.</string>
     <string name="playlist_unavailable">قائمة التشغيل هذه لم تعد متوفرة.</string>
@@ -495,13 +449,10 @@
     <string name="m3u_file_playlist">ملف M3U</string>
     <string name="m3u_file_permission_failed">تعذّر الاحتفاظ بالوصول إلى هذا الملف. اختره مجدداً أو استخدم ملفاً آخر.</string>
     <string name="refresh_playlist">تحديث قائمة التشغيل</string>
-    <string name="refreshing_playlist">جارٍ تحديث قائمة التشغيل</string>
     <string name="playlist_refresh_succeeded">تم تحديث قائمة التشغيل.</string>
     <string name="playlist_refresh_failed">تعذّر تحديث قائمة التشغيل. العناصر المحفوظة لم تتغير.</string>
     <string name="last_refreshed">آخر تحديث %1$s</string>
     <string name="select_decoders">تحديد وحدات فك التشفير</string>
-    <string name="video_decoder">وحدة فك تشفير الفيديو</string>
-    <string name="audio_decoder">وحدة فك تشفير الصوت</string>
     <string name="decoder_mode_hardware">HW</string>
     <string name="decoder_mode_system_software">SW+</string>
     <string name="decoder_mode_app_software">SW</string>
@@ -518,10 +469,8 @@
     <string name="trash">سلة المهملات</string>
     <string name="move_to_trash">النقل إلى سلة المهملات</string>
     <string name="move_to_trash_info">ستُنقل العناصر المحددة إلى سلة المهملات.</string>
-    <string name="pick_file">تحديد ملف</string>
     <string name="clear_all">مسح الكل</string>
     <string name="clear_history_confirmation">إزالة جميع الفيديوهات المشاهدة من السجل؟</string>
-    <string name="open_vault_description">الوصول إلى الفيديوهات المخفية</string>
     <string name="unlock_with_biometrics">إلغاء القفل بالبصمة الحيوية</string>
     <string name="use_vault_pin">استخدام الرمز الشخصي للخزنة</string>
     <string name="vault_biometric_setup_title">’استخدام البصمة الحيوية لإلغاء القفل؟</string>
@@ -533,7 +482,6 @@
     <string name="vault_biometric_unavailable">قم بضبط بصمة إصبع أو وجه مدعومة في إعدادات جهازك لتفعيل إلغاء القفل بالبصمة الحيوية.</string>
     <string name="ftp_sftp">FTP/SFTP</string>
     <string name="use_sftp">استخدام SFTP</string>
-    <string name="settings_description">تفضيلات التطبيق</string>
     <string name="more">المزيد</string>
     <string name="trash_empty_title">سلة المهملات فارغة</string>
     <string name="trash_empty_description">مقاطع الفيديو التي تنقلها إلى سلة المهملات ستظهر هنا. يمكنك استعادتها أو حذفها نهائياً.</string>
@@ -541,5 +489,4 @@
     <string name="error_opening_audio">لا يمكن فتح ملف الصوت هذا</string>
     <string name="chapters">الفصول</string>
     <string name="chapter_number">الفصل %1$d</string>
-    <string name="show_chapters">عرض الفصول</string>
 </resources>

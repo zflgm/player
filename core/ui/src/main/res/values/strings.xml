@@ -7,16 +7,12 @@
     <string name="appearance_name">Appearance</string>
     <string name="ascending">Ascending</string>
     <string name="cancel">Cancel</string>
-    <string name="descending">Descending</string>
     <string name="disable">Disable</string>
     <string name="done">Done</string>
     <string name="double_tap">Double tap gesture</string>
     <string name="double_tap_description">Select double tap gesture action</string>
     <string name="error_playing_video">Error: Can\'t play video</string>
-    <string name="fast_seek">Fast seeking</string>
-    <string name="fast_seek_description">Seek to nearest key frame instead of exact one.</string>
     <string name="grant_permission">Grant Permission</string>
-    <string name="group_videos">Group videos by folder</string>
     <string name="duration">Duration</string>
     <string name="folder_duration">Folder duration</string>
     <string name="location">Location</string>
@@ -28,11 +24,8 @@
     <string name="permission_not_granted">Permission Not Granted</string>
     <string name="permission_request">Permission Request</string>
     <string name="permission_settings">The Player app needs \"%1$s\" permission to access and play media. Without it, media access and playback won\'t work. To use the app fully, grant the permission from settings since it was permanently denied.</string>
-    <string name="player_controls_exit">Navigate up</string>
     <string name="player_controls_next">Player next</string>
-    <string name="player_controls_play_pause">Player play pause</string>
     <string name="player_controls_previous">Player previous</string>
-    <string name="player_controls_progress">Player progress bar</string>
     <string name="player_description">Player appearance, playback controls</string>
     <string name="player_name">Player</string>
     <string name="gestures_name">Gestures</string>
@@ -58,7 +51,6 @@
     <string name="size">Size</string>
     <string name="sort">Sort</string>
     <string name="title">Title</string>
-    <string name="title_activity_player">Player Activity</string>
     <string name="unknown_error">An unknown error has occurred</string>
     <string name="playback">Playback</string>
     <string name="interface_name">Interface</string>
@@ -69,10 +61,8 @@
     <string name="smallest">Smallest</string>
     <string name="largest">Largest</string>
     <string name="dark_theme">Dark theme</string>
-    <string name="video_zoom">Video zoom</string>
     <string name="dynamic_theme">Dynamic color theme</string>
     <string name="dynamic_theme_description">Apply colors from system wallpaper to the application theme</string>
-    <string name="controls_lock">Lock controls</string>
     <string name="controls_unlock">Unlock controls</string>
     <string name="select_playback_speed">Select playback speed</string>
     <string name="audio">Audio</string>
@@ -94,10 +84,7 @@
     <string name="no">No</string>
     <string name="scan">Scan</string>
     <string name="media_library">Media library</string>
-    <string name="force_rescan_storage">Force rescan storage</string>
-    <string name="force_rescan_storage_desc">Caution: Initiating a full storage rescan may cause increased resource usage on your device</string>
     <string name="media_library_description">Scan and manage media library</string>
-    <string name="scanning_storage">Scanning storage…</string>
     <string name="manage_folders">Manage folders</string>
     <string name="manage_folders_desc">Select folders to be excluded in the media library</string>
     <string name="video">Video</string>
@@ -130,8 +117,6 @@
     <string name="no_shares_found">No shares found on this device.</string>
     <string name="enumeration_failed">Couldn\'t list shares. Check the credentials and try again.</string>
     <string name="enter_details_manually">Enter details manually</string>
-    <string name="play_file">Open video file to play</string>
-    <string name="play_url">Enter video url to play</string>
     <string name="default_name">Default</string>
     <string name="monospace">Monospace</string>
     <string name="sans_serif">Sans Serif</string>
@@ -144,16 +129,7 @@
     <string name="subtitle_background">Subtitle background</string>
     <string name="subtitle_background_desc">Enable background to subtitle text</string>
     <string name="decoder">Decoder</string>
-    <string name="decoder_desc">Hardware and software decoder options</string>
-    <string name="video_software_decoders">Software video decoders</string>
-    <string name="video_software_decoders_desc">Use application software video decoders (experimental)</string>
-    <string name="decoder_priority">Decoder priority</string>
-    <string name="prefer_device_decoders">Prefer device decoders</string>
-    <string name="prefer_app_decoders">Prefer app decoders</string>
-    <string name="device_decoders_only">Device decoders only</string>
     <string name="select_decoders">Select decoders</string>
-    <string name="video_decoder">Video decoder</string>
-    <string name="audio_decoder">Audio decoder</string>
     <string name="decoder_mode_hardware">HW</string>
     <string name="decoder_mode_system_software">SW+</string>
     <string name="decoder_mode_app_software">SW</string>
@@ -184,15 +160,10 @@
     <string name="move_to_trash_info">Selected items will be moved to trash.</string>
     <string name="trash_empty_title">Trash is empty</string>
     <string name="trash_empty_description">Videos you move to trash will show up here. You can restore them or delete them permanently.</string>
-    <string name="delete_file">The following file will be deleted permanently</string>
     <string name="subtitle_text_encoding">Subtitle text encoding</string>
     <string name="fast_playback_speed">%.1fx speed</string>
     <string name="long_press_gesture">Long press gesture</string>
     <string name="long_press_gesture_desc">Long press to play at %.1fx speed</string>
-    <string name="best_fit">Best fit</string>
-    <string name="stretch">Stretch</string>
-    <string name="crop">Crop</string>
-    <string name="hundred_percent">100%</string>
     <string name="zoom_gesture">Zoom gesture</string>
     <string name="zoom_gesture_description">Pinch to zoom the video</string>
     <string name="high_contrast_dark_theme">High contrast dark theme</string>
@@ -224,21 +195,16 @@
     <string name="language">Language</string>
     <string name="frame_rate">Frame rate</string>
     <string name="okay">Okay</string>
-    <string name="properties">Properties</string>
     <string name="volume_boost">Volume boost</string>
     <string name="volume_boost_desc">Boost audio volume up to 200%</string>
     <string name="open_audio">Open local audio</string>
     <string name="error_opening_audio">Can’t open this audio file</string>
     <string name="open_subtitle">Open local subtitle</string>
-    <string name="no_subtitle_tracks_found">Subtitle tracks for this video are either unavailable or not supported.</string>
-    <string name="no_audio_tracks_found">Audio tracks for this video are either unavailable or not supported.</string>
     <string name="rename">Rename</string>
     <string name="rename_to">Rename to</string>
     <string name="mark_last_played_media">Mark last played media</string>
     <string name="mark_last_played_media_desc">Mark last played media in home and in each folder</string>
-    <string name="open_local_video">Open local video</string>
     <string name="open_network_stream">Open network stream</string>
-    <string name="pick_file">Pick file</string>
     <string name="exit">Exit</string>
     <string name="play_next_video">Play next video</string>
     <string name="next_item">Next</string>
@@ -256,7 +222,6 @@
     <string name="stop_player_session">Stop player session</string>
     <string name="background_play">Background play</string>
     <string name="background_play_description">Play in background when tapped on home or screen is locked.</string>
-    <string name="loop_mode">Loop mode</string>
     <string name="loop_mode_off">Loop: Off</string>
     <string name="loop_mode_one">Loop: One</string>
     <string name="loop_mode_all">Loop: All</string>
@@ -275,7 +240,6 @@
     <string name="grid">Grid</string>
     <string name="info">Info</string>
     <string name="play">Play</string>
-    <string name="recently_played">Recently played</string>
     <string name="delete_one_video">Delete 1 video?</string>
     <string name="delete_videos">Delete %1$d videos?</string>
     <string name="delete_one_folder">Delete 1 folder?</string>
@@ -302,8 +266,6 @@
     <string name="reset_volume_gesture_sensitivity">Reset volume gesture sensitivity</string>
     <string name="brightness_gesture_sensitivity">Brightness gesture sensitivity</string>
     <string name="reset_brightness_gesture_sensitivity">Reset brightness gesture sensitivity</string>
-    <string name="shuffle_on">Shuffle on</string>
-    <string name="shuffle_off">Shuffle off</string>
     <string name="rotate_video_180">Rotate video 180°</string>
     <string name="player_queue_position">Item %1$d of %2$d</string>
     <string name="crash_screen_title">Oops</string>
@@ -332,7 +294,6 @@
     <string name="clear_all">Clear all</string>
     <string name="clear_history_confirmation">Remove all watched videos from history?</string>
     <string name="no_results_found">No results found</string>
-    <string name="search_results">Search results</string>
     <string name="now_playing">Now playing</string>
     <string name="no_videos_in_queue">No videos in queue</string>
     <string name="reorder">Reorder</string>
@@ -346,7 +307,6 @@
     <string name="frame_at_position_desc">Use frame at specific position in the video</string>
     <string name="hybrid">Hybrid (smart)</string>
     <string name="hybrid_desc">Attempts to use the first frame. If it\'s mostly a solid color, uses a frame from at specific position in the video instead</string>
-    <string name="hybrid_slow">Slower</string>
     <string name="frame_position">Frame position</string>
     <string name="frame_position_value">Frame at %1$.0f%% of the video duration</string>
     <string name="thumbnail_setting_change_confirmation">Changing this setting will clear the thumbnail cache. Thumbnails will be generated again when media list is opened. Continue?</string>
@@ -368,7 +328,6 @@
         <item quantity="one">Couldn\'t restore to its original folder — moved to Movies/</item>
         <item quantity="other">Couldn\'t restore %1$d videos to their original folders — moved to Movies/</item>
     </plurals>
-    <string name="hiding_videos">Hiding\u2026</string>
     <string name="set_vault_pin">Set vault PIN</string>
     <string name="set_vault_pin_description">Create a 4-digit PIN to protect your hidden videos</string>
     <string name="confirm_vault_pin">Confirm PIN</string>
@@ -378,7 +337,6 @@
     <string name="pins_do_not_match">PINs don\'t match. Try again</string>
     <string name="incorrect_pin">Incorrect PIN</string>
     <string name="open_vault">Open vault</string>
-    <string name="open_vault_description">Access your hidden videos</string>
     <string name="unlock_with_biometrics">Unlock with biometrics</string>
     <string name="use_vault_pin">Use vault PIN</string>
     <string name="vault_biometric_setup_title">Use biometrics to unlock?</string>
@@ -398,9 +356,6 @@
     <string name="sort_by">Sort by</string>
     <string name="name">Name</string>
     <string name="date_hidden">Date hidden</string>
-    <string name="forgot_pin">Forgot PIN?</string>
-    <string name="reset_vault_pin_confirmation">Resetting your PIN will permanently delete all videos currently in the vault, since they can no longer be unlocked. Continue?</string>
-    <string name="reset_pin_and_delete_all">Reset PIN &amp; delete all</string>
 
     <!-- Network -->
     <string name="home">Home</string>
@@ -414,7 +369,6 @@
     <string name="ftp_sftp">FTP/SFTP</string>
     <string name="use_sftp">Use SFTP</string>
     <string name="host">Host</string>
-    <string name="port">Port</string>
     <string name="port_hint">Port (default %1$d)</string>
     <string name="path_share">Path / Share name</string>
     <string name="username">Username</string>
@@ -440,7 +394,6 @@
     <string name="private_key_wrong_passphrase">The private key passphrase is incorrect or missing.</string>
     <string name="authentication_rejected">Authentication was rejected. Check your credentials and try again.</string>
     <string name="host_key_mismatch">The SSH host key doesn\'t match the trusted fingerprint.</string>
-    <string name="sftp_root_inaccessible">The SFTP root path is missing or inaccessible.</string>
     <string name="use_https">Use HTTPS</string>
     <string name="test_and_save">Test &amp; Save</string>
     <string name="connecting">Connecting…</string>
@@ -483,7 +436,6 @@
 
     <!-- Playlists -->
     <string name="playlists">Playlists</string>
-    <string name="create_playlist">Create playlist</string>
     <string name="choose_playlist_type">Create a playlist</string>
     <string name="create_local_playlist">Create local playlist</string>
     <string name="add_m3u_url_playlist">Add M3U playlist from URL</string>
@@ -495,7 +447,6 @@
     <string name="m3u_file_playlist">M3U File</string>
     <string name="m3u_file_permission_failed">Couldn\'t keep access to this file. Choose it again or use another file.</string>
     <string name="refresh_playlist">Refresh playlist</string>
-    <string name="refreshing_playlist">Refreshing playlist</string>
     <string name="playlist_refresh_succeeded">Playlist refreshed.</string>
     <string name="playlist_refresh_failed">Couldn\'t refresh playlist. The saved items are unchanged.</string>
     <string name="last_refreshed">Last refreshed %1$s</string>
@@ -529,8 +480,6 @@
     <string name="remove_video">Remove video</string>
     <string name="remove_video_confirmation">Remove “%1$s” from this playlist?</string>
     <string name="reorder_playlist">Reorder playlist</string>
-    <string name="finish_reordering">Finish reordering</string>
-    <string name="reorder_playlist_item">Reorder playlist item</string>
     <string name="sort_playlist">Sort playlist</string>
     <string name="sort_name_ascending">Name (A to Z)</string>
     <string name="sort_name_descending">Name (Z to A)</string>
@@ -565,7 +514,6 @@
         <item quantity="other">%d videos</item>
     </plurals>
     <string name="decoder_mode_auto">Auto</string>
-    <string name="settings_description">App preferences</string>
     <string name="more">More</string>
     <string name="new_label">NEW</string>
     <plurals name="new_videos_count">
@@ -574,7 +522,6 @@
     </plurals>
     <string name="chapters">Chapters</string>
     <string name="chapter_number">Chapter %1$d</string>
-    <string name="show_chapters">Show chapters</string>
     <string name="mark_new_media">Mark newly added media as new</string>
     <plurals name="days_count">
         <item quantity="one">%1$d day</item>

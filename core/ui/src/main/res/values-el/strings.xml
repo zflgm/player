@@ -1,26 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_name">Σχετικά</string>
-    <string name="descending">Φθίνουσα</string>
     <string name="cancel">Άκυρο</string>
     <string name="disable">Ανενεργό</string>
     <string name="done">Ολοκλήρωση</string>
     <string name="double_tap">Διπλό πάτημα</string>
     <string name="double_tap_description">Επιλέξτε ενέργεια με διπλό πάτημα</string>
     <string name="error_playing_video">Σφάλμα: Αδυναμία αναπαραγωγής του βίντεο</string>
-    <string name="fast_seek">Γρήγορη αναζήτηση</string>
-    <string name="fast_seek_description">Στο πλησιέστερο βασικό καρέ αντί για το ακριβές.</string>
-    <string name="group_videos">Ομαδοποίηση ανά φάκελο</string>
     <string name="duration">Διάρκεια</string>
     <string name="no_videos_found">Δε βρέθηκαν βίντεο</string>
     <string name="open_settings">Άνοιγμα ρυθμίσεων</string>
     <string name="permission_info">Ο Player χρειάζεται άδεια \"%1$s\" για πρόσβαση και αναπαραγωγή πολυμέσων. Χωρίς αυτό, η πρόσβαση και η αναπαραγωγή πολυμέσων δε θα λειτουργήσουν. Για να χρησιμοποιήσετε την εφαρμογή πλήρως, παραχωρήστε την άδεια.</string>
     <string name="permission_not_granted">Δε χορηγήθηκε άδεια</string>
-    <string name="player_controls_exit">Πλοήγηση επάνω</string>
     <string name="player_controls_next">Αναπαραγωγή επόμενου</string>
-    <string name="player_controls_play_pause">Αναπαραγωγή-παύση</string>
     <string name="player_controls_previous">Αναπαραγωγή προηγούμενου</string>
-    <string name="player_controls_progress">Μπάρα προόδου</string>
     <string name="player_description">Εμφάνιση, χειριστήρια</string>
     <string name="player_name">Αναπαραγωγή</string>
     <string name="quick_settings">Γρήγορες ρυθμίσεις</string>
@@ -35,7 +28,6 @@
     <string name="size">Μέγεθος</string>
     <string name="sort">Ταξινόμηση κατά</string>
     <string name="title">Τίτλο</string>
-    <string name="title_activity_player">Δραστηριότητα Player</string>
     <string name="unknown_error">Προέκυψε ένα άγνωστο σφάλμα</string>
     <string name="playback">Αναπαραγωγή</string>
     <string name="interface_name">Διεπαφή</string>
@@ -46,10 +38,8 @@
     <string name="smallest">Μικρότερο</string>
     <string name="largest">Μεγαλύτερο</string>
     <string name="dark_theme">Σκοτεινό θέμα</string>
-    <string name="video_zoom">Μεγέθυνση βίντεο</string>
     <string name="dynamic_theme">Δυναμικό χρώμα</string>
     <string name="dynamic_theme_description">Εφαρμογή χρωμάτων ταπετσαρίας στο θέμα</string>
-    <string name="controls_lock">Κλείδωμα χειριστηρίων</string>
     <string name="controls_unlock">Ξεκλείδωμα χειριστηρίων</string>
     <string name="select_playback_speed">Επιλογή ταχύτητας αναπαραγωγής</string>
     <string name="appearance_description">Προσαρμόστε την εφαρμογή σύμφωνα με τις προτιμήσεις σας</string>
@@ -73,9 +63,7 @@
     <string name="play_pause_ff_rewind">Αναπαραγωγή/Παύση και Γρήγορη κίνηση εμπρός/πίσω</string>
     <string name="auto">Αυτόματη</string>
     <string name="scan">Σάρωση</string>
-    <string name="force_rescan_storage">Αναγκαστική επανασάρωση συσκευής</string>
     <string name="media_library_description">Σάρωση και διαχείριση βιβλιοθήκης πολυμέσων</string>
-    <string name="scanning_storage">Σάρωση συσκευής…</string>
     <string name="audio">Ήχος</string>
     <string name="preferred_audio_lang">Προτιμώμενη γλώσσα ήχου</string>
     <string name="preferred_subtitle_lang">Προτιμώμενη γλώσσα υποτίτλων</string>
@@ -85,7 +73,6 @@
     <string name="preferred_subtitle_lang_description">Γλώσσα υποτίτλων που θέλετε να χρησιμοποιείτε από προεπιλογή</string>
     <string name="play_pause">Αναπαραγωγή/Παύση</string>
     <string name="none">Καμία</string>
-    <string name="force_rescan_storage_desc">Προσοχή: Μπορεί να προκαλέσει αυξημένη χρήση πόρων</string>
     <string name="manage_folders">Διαχείριση φακέλων</string>
     <string name="enable">Ενεργή</string>
     <string name="no">Όχι</string>
@@ -117,16 +104,7 @@
     <string name="subtitle_text_bold_desc">Έντονη γραφή κειμένου</string>
     <string name="subtitle_background">Φόντο</string>
     <string name="subtitle_background_desc">Ενεργοποίηση φόντου υποτίτλων</string>
-    <string name="play_file">Άνοιγμα βίντεο</string>
-    <string name="play_url">Εισαγωγή url βίντεο</string>
     <string name="decoder">Αποκωδικοποιητής</string>
-    <string name="video_software_decoders">Λογισμικού</string>
-    <string name="decoder_desc">Επιλογές αποκωδικοποιητή υλικού και λογισμικού</string>
-    <string name="video_software_decoders_desc">Χρήση αποκωδικοποιητών εφαρμογής (πειραματικό)</string>
-    <string name="prefer_device_decoders">Προτίμηση αποκωδικοποιητών συσκευής</string>
-    <string name="prefer_app_decoders">Προτίμηση αποκωδικοποιητών εφαρμογής</string>
-    <string name="device_decoders_only">Μόνο αποκωδικοποιητές συσκευής</string>
-    <string name="decoder_priority">Προτεραιότητα</string>
     <string name="embedded_styles">Ενσωματωμένο στυλ</string>
     <string name="embedded_styles_desc">Εφαρμογή των στυλ των αρχείων υποτίτλων</string>
     <string name="controller_timeout">Εμφάνιση διεπαφής</string>
@@ -135,11 +113,6 @@
     <string name="subtitle_text_encoding">Κωδικοποίηση υποτίτλων</string>
     <string name="share">Κοινοποίηση</string>
     <string name="delete">Διαγραφή</string>
-    <string name="delete_file">Το παρακάτω αρχείο θα διαγραφεί οριστικά</string>
-    <string name="stretch">Τέντωμα</string>
-    <string name="crop">Περικοπή</string>
-    <string name="hundred_percent">100%</string>
-    <string name="best_fit">Ταίριασμα</string>
     <string name="autoplay_settings">Αυτόματη αναπαραγωγή</string>
     <string name="autoplay_settings_description">Αυτόματη αναπαραγωγή του επόμενου βίντεο στον φάκελο</string>
     <string name="zoom_gesture">Μεγέθυνσης</string>
@@ -164,7 +137,6 @@
     <string name="require_audio_focus">Εστίαση ήχου</string>
     <string name="require_audio_focus_desc">Παύση άλλων αναπαραγωγών όταν η εφαρμογή παίζει βίντεο και το αντίστροφο.</string>
     <string name="codec">Κωδικοποιητής</string>
-    <string name="properties">Ιδιότητες</string>
     <string name="channels">Κανάλια</string>
     <string name="video_track">Κομμάτι βίντεο</string>
     <string name="subtitle_track">Υπότιτλοι</string>
@@ -182,14 +154,11 @@
     <string name="rename">Μετονομασία</string>
     <string name="pip_settings_description">Εναλλαγή σε αιωρούμενη οθόνη όταν πατάτε το κουμπί αρχικής οθόνης</string>
     <string name="pip_settings">Αιωρούμενη οθόνη</string>
-    <string name="no_subtitle_tracks_found">Τα κομμάτια υποτίτλων για αυτό το βίντεο είτε δεν είναι διαθέσιμα είτε δεν υποστηρίζονται.</string>
-    <string name="no_audio_tracks_found">Τα κομμάτια ήχου για αυτό το βίντεο είτε δεν είναι διαθέσιμα είτε δεν υποστηρίζονται.</string>
     <string name="rename_to">Μετονομασία σε</string>
     <string name="open_subtitle">Άνοιγμα τοπικών υποτίτλων</string>
     <string name="play_next_video">Αναπαραγωγή επόμενου</string>
     <string name="exit">Έξοδος</string>
     <string name="mark_last_played_media">Επισήμανση αναπαραγωγής</string>
-    <string name="open_local_video">Τοπικό βίντεο</string>
     <string name="open_network_stream">Άνοιγμα δικτυακής ροής</string>
     <string name="mark_last_played_media_desc">Επισήμανση τελευταίας αναπαραγωγής σε κάθε φάκελο</string>
     <string name="skip_silence">Παράκαμψη σίγασης</string>
@@ -207,7 +176,6 @@
     <string name="enable_pip_from_settings">Το Picture-in-Picture είναι απενεργοποιημένο. Ενεργοποιήστε το στις Ρυθμίσεις για να χρησιμοποιήσετε αυτήν τη δυνατότητα.</string>
     <string name="loop_mode_off">Επανάληψη: Ανενεργή</string>
     <string name="loop_mode_all">Επανάληψη: Όλων</string>
-    <string name="loop_mode">Λειτουργία επανάληψης</string>
     <string name="loop_mode_one">Επανάληψη: Ενός</string>
     <string name="libraries">Βιβλιοθήκες</string>
     <string name="github">Github</string>
@@ -221,7 +189,6 @@
     <string name="media_layout">Διάταξη μέσων</string>
     <string name="grid">Πλέγμα</string>
     <string name="by">από τον %1$s</string>
-    <string name="recently_played">Πρόσφατο</string>
     <string name="delete_one_video">Διαγραφή 1 βίντεο;</string>
     <string name="delete_videos">Διαγραφή %1$d βίντεο;</string>
     <string name="delete_one_folder">Διαγραφή 1 φακέλου;</string>
@@ -243,8 +210,6 @@
     <string name="reset_seek_increment">Επαναφορά βήματος αναζήτησης</string>
     <string name="reset_controller_timeout">Επαναφορά χρονικού ορίου ελεγκτή</string>
     <string name="reset_default_playback_speed">Επαναφορά προεπιλεγμένης ταχύτητας αναπαραγωγής</string>
-    <string name="shuffle_on">Τυχαία αναπαραγωγή ενεργή</string>
-    <string name="shuffle_off">Τυχαία αναπαραγωγή ανενεργή</string>
     <string name="crash_screen_title">Ωχ</string>
     <string name="crash_screen_subtitle">Φαίνεται ότι το %s αντιμετώπισε ένα μη αναμενόμενο σφάλμα. Σκεφτείτε το ενδεχόμενο να κοινοποιήσετε τα αρχεία καταγραφής σφαλμάτων στο GitHub.</string>
     <string name="crash_screen_logs_title">Αρχείο σφάλματος:</string>
@@ -274,7 +239,6 @@
     <string name="popular_folders">Δημοφιλείς φάκελοι</string>
     <string name="clear_history">Εκκαθάριση ιστορικού</string>
     <string name="no_results_found">Κανένα αποτέλεσμα</string>
-    <string name="search_results">Αποτελέσματα αναζήτησης</string>
     <string name="now_playing">Τρέχουσα αναπαραγωγή</string>
     <string name="first_frame">Πρώτο καρέ</string>
     <string name="first_frame_desc">Χρήση του πρώτου καρέ του βίντεο</string>
@@ -282,7 +246,6 @@
     <string name="frame_at_position_desc">Χρήση καρέ σε συγκεκριμένη θέση στο βίντεο</string>
     <string name="hybrid">Υβριδικά (έξυπνα)</string>
     <string name="hybrid_desc">Προσπάθεια χρήσης του πρώτου καρέ. Εάν είναι κυρίως ένα ενιαίο χρώμα, χρήση ενός καρέ από μια συγκεκριμένη θέση στο βίντεο</string>
-    <string name="hybrid_slow">Πιο αργά</string>
     <string name="frame_position">Θέση καρέ</string>
     <string name="frame_position_value">Καρέ στο %1$.0f%% της διάρκειας του βίντεο</string>
     <string name="thumbnail_setting_change_confirmation">Η αλλαγή αυτής της ρύθμισης θα διαγράψει την προσωρινή μνήμη των μικρογραφιών. Οι μικρογραφίες θα δημιουργηθούν ξανά όταν ανοίξει η λίστα πολυμέσων. Συνέχεια;</string>
@@ -311,7 +274,6 @@
         <item quantity="one">Δεν ήταν δυνατή η επαναφορά στον αρχικό φάκελο — μετακινήθηκε στο Movies/</item>
         <item quantity="other">Δεν ήταν δυνατή η επαναφορά %1$d βίντεο στους αρχικούς τους φακέλους — μετακινήθηκαν στο Movies/</item>
     </plurals>
-    <string name="hiding_videos">Απόκρυψη…</string>
     <string name="set_vault_pin">Ορισμός PIN κρύπτης</string>
     <string name="set_vault_pin_description">Δημιουργήστε έναν τετραψήφιο κωδικό PIN για να προστατεύσετε τα κρυμμένα βίντεό σας</string>
     <string name="confirm_vault_pin">Επιβεβαίωση PIN</string>
@@ -332,9 +294,6 @@
     <string name="sort_by">Ταξινόμηση κατά</string>
     <string name="name">Όνομα</string>
     <string name="date_hidden">Ημέρα απόκρυψης</string>
-    <string name="forgot_pin">Ξεχάσατε το PIN;</string>
-    <string name="reset_vault_pin_confirmation">Η επαναφορά του PIN σας θα διαγράψει οριστικά όλα τα βίντεο που βρίσκονται αυτήν τη στιγμή στην κρύπτη, καθώς δεν είναι πλέον δυνατό το ξεκλείδωμα τους. Θέλετε να συνεχίσετε;</string>
-    <string name="reset_pin_and_delete_all">Επαναφορά PIN &amp; διαγραφή όλων</string>
     <string name="copy">Αντιγραφή</string>
     <string name="move">Μετακίνηση</string>
     <string name="copying_videos_in_progress">Αντιγραφή…</string>
@@ -370,7 +329,6 @@
     <string name="connection_name">Όνομα</string>
     <string name="protocol">Πρωτόκολλο</string>
     <string name="host">Κεντρικός υπολογιστής</string>
-    <string name="port">Θύρα</string>
     <string name="port_hint">Θύρα (αρχική %1$d)</string>
     <string name="path_share">Διαδρομή / ονομασία διαμοιρασμού</string>
     <string name="username">Όνομα χρήστη</string>
@@ -406,9 +364,7 @@
     <string name="private_key_wrong_passphrase">Η φράση πρόσβασης του ιδιωτικού κλειδιού είναι εσφαλμένη ή λείπει.</string>
     <string name="authentication_rejected">Ο έλεγχος ταυτότητας απορρίφθηκε. Ελέγξτε τα διαπιστευτήρια σας και δοκιμάστε ξανά.</string>
     <string name="host_key_mismatch">Το κλειδί κεντρικού υπολογιστή SSH δεν ταιριάζει με το αξιόπιστο δακτυλικό αποτύπωμα.</string>
-    <string name="sftp_root_inaccessible">Η ριζική διαδρομή SFTP λείπει ή δεν είναι προσβάσιμη.</string>
     <string name="playlists">Λίστες αναπαραγωγής</string>
-    <string name="create_playlist">Δημιουργία λίστας</string>
     <string name="rename_playlist">Μετονομασία λίστας</string>
     <string name="playlist_name">Όνομα λίστας</string>
     <string name="create">Δημιουργία</string>
@@ -425,8 +381,6 @@
     <string name="remove_video">Αφαίρεση βίντεο</string>
     <string name="remove_video_confirmation">Να καταργηθεί το “%1$s” από αυτήν τη λίστα αναπαραγωγής;</string>
     <string name="reorder_playlist">Αναδιάταξη λίστας</string>
-    <string name="finish_reordering">Ολοκλήρωση αναδιάταξης</string>
-    <string name="reorder_playlist_item">Αναδιάταξη αντικειμένου λίστας</string>
     <string name="empty_playlist_title">Η λίστα είναι άδεια</string>
     <string name="empty_playlist_description">Επιλέξτε βίντεο στην αρχική σελίδα και επιλέξτε Προσθήκη σε λίστα αναπαραγωγής.</string>
     <string name="playlist_unavailable">Αυτή η λίστα αναπαραγωγής δεν είναι πλέον διαθέσιμη.</string>
@@ -462,14 +416,11 @@
     <string name="m3u_file_playlist">Αρχείο M3U</string>
     <string name="m3u_file_permission_failed">Δεν ήταν δυνατή η διατήρηση της πρόσβασης σε αυτό το αρχείο. Επιλέξτε το ξανά ή χρησιμοποιήστε άλλο αρχείο.</string>
     <string name="refresh_playlist">Ανανέωση λίστας</string>
-    <string name="refreshing_playlist">Ανανεώνεται η λίστα</string>
     <string name="playlist_refresh_succeeded">Η λίστα ανανεώθηκε.</string>
     <string name="playlist_refresh_failed">Δεν ήταν δυνατή η ανανέωση της λίστας αναπαραγωγής. Τα αποθηκευμένα στοιχεία δεν έχουν αλλάξει.</string>
     <string name="last_refreshed">Τελευταία ανανέωση %1$s</string>
     <string name="choose_playlist_type">Δημιουργία λίστας αναπαραγωγής</string>
     <string name="select_decoders">Επιλέξτε αποκωδικοποιητές</string>
-    <string name="video_decoder">Αποκωδικοποιητής βίντεο</string>
-    <string name="audio_decoder">Αποκωδικοποιητής ήχου</string>
     <string name="decoder_mode_hardware">HW</string>
     <string name="decoder_mode_system_software">SW+</string>
     <string name="decoder_mode_app_software">SW</string>
@@ -495,19 +446,15 @@
     <string name="trash">Απορρίμματα</string>
     <string name="move_to_trash">Μετακίνηση στα απορρίμματα</string>
     <string name="move_to_trash_info">Τα επιλεγμένα αντικείμενα θα μεταφερθούν στα απορρίμματα.</string>
-    <string name="pick_file">Επιλογή αρχείου</string>
     <string name="clear_all">Καθαρισμός</string>
     <string name="clear_history_confirmation">Κατάργηση όλων των βίντεο που παρακολουθήσατε από το ιστορικό;</string>
-    <string name="open_vault_description">Πρόσβαση στα κρυφά σας βίντεο</string>
     <string name="ftp_sftp">FTP/SFTP</string>
     <string name="use_sftp">Χρήση SFTP</string>
-    <string name="settings_description">Ρυθμίσεις εφαρμογής</string>
     <string name="more">Περισσότερα</string>
     <string name="trash_empty_title">Ο κάδος είναι άδειος</string>
     <string name="trash_empty_description">Τα βίντεο που μετακινείτε στον κάδο απορριμμάτων θα εμφανίζονται εδώ. Μπορείτε να τα επαναφέρετε ή να τα διαγράψετε οριστικά.</string>
     <string name="chapters">Κεφάλαια</string>
     <string name="chapter_number">Κεφάλαιο %1$d</string>
-    <string name="show_chapters">Εμφάνιση κεφαλαίων</string>
     <string name="open_audio">Άνοιγμα τοπικού ήχου</string>
     <string name="error_opening_audio">Αδυναμία ανοίγματος αυτού του αρχείου ήχου</string>
 </resources>

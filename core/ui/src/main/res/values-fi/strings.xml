@@ -7,9 +7,7 @@
     <string name="double_tap">Kaksoisnapaus eleitä</string>
     <string name="double_tap_description">Valitse kaksinapainen ele</string>
     <string name="error_playing_video">Virhe: Videota ei voitu toistaa</string>
-    <string name="fast_seek">Nopea etsiminen</string>
     <string name="grant_permission">Anna oikeudet</string>
-    <string name="group_videos">Aseta videot ryhmiin kansioittain</string>
     <string name="duration">Kesto</string>
     <string name="menu">Menu</string>
     <string name="navigate_up">Navigoi ylös</string>
@@ -20,15 +18,11 @@
     <string name="location">Sijainti</string>
     <string name="done">Valmis</string>
     <string name="about_description">Versio, tuki, kiitettävää</string>
-    <string name="descending">Laskeva</string>
     <string name="open_settings">Avaa asetukset</string>
     <string name="about_name">Tietoja</string>
     <string name="permission_info">Next player sovellus vaatii \"%1$s\" oikeudet videon toistamista varten. Ilman sitä videon toistaminen ei toimi. Sovelluksen käyttämistä varten, anna oikeudet.</string>
     <string name="settings">Asetukset</string>
     <string name="size">Koko</string>
-    <string name="player_controls_exit">Navigoi ylös</string>
     <string name="player_controls_next">Seuraava</string>
-    <string name="player_controls_play_pause">Toista</string>
     <string name="player_controls_previous">Edellinen</string>
-    <string name="player_controls_progress">Etenemispalkki</string>
 </resources>

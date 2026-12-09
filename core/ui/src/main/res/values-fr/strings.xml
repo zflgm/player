@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="descending">Décroissant</string>
     <string name="ascending">Croissant</string>
     <string name="preferred_audio_lang">Langue audio préférée</string>
     <string name="preferred_audio_lang_description">Langue à utiliser par défaut pour la piste audio</string>
@@ -28,10 +27,7 @@
     <string name="preferred_subtitle_lang_description">Langue à utiliser par défaut pour les sous-titres</string>
     <string name="double_tap_description">Choisir l\'action du double appui</string>
     <string name="error_playing_video">Erreur : impossible de lire la vidéo</string>
-    <string name="fast_seek">Avance rapide</string>
-    <string name="fast_seek_description">Avancer jusqu\'à l\'image clé la plus proche au lieu d\'une image exacte</string>
     <string name="grant_permission">Accorder l\'autorisation</string>
-    <string name="group_videos">Regrouper les vidéos par dossier</string>
     <string name="duration">Durée</string>
     <string name="location">Emplacement</string>
     <string name="menu">Menu</string>
@@ -42,7 +38,6 @@
     <string name="permission_not_granted">Autorisation non accordée</string>
     <string name="permission_request">Demande d\'autorisation</string>
     <string name="permission_settings">Player a besoin de l\'autorisation \"%1$s\" pour accéder aux médias et lire du contenu. Sans cette autorisation, l\'accès aux médias et leur lecture ne fonctionneront pas. Cette autorisation a précédemment été refusée, pour utiliser l\'application complètement, accordez-la depuis les paramètres d\'Android.</string>
-    <string name="player_controls_exit">Naviguer vers le haut</string>
     <string name="a_z">A-Z</string>
     <string name="seconds">%1$s secondes</string>
     <string name="fields">Champs</string>
@@ -60,22 +55,16 @@
     <string name="longest">Le plus long</string>
     <string name="smallest">Le plus petit</string>
     <string name="dynamic_theme_description">Appliquer les couleurs du système à l\'application</string>
-    <string name="controls_lock">Vérouiller les contrôles</string>
     <string name="manage_folders_desc">Choisir les dossiers à exclure de la bibliothèque</string>
     <string name="player_screen_orientation">Orientation du lecteur</string>
     <string name="scan">Analyser</string>
     <string name="media_library_description">Analyse et gestion de la bibliothèque</string>
-    <string name="scanning_storage">Analyse du stockage…</string>
-    <string name="force_rescan_storage_desc">Attention : lancer une analyse complète du stockage peut entraîner une augmentation de l\'utilisation des ressources de votre appareil</string>
     <string name="manage_folders">Gérer les dossiers</string>
     <string name="interface_name">Interface</string>
-    <string name="force_rescan_storage">Forcer l\'analyse du stockage</string>
     <string name="media_library">Bibliothèque</string>
     <string name="video">Vidéo</string>
     <string name="videos">Vidéos</string>
-    <string name="player_controls_play_pause">Lecteur : lecture/pause</string>
     <string name="player_controls_previous">Lecteur : lire le précédent</string>
-    <string name="player_controls_progress">Barre de progression du lecteur</string>
     <string name="player_description">Apparence et contrôles du lecteur</string>
     <string name="player_name">Lecteur</string>
     <string name="remember_brightness_level">Mémoriser la luminosité</string>
@@ -88,10 +77,8 @@
     <string name="select_audio_track">Piste audio</string>
     <string name="seek_gesture_description">Glisser horizontalement pour avancer ou reculer dans la vidéo</string>
     <string name="sort">Trier</string>
-    <string name="title_activity_player">Activité de Player</string>
     <string name="title">Titre</string>
     <string name="dark_theme">Thème sombre</string>
-    <string name="video_zoom">Zoom vidéo</string>
     <string name="largest">Le plus gros</string>
     <string name="dynamic_theme">Couleurs dynamiques</string>
     <string name="select_playback_speed">Vitesse de lecture</string>
@@ -107,9 +94,7 @@
     <string name="portrait">Portrait</string>
     <string name="default_playback_speed">Vitesse de lecture par défaut</string>
     <string name="enter_a_network_url">Entrez une adresse réseau :</string>
-    <string name="play_file">Ouvrir un fichier vidéo à lire</string>
     <string name="default_name">Par défaut</string>
-    <string name="play_url">Saisir l\'url de la vidéo pour la jouer</string>
     <string name="subtitle_text_size">Taille des sous-titres</string>
     <string name="subtitle_desc">Apparence des sous-titres, options de lecture</string>
     <string name="video_orientation">Orientation de la vidéo</string>
@@ -125,12 +110,7 @@
     <string name="monospace">Monospace</string>
     <string name="subtitle_background">Arrière-plan des sous-titres</string>
     <string name="decoder">Décodeur</string>
-    <string name="no_audio_tracks_found">Aucune piste audio supportée ou disponible pour cette vidéo.</string>
     <string name="subtitle_background_desc">Afficher un arrière-plan derrière les sous-titres</string>
-    <string name="decoder_desc">Paramètres du décodage logiciel et matériel</string>
-    <string name="prefer_device_decoders">Préférer les décodeurs matériels</string>
-    <string name="prefer_app_decoders">Préférer les décodeurs logiciels</string>
-    <string name="device_decoders_only">Uniquement les décodeurs matériels</string>
     <string name="embedded_styles">Styles intégrés</string>
     <string name="zoom_gesture">Pincer pour zoomer</string>
     <string name="high_contrast_dark_theme">Noir profond</string>
@@ -141,23 +121,15 @@
     <string name="embedded_styles_desc">Appliquer les styles intégrés aux fichiers de sous-titres (ASS, etc.)</string>
     <string name="zoom_gesture_description">Pincez l\'écran pour zoomer dans la vidéo</string>
     <string name="pause_on_headset_disconnect_desc">Mettre en pause la lecture lorsque le casque est déconnecté de l\'appareil</string>
-    <string name="video_software_decoders">Décodeurs vidéo logiciels</string>
-    <string name="video_software_decoders_desc">Utiliser les décodeurs vidéo logiciels de l\'application (expérimental)</string>
-    <string name="decoder_priority">Priorité du décodeur</string>
     <string name="seek_increment">Incrément de l\'avance rapide</string>
     <string name="controller_timeout">Délai d\'attente du contrôleur</string>
     <string name="share">Partager</string>
     <string name="delete">Supprimer</string>
-    <string name="delete_file">Ce fichier sera supprimé définitivement</string>
     <string name="subtitle_text_encoding">Encodage du texte des sous-titres</string>
-    <string name="best_fit">Ajustement optimal</string>
-    <string name="stretch">Étirer</string>
     <string name="audio_desc">Options de lecture audio</string>
     <string name="fast_playback_speed">Vitesse x%.1f</string>
     <string name="long_press_gesture">Appui long</string>
     <string name="long_press_gesture_desc">Appuyez longuement pour lire en vitesse x%.1f</string>
-    <string name="crop">Rogner</string>
-    <string name="hundred_percent">100 %</string>
     <string name="audio_track">Piste audio</string>
     <string name="path">Chemin</string>
     <string name="format">Format</string>
@@ -184,23 +156,19 @@
     <string name="open_network_stream">Ouvrir un flux réseau</string>
     <string name="exit">Quitter</string>
     <string name="mark_last_played_media">Marquer le dernier média lu</string>
-    <string name="open_local_video">Ouvrir un fichier local</string>
     <string name="play_next_video">Lire la vidéo suivante</string>
     <string name="folder">Dossier</string>
     <string name="folders">Dossiers</string>
     <string name="tree">Arbre</string>
-    <string name="loop_mode">Mode de répétition</string>
     <string name="loop_mode_all">Répéter : Tout</string>
     <string name="loop_mode_one">Répéter : Une fois</string>
     <string name="okay">D\'accord</string>
     <string name="loop_mode_off">Répéter : Désactivé</string>
-    <string name="properties">Propriétés</string>
     <string name="mark_last_played_media_desc">Marquer le dernier média lu sur la page d\'accueil et dans chaque dossier</string>
     <string name="control_buttons_alignment">Alignement des commandes du lecteur</string>
     <string name="require_audio_focus_desc">Mettre en pause les autres lecteurs pendant que ce lecteur lit des vidéos, et inversement.</string>
     <string name="media_view_mode">Mode de vue du média</string>
     <string name="open_subtitle">Utiliser un fichier de sous-titres</string>
-    <string name="no_subtitle_tracks_found">Aucune piste de sous-titres supportée ou disponible pour cette vidéo.</string>
     <string name="enable_pip_from_settings">Le picture-in-picture est désactivé. Activez-le dans les paramètres pour utiliser cette fonctionnalité.</string>
     <string name="control_buttons_alignment_left">Gauche</string>
     <string name="stop_player_session">Arrêter la session de lecture</string>
@@ -230,7 +198,6 @@
     <string name="delete_items_info">Cette action ne peut être annulée. Les objets sélectionnés seront supprimés définitivement.</string>
     <string name="info">Informations</string>
     <string name="play">Lire</string>
-    <string name="recently_played">Lues récemment</string>
     <string name="gestures">Gestes</string>
     <string name="volume_gesture">Geste du volume</string>
     <string name="volume_gesture_description">Ajuster le volume en glissant verticalement</string>
@@ -241,8 +208,6 @@
     <string name="deselect_all">Annuler la sélection</string>
     <string name="reset_seek_increment">Réinitialiser l\'incrément</string>
     <string name="reset_default_playback_speed">Réinitialiser la vitesse de lecture par défaut</string>
-    <string name="shuffle_on">Aléatoire activé</string>
-    <string name="shuffle_off">Aléatoire désactivé</string>
     <string name="crash_screen_title">Oups</string>
     <string name="crash_screen_subtitle">On dirait que %s a rencontré une erreur inattendue. Pensez à partager les journaux d\'erreur sur la page GitHub.</string>
     <string name="crash_screen_logs_title">Journaux d\'erreur :</string>
@@ -267,7 +232,6 @@
     <string name="popular_folders">Dossiers populaires</string>
     <string name="clear_history">Vider l\'historique</string>
     <string name="no_results_found">Aucun résultat</string>
-    <string name="search_results">Résultats de recherche</string>
     <string name="now_playing">En cours de lecture</string>
     <string name="no_videos_in_queue">Aucune vidéo en file d\'attente</string>
     <string name="reorder">Réorganiser</string>
@@ -281,7 +245,6 @@
     <string name="frame_at_position">Image dans la vidéo</string>
     <string name="hybrid">Hybride (intelligent)</string>
     <string name="hybrid_desc">Tente d\'utiliser la première image. Si c\'est majoritairement une couleur unie, utilise une image à une position donnée dans la vidéo à la place.</string>
-    <string name="hybrid_slow">Plus lentement</string>
     <string name="frame_position">Position de l\'image</string>
     <string name="frame_position_value">Image à %1$.0f%% de la durée vidéo</string>
     <string name="thumbnail_setting_change_confirmation">Changer ce paramètre va vider le cache des miniatures. Elles seront générées de nouveau lorsque les dossiers vidéos seront ouverts. Continuer ?</string>
@@ -290,8 +253,6 @@
     <string name="gestures_description">Configurer les gestes du lecteur</string>
     <string name="history">Historique</string>
     <string name="select_decoders">Sélectionner un décodeur</string>
-    <string name="video_decoder">Décodeur vidéo</string>
-    <string name="audio_decoder">Décodeur audio</string>
     <string name="decoder_mode_hardware">Matériel</string>
     <string name="decoder_mode_system_software">Logiciel+</string>
     <string name="decoder_mode_app_software">Logiciel</string>
@@ -306,7 +267,6 @@
     <string name="trash">Corbeille</string>
     <string name="move_to_trash">Placer dans la corbeille</string>
     <string name="move_to_trash_info">Les éléments sélectionnés vont être placés dans la corbeille.</string>
-    <string name="pick_file">Sélectionner un fichier</string>
     <string name="reset_controller_timeout">Réinitialiser le délai d\'attente du contrôleur</string>
     <string name="volume_gesture_sensitivity">Sensibilité du mouvement de contrôle du volume</string>
     <string name="reset_volume_gesture_sensitivity">Réinitialiser la sensibilité du mouvement de contrôle du volume</string>
@@ -329,7 +289,6 @@
         <item quantity="many">Impossible de restaurer %1$d vidéos vers leurs dossiers d\'origine — placées dans le dossier Films/</item>
         <item quantity="other">Impossible de restaurer %1$d vidéos vers leurs dossiers d\'origine — placées dans le dossier Films/</item>
     </plurals>
-    <string name="hiding_videos">Ajout aux éléments masqués en cours…</string>
     <string name="set_vault_pin">Définir un code PIN pour les éléments masqués</string>
     <string name="set_vault_pin_description">Définir un code PIN à 4 chiffres pour protéger les vidéos ajoutées aux éléments masqués</string>
     <string name="confirm_vault_pin">Confirmer le code PIN</string>
@@ -339,7 +298,6 @@
     <string name="pins_do_not_match">Les codes PIN sont différents. Réessayez</string>
     <string name="incorrect_pin">Code PIN incorrect</string>
     <string name="open_vault">Accéder aux éléments sécurisés</string>
-    <string name="open_vault_description">Accéder aux éléments sécurisés</string>
     <string name="unlock_with_biometrics">Déverrouillage biométrique</string>
     <string name="vault_biometric_setup_title">Utiliser le déverrouillage biométrique ?</string>
 </resources>

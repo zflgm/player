@@ -16,8 +16,6 @@
     <string name="yes">हां</string>
     <string name="scan">स्कैन</string>
     <string name="media_library">मीडिया लाइब्रेरी</string>
-    <string name="force_rescan_storage">स्टोरेज को फोर्स रि-स्कैन करें</string>
-    <string name="group_videos">फ़ोल्डर के आधार पर वीडियो समूहित करें</string>
     <string name="enter_a_network_url">नेटवर्क URL इंटर करें:</string>
     <string name="network_stream">नेटवर्क स्ट्रीम</string>
     <string name="appearance_name">दिखावट</string>
@@ -25,14 +23,11 @@
     <string name="about_name">बारे में</string>
     <string name="appearance_description">एप को अपनी पसंद अनुसार एडजस्ट करें</string>
     <string name="cancel">रद्द करें</string>
-    <string name="descending">घटते क्रम में</string>
     <string name="disable">अक्षम करें</string>
     <string name="done">हो गया</string>
     <string name="double_tap">डबल टेप जेस्चर</string>
     <string name="double_tap_description">डबल टैप जेस्चर एक्शन चयन करें</string>
     <string name="error_playing_video">त्रुटि: वीडियो नहीं चल सकता</string>
-    <string name="fast_seek">फास्ट सीकिंग</string>
-    <string name="fast_seek_description">सटीक के बजाय निकटतम की-फ़्रेम पर सीक करें।</string>
     <string name="grant_permission">अनुदान अनुमति</string>
     <string name="duration">अवधि</string>
     <string name="location">स्थान</string>
@@ -42,12 +37,9 @@
     <string name="open_settings">सेटिंग्स खोलें</string>
     <string name="permission_not_granted">अनुमति प्रदान नहीं की गई</string>
     <string name="permission_request">अनुमति अनुरोध</string>
-    <string name="player_controls_exit">ऊपर जाएं</string>
     <string name="player_controls_next">प्लेयर अगला</string>
     <string name="about_description">संस्करण, समर्थन, आभार</string>
-    <string name="player_controls_play_pause">प्लेयर चलाएं विराम</string>
     <string name="player_controls_previous">प्लेयर पिछला</string>
-    <string name="player_controls_progress">प्लेयर प्रोग्रेस बार</string>
     <string name="player_description">प्लेयर अपीयरेंस, प्लेबैक कंट्रोल्स</string>
     <string name="player_name">प्लेयर</string>
     <string name="quick_settings">क्विक सेटिंग्स</string>
@@ -65,7 +57,6 @@
     <string name="size">आकार</string>
     <string name="sort">सॉर्ट करें</string>
     <string name="title">शीर्षक</string>
-    <string name="title_activity_player">नेक्स्ट प्लेयर एक्टिविटी</string>
     <string name="unknown_error">एक अज्ञात त्रुटि उत्पन्न हुई</string>
     <string name="playback">प्लेबैक</string>
     <string name="interface_name">इंटरफेस</string>
@@ -75,10 +66,8 @@
     <string name="smallest">सबसे छोटा</string>
     <string name="largest">सबसे बड़ा</string>
     <string name="dark_theme">डार्क थीम</string>
-    <string name="video_zoom">वीडियो जूम</string>
     <string name="dynamic_theme">गतिशील रंग थीम</string>
     <string name="dynamic_theme_description">सिस्टम वॉलपेपर से एप्लिकेशन थीम तक रंग लागू करें</string>
-    <string name="controls_lock">कंट्रोल्स लॉक करें</string>
     <string name="controls_unlock">कंट्रोल्स अनलॉक करें</string>
     <string name="select_playback_speed">प्लेबैक स्पीड सेलेक्ट करें</string>
     <string name="audio">ऑडियो</string>
@@ -87,9 +76,7 @@
     <string name="subtitle">सबटाइटल</string>
     <string name="preferred_subtitle_lang">पसंदीदा सबटाइटल भाषा</string>
     <string name="preferred_subtitle_lang_description">सबटाइटल ट्रैक की भाषा जिसे आप डिफ़ॉल्ट रूप से उपयोग करना चाहते हैं</string>
-    <string name="force_rescan_storage_desc">सावधानी: पूर्ण स्टोरेज पुनः स्कैन शुरू करने से आपके डिवाइस पर रिसोर्स उपयोग बढ़ सकता है</string>
     <string name="media_library_description">स्कैन और मीडिया लाइब्रेरी मैनेज करें</string>
-    <string name="scanning_storage">स्टोरेज स्कैन कर रहा…</string>
     <string name="manage_folders">फोल्डर्स मैनेज करें</string>
     <string name="manage_folders_desc">मीडिया लाइब्रेरी में बाहर किए जाने वाले फ़ोल्डरों का चयन करें</string>
     <string name="video">वीडियो</string>
@@ -107,13 +94,6 @@
     <string name="newest">सबसे नया</string>
     <string name="default_playback_speed">डिफॉल्ट प्लेबैक स्पीड</string>
     <string name="decoder">डिकोडर</string>
-    <string name="decoder_desc">डिकोडर प्राथमिकता, प्लेबैक डिकोडर विकल्प</string>
-    <string name="decoder_priority">डिकोडर प्राथमिकता</string>
-    <string name="prefer_app_decoders">ऐप डिकोडर्स को प्राथमिकता दें</string>
-    <string name="video_software_decoders">सॉफ्टवेयर वीडियो डिकोडर्स</string>
-    <string name="device_decoders_only">केवल डिवाइस डिकोडर्स</string>
-    <string name="play_file">चलाने के लिए वीडियो फ़ाइल खोलें</string>
-    <string name="play_url">चलाने के लिए वीडियो url दर्ज करें</string>
     <string name="monospace">मोनोस्पेस</string>
     <string name="default_name">डिफॉल्ट</string>
     <string name="sans_serif">सेरिफ के बिना</string>
@@ -125,7 +105,6 @@
     <string name="subtitle_desc">सबटाइटल दिखावट, प्लेबैक विकल्प</string>
     <string name="subtitle_background">सबटाइटल पृष्ठभूमि</string>
     <string name="subtitle_background_desc">सबटाइटल टैक्स्ट के लिए पृष्ठभूमि सक्षम करें</string>
-    <string name="video_software_decoders_desc">एप्लिकेशन के सॉफ़्टवेयर वीडियो डिकोडर्स का उपयोग करें (प्रायोगिक)</string>
     <string name="controller_timeout">नियंत्रक टाइमआउट</string>
     <string name="embedded_styles">एंबेडेड शैलियाँ</string>
     <string name="embedded_styles_desc">एम्बेडेड शैलियों को लागू करें जो सबटाइटल फ़ाइलों में मौजूद हैं, जैसे कि एएसएस इत्यादि</string>
@@ -134,12 +113,6 @@
     <string name="subtitle_text_encoding">सबटाइटल टेक्स्ट एन्कोडिंग</string>
     <string name="share">शेयर करें</string>
     <string name="delete">मिटाएं</string>
-    <string name="delete_file">निम्न फ़ाइल स्थायी रूप से हटा दी जाएगी</string>
-    <string name="prefer_device_decoders">डिवाइस डिकोडर्स को प्राथमिकता दें</string>
-    <string name="stretch">फैलाएं</string>
-    <string name="crop">क्रोप</string>
-    <string name="hundred_percent">१००%</string>
-    <string name="best_fit">बेस्ट फिट</string>
     <string name="autoplay_settings">स्वत: प्ले</string>
     <string name="autoplay_settings_description">वर्तमान फ़ोल्डर में अगला वीडियो स्वचालित रूप से चलाएं</string>
     <string name="zoom_gesture_description">वीडियो को ज़ूम करने के लिए पिंच करें</string>
@@ -164,7 +137,6 @@
     <string name="fast_playback_speed">%.1fx गति</string>
     <string name="require_audio_focus_desc">जब यह प्लेयर वीडियो चला रहा हो तो अन्य प्लेयर्स को रोकें, और इसके विपरीत।</string>
     <string name="codec">कोडेक</string>
-    <string name="properties">विशेषताएं</string>
     <string name="channels">चैनल्स</string>
     <string name="video_track">वीडियो ट्रैक</string>
     <string name="subtitle_track">सबटाइटल ट्रैक</string>
@@ -182,15 +154,12 @@
     <string name="pip_settings_description">होम बटन टैप करते समय स्वचालित रूप से लघु प्लेयर पर स्विच करें</string>
     <string name="pip_settings">पिक्चर इन पिक्चर मोड</string>
     <string name="open_subtitle">स्थानीय उपशीर्षक खोलें</string>
-    <string name="no_audio_tracks_found">इस वीडियो के ऑडियो ट्रैक या तो अनुपलब्ध हैं या समर्थित नहीं हैं।</string>
-    <string name="no_subtitle_tracks_found">इस वीडियो के लिए सबटाइटल ट्रैक या तो अनुपलब्ध हैं या समर्थित नहीं हैं।</string>
     <string name="rename">नाम बदलें</string>
     <string name="rename_to">इसमें नाम बदलें</string>
     <string name="exit">बाहर निकलें</string>
     <string name="open_network_stream">नेटवर्क स्ट्रीम खोलें</string>
     <string name="mark_last_played_media">आखिरी बार चलाए गए मीडिया को चिह्नित करें</string>
     <string name="mark_last_played_media_desc">होम और प्रत्येक फ़ोल्डर में अंतिम बार चलाए गए मीडिया को चिह्नित करें</string>
-    <string name="open_local_video">स्थानीय वीडियो खोलें</string>
     <string name="play_next_video">अगला वीडियो चलायें</string>
     <string name="skip_silence">चुप्पी छोड़ें</string>
     <string name="folder">फोल्डर</string>
@@ -208,7 +177,6 @@
     <string name="stop_player_session">प्लेयर सत्र रोकें</string>
     <string name="background_play">बैकग्राउंड में चलाएं</string>
     <string name="background_play_description">होम पर टैप करने या स्क्रीन लॉक होने पर बैकग्राउंड में चलाएं।</string>
-    <string name="loop_mode">लूप मोड</string>
     <string name="loop_mode_off">लूप: बंद</string>
     <string name="loop_mode_one">लूप: एक</string>
     <string name="loop_mode_all">लूप: सभी</string>
@@ -226,7 +194,6 @@
     <string name="grid">ग्रिड</string>
     <string name="info">जानकारी</string>
     <string name="play">चलाएं</string>
-    <string name="recently_played">हाल ही में चलाए</string>
     <string name="delete_one_video">1 वीडियो डिलीट करें?</string>
     <string name="delete_videos">%1$d वीडियो डिलीट करें?</string>
     <string name="delete_one_folder">1 फ़ोल्डर डिलीट करें?</string>
@@ -253,8 +220,6 @@
     <string name="reset_volume_gesture_sensitivity">वॉल्यूम जेस्चर संवेदनशीलता रीसेट करें</string>
     <string name="brightness_gesture_sensitivity">चमक हावभाव संवेदनशीलता</string>
     <string name="reset_brightness_gesture_sensitivity">चमक जेस्चर संवेदनशीलता रीसेट करें</string>
-    <string name="shuffle_on">शफ़ल ऑन</string>
-    <string name="shuffle_off">शफ़ल ऑफ़</string>
     <string name="crash_screen_title">ओह</string>
     <string name="crash_screen_subtitle">लगता है %s में कोई अनचाही त्रुटि आई है। GitHub इश्यू में क्रैश लॉग शेयर करने के बारे में सोचें।</string>
     <string name="crash_screen_logs_title">क्रैश लॉग:</string>
@@ -279,7 +244,6 @@
     <string name="popular_folders">लोकप्रिय फ़ोल्डर</string>
     <string name="clear_history">इतिहास मिटा दें</string>
     <string name="no_results_found">कोई परिणाम नहीं मिला</string>
-    <string name="search_results">खोज के परिणाम</string>
     <string name="now_playing">अभी चल रहा</string>
     <string name="no_videos_in_queue">कतार में कोई वीडियो नहीं है</string>
     <string name="reorder">पुन: व्यवस्थित करें</string>
@@ -293,7 +257,6 @@
     <string name="frame_at_position_desc">वीडियो में खास जगह पर फ्रेम का इस्तेमाल करें</string>
     <string name="hybrid">हाइब्रिड (स्मार्ट)</string>
     <string name="hybrid_desc">पहले फ़्रेम का इस्तेमाल करने की कोशिश करता है। अगर यह ज़्यादातर सॉलिड कलर का है, तो वीडियो में किसी खास जगह से फ़्रेम का इस्तेमाल करता है</string>
-    <string name="hybrid_slow">धीमा</string>
     <string name="frame_position">फ़्रेम की स्थिति</string>
     <string name="frame_position_value">वीडियो की अवधि के %1$.0f%% पर फ़्रेम</string>
     <string name="thumbnail_setting_change_confirmation">इस सेटिंग को बदलने से थंमनेल कैश साफ़ हो जाएगा। मीडिया लिस्ट खुलने पर थंमनेल फिर से बनेंगे। जारी रखें?</string>
@@ -312,7 +275,6 @@
         <item quantity="one">अपने ओरिजिनल फ़ोल्डर में रीस्टोर नहीं किया जा सका — Movies/ में ले जाया गया</item>
         <item quantity="other">%1$d वीडियो को उनके ओरिजिनल फ़ोल्डर में रीस्टोर नहीं किया जा सका — Movies/ में ले जाया गया</item>
     </plurals>
-    <string name="hiding_videos">छुपाया जा रहा है…</string>
     <string name="set_vault_pin">वॉल्ट पिन सेट करें</string>
     <string name="set_vault_pin_description">अपने छिपे हुए वीडियो को सुरक्षित रखने के लिए 4 अंकों का पिन बनाएं</string>
     <string name="confirm_vault_pin">पिन की पुष्टि करें</string>
@@ -332,9 +294,6 @@
     <string name="sort_by">इसके अनुसार क्रमबद्ध</string>
     <string name="name">नाम</string>
     <string name="date_hidden">छिपाये गये दिनांक</string>
-    <string name="forgot_pin">पिन भूल गए?</string>
-    <string name="reset_vault_pin_confirmation">अपना पिन रीसेट करने से वॉल्ट में मौजूद सभी वीडियो हमेशा के लिए डिलीट हो जाएंगे, क्योंकि अब उन्हें अनलॉक नहीं किया जा सकता। जारी रखें?</string>
-    <string name="reset_pin_and_delete_all">पिन रीसेट करें और सभी को हटा दें</string>
     <string name="copy">कॉपी करें</string>
     <string name="move">मूव करें</string>
     <string name="copying_videos_in_progress">कॉपी किया जा रहा है…</string>

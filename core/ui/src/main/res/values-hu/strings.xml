@@ -4,7 +4,6 @@
     <string name="about_name">Névjegy</string>
     <string name="appearance_name">Kinézet</string>
     <string name="cancel">Mégse</string>
-    <string name="descending">Leereszkedő</string>
     <string name="disable">Letilt</string>
     <string name="done">Kész</string>
     <string name="double_tap">Dupla koppintás gesztus</string>
@@ -15,10 +14,7 @@
     <string name="pip_settings">Kép a képben mód</string>
     <string name="pip_settings_description">Automatikus váltás miniatűr lejátszóra a Kezdőlap gomb megérintésekor</string>
     <string name="duration">Időtartam</string>
-    <string name="fast_seek">Gyors keresés</string>
-    <string name="fast_seek_description">A legközelebbi kulcspozíció keresése a pontos helyett.</string>
     <string name="grant_permission">Engedély megadása</string>
-    <string name="group_videos">Videók csoportosítása mappa szerint</string>
     <string name="location">Helyszín</string>
     <string name="menu">Menü</string>
     <string name="navigate_up">Navigáljon felfelé</string>
@@ -27,11 +23,8 @@
     <string name="permission_not_granted">Engedély nincs megadva</string>
     <string name="permission_request">Engedélykérés</string>
     <string name="permission_settings">A Player alkalmazásnak „%1$s” engedélyre van szüksége a média eléréséhez és lejátszásához. Enélkül a médiahozzáférés és a lejátszás nem működik. Az alkalmazás teljes körű használatához adja meg az engedélyt a beállításokból, mivel az véglegesen meg lett tagadva.</string>
-    <string name="player_controls_exit">Navigáljon felfelé</string>
-    <string name="player_controls_play_pause">Lejátszó lejátszás szünet</string>
     <string name="player_controls_next">Lejátszó következő</string>
     <string name="player_controls_previous">Lejátszó előző</string>
-    <string name="player_controls_progress">Lejátszó folyamatjelző sáv</string>
     <string name="player_description">Lejátszó megjelenése, lejátszásvezérlők</string>
     <string name="player_name">Lejátszó</string>
     <string name="quick_settings">Gyorsbeállítások</string>

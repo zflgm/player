@@ -6,16 +6,12 @@
     <string name="appearance_name">Apariencia</string>
     <string name="ascending">Ascendente</string>
     <string name="cancel">Cancelar</string>
-    <string name="descending">Descendente</string>
     <string name="disable">Desactivar</string>
     <string name="done">Hecho</string>
     <string name="double_tap">Gesto de doble toque</string>
     <string name="double_tap_description">Selecciona la acción del doble toque</string>
     <string name="error_playing_video">Error: No se puede reproducir el vídeo</string>
-    <string name="fast_seek">Búsqueda rápida</string>
-    <string name="fast_seek_description">Busca el fotograma clave más cercano en lugar del exacto.</string>
     <string name="grant_permission">Conceder permiso</string>
-    <string name="group_videos">Agrupar vídeos por carpeta</string>
     <string name="duration">Duración</string>
     <string name="location">Ubicación</string>
     <string name="menu">Menú</string>
@@ -25,11 +21,8 @@
     <string name="permission_info">La aplicación Player necesita el permiso \"%1$s\" para acceder y reproducir archivos multimedia. Sin él, el acceso y la reproducción multimedia no funcionarán. Para utilizar la aplicación correctamente, concede el permiso.</string>
     <string name="permission_not_granted">Permiso no concedido</string>
     <string name="permission_request">Solicitud de permiso</string>
-    <string name="player_controls_exit">Navegar hacia arriba</string>
     <string name="player_controls_next">Reproducir siguiente</string>
-    <string name="player_controls_play_pause">Pausa de reproducción del reproductor</string>
     <string name="player_controls_previous">Reproducir anterior</string>
-    <string name="player_controls_progress">Barra de progreso del reproductor</string>
     <string name="player_description">Apariencia del reproductor, controles de reproducción</string>
     <string name="player_name">Reproductor</string>
     <string name="quick_settings">Ajustes rápidos</string>
@@ -50,20 +43,17 @@
     <string name="interface_name">Interfaz</string>
     <string name="a_z">A-Z</string>
     <string name="z_a">Z-A</string>
-    <string name="controls_lock">Bloquear controles</string>
     <string name="controls_unlock">Desbloquear controles</string>
     <string name="select_playback_speed">Selecciona la velocidad de reproducción</string>
     <string name="smallest">El más pequeño</string>
     <string name="permission_settings">La aplicación Player necesita el permiso \"%1$s\" para acceder y reproducir archivos multimedia. Sin él, el acceso y la reproducción multimedia no funcionarán. Para utilizar la aplicación correctamente, concede el permiso desde los ajustes, ya que está denegado permanentemente.</string>
     <string name="remember_selections">Recordar elecciones</string>
     <string name="select_audio_track">Seleccionar pista de audio</string>
-    <string name="title_activity_player">Actividad de Player</string>
     <string name="longest">El más largo</string>
     <string name="largest">El más pesado</string>
     <string name="dynamic_theme">Tema de colores dinámicos</string>
     <string name="shortest">El más corto</string>
     <string name="dark_theme">Tema oscuro</string>
-    <string name="video_zoom">Zoom del vídeo</string>
     <string name="dynamic_theme_description">Aplicar los colores del fondo de pantalla del sistema al tema de la aplicación</string>
     <string name="auto">Automático</string>
     <string name="enable">Activado</string>
@@ -71,8 +61,6 @@
     <string name="media_library_description">Escanear y gestionar la biblioteca multimedia</string>
     <string name="manage_folders_desc">Selecciona las carpetas que se excluirán de la biblioteca multimedia</string>
     <string name="no">No</string>
-    <string name="force_rescan_storage_desc">Precaución: Iniciar un reescaneo completo del almacenamiento puede provocar un mayor uso de recursos en tu dispositivo</string>
-    <string name="scanning_storage">Escaneando el almacenamiento…</string>
     <string name="play_pause_ff_rewind">Reproducir/Pausar y Avanzar/Retroceder</string>
     <string name="ff_rewind">Avanzar/Retroceder</string>
     <string name="audio">Audio</string>
@@ -88,7 +76,6 @@
     <string name="none">Nada</string>
     <string name="scan">Escanear</string>
     <string name="media_library">Biblioteca multimedia</string>
-    <string name="force_rescan_storage">Forzar reescaneo de almacenamiento</string>
     <string name="video">Vídeo</string>
     <string name="videos">Vídeos</string>
     <string name="manage_folders">Gestionar carpetas</string>
@@ -107,13 +94,6 @@
     <string name="enter_a_network_url">Introduce una URL de la red:</string>
     <string name="network_stream">Flujo de la red</string>
     <string name="decoder">Descodificador</string>
-    <string name="decoder_desc">Opciones de decodificador por hardware y software</string>
-    <string name="video_software_decoders">Descodificadores de vídeo por software</string>
-    <string name="prefer_device_decoders">Preferir los descodificadores de los dispositivos</string>
-    <string name="prefer_app_decoders">Prefiero los descodificadores de las aplicaciones</string>
-    <string name="device_decoders_only">Sólo descodificadores de los dispositivos</string>
-    <string name="play_file">Abrir archivo de vídeo a reproducir</string>
-    <string name="play_url">Introducir url del vídeo que desee reproducir</string>
     <string name="monospace">Monoespaciado</string>
     <string name="sans_serif">Sans Serif</string>
     <string name="subtitle_font">Fuente de subtítulos</string>
@@ -125,8 +105,6 @@
     <string name="subtitle_text_size">Tamaño de texto de los subtítulos</string>
     <string name="subtitle_text_bold_desc">Utiliza el texto en negrita para los subtítulos</string>
     <string name="subtitle_background">Fondo de los subtítulos</string>
-    <string name="video_software_decoders_desc">Utilizar descodificadores de vídeo con software de la aplicación (experimental)</string>
-    <string name="decoder_priority">Prioridad del descodificador</string>
     <string name="embedded_styles">Estilos incorporados</string>
     <string name="embedded_styles_desc">Aplica los estilos incorporados en los archivos de subtítulos, como ASS, etc</string>
     <string name="controller_timeout">Tiempo de espera del controlador</string>
@@ -135,11 +113,6 @@
     <string name="subtitle_text_encoding">Codificación del texto de los subtítulos</string>
     <string name="share">Compartir</string>
     <string name="delete">Borrar</string>
-    <string name="delete_file">El siguiente archivo se eliminará de forma permanente</string>
-    <string name="best_fit">Mejor ajuste</string>
-    <string name="stretch">Estirar</string>
-    <string name="crop">Cortar</string>
-    <string name="hundred_percent">100%</string>
     <string name="autoplay_settings">Reproducción automática</string>
     <string name="autoplay_settings_description">Reproduce automáticamente el siguiente vídeo de esta carpeta</string>
     <string name="zoom_gesture">Gesto del zoom</string>
@@ -164,7 +137,6 @@
     <string name="fast_playback_speed">%.1fx velocidad</string>
     <string name="require_audio_focus_desc">Pon en pausa a otros reproductores mientras éste reproduce los vídeos, y viceversa.</string>
     <string name="codec">Códec</string>
-    <string name="properties">Propiedades</string>
     <string name="channels">Canales</string>
     <string name="sample_format">Formato de muestra</string>
     <string name="bitrate">Tasa de bits</string>
@@ -181,13 +153,10 @@
     <string name="volume_boost">Refuerzo del volumen</string>
     <string name="pip_settings">Modo Imagen en imagen</string>
     <string name="pip_settings_description">Cambiar automáticamente al reproductor en miniatura al tocar el botón Inicio</string>
-    <string name="no_audio_tracks_found">Las pistas de audio de este vídeo no están disponibles o no son compatibles.</string>
     <string name="open_subtitle">Abrir los subtítulos locales</string>
-    <string name="no_subtitle_tracks_found">Las pistas de subtítulos para este vídeo no están disponibles o no son compatibles.</string>
     <string name="rename">Cambie el nombre</string>
     <string name="rename_to">Cambiar el nombre a</string>
     <string name="mark_last_played_media">Marcar el último medio reproducido</string>
-    <string name="open_local_video">Abrir un video local</string>
     <string name="open_network_stream">Abrir videos en la red</string>
     <string name="mark_last_played_media_desc">Marcar el último medio reproducido al inicio y en cada carpeta</string>
     <string name="exit">Salir</string>
@@ -205,7 +174,6 @@
     <string name="enable_pip_from_settings">La función Imagen en imagen está deshabilitada. Habilítela en Ajustes para usar esta función.</string>
     <string name="background_play">Reproducción en segundo plano</string>
     <string name="background_play_description">Reproducir en segundo plano cuando se toca en el inicio o la pantalla está bloqueada.</string>
-    <string name="loop_mode">Modo de bucle</string>
     <string name="loop_mode_off">Bucle: Apagado</string>
     <string name="loop_mode_one">Bucle: Uno</string>
     <string name="loop_mode_all">Bucle: Todo</string>
@@ -223,7 +191,6 @@
     <string name="media_layout">Diseño de medios</string>
     <string name="info">Información</string>
     <string name="play">Reproducir</string>
-    <string name="recently_played">Reproducido recientemente</string>
     <string name="delete_one_video">¿Eliminar 1 vídeo?</string>
     <string name="delete_videos">¿Eliminar %1$d vídeos?</string>
     <string name="delete_one_folder">¿Eliminar 1 carpeta?</string>
@@ -252,8 +219,6 @@
     <string name="reset_volume_gesture_sensitivity">Reiniciar la sensibilidad del gesto de volumen</string>
     <string name="brightness_gesture_sensitivity">Sensibilidad del gesto de brillo</string>
     <string name="reset_brightness_gesture_sensitivity">Reiniciar la sensibilidad del gesto de brillo</string>
-    <string name="shuffle_on">Aleatorio encendido</string>
-    <string name="shuffle_off">Aleatorio apagado</string>
     <string name="crash_screen_title">Uups</string>
     <string name="crash_screen_subtitle">Parece que %s experimentó un error inesperado. Considere compartir los registros de fallos en las incidencias de GitHub.</string>
     <string name="crash_screen_logs_title">Registro de errores:</string>
@@ -278,7 +243,6 @@
     <string name="popular_folders">Carpetas populares</string>
     <string name="clear_history">Limpiar historial</string>
     <string name="no_results_found">No se han encontrado resultados</string>
-    <string name="search_results">Resultados de la búsqueda</string>
     <string name="now_playing">Reproduciendo ahora</string>
     <string name="no_videos_in_queue">No hay videos en cola</string>
     <string name="reorder">Reordenar</string>
@@ -292,7 +256,6 @@
     <string name="frame_at_position_desc">Utilizar el fotograma en una posición específica del vídeo</string>
     <string name="hybrid">Híbrido (inteligente)</string>
     <string name="hybrid_desc">Intenta usar el primer fotograma. Si es mayormente un color sólido, utiliza un fotograma desde una posición específica en el vídeo en su lugar</string>
-    <string name="hybrid_slow">Más lento</string>
     <string name="frame_position">Posición del fotograma</string>
     <string name="frame_position_value">Fotograma en %1$.0f%% de la duración del vídeo</string>
     <string name="thumbnail_setting_change_confirmation">Cambiar este ajuste limpiará el caché de las miniaturas. Las miniaturas se generarán de nuevo cuando se abra la lista de medios. ¿Continuar?</string>
@@ -316,7 +279,6 @@
         <item quantity="many">No se pudieron restaurar %1$d vídeos a sus carpetas originales — se movieron a Movies/</item>
         <item quantity="other">No se pudieron restaurar %1$d vídeos a sus carpetas originales — se movieron a Movies/</item>
     </plurals>
-    <string name="hiding_videos">Ocultando…</string>
     <string name="hide_videos_confirmation">¿Ocultar %1$d vídeos?</string>
     <string name="enter_vault_pin">Ingrese su PIN</string>
     <string name="enter_vault_pin_description">Ingrese su PIN para acceder a vídeos ocultos</string>
@@ -333,9 +295,6 @@
     <string name="sort_by">Ordenar por</string>
     <string name="name">Nombre</string>
     <string name="date_hidden">Fecha de ocultación</string>
-    <string name="forgot_pin">¿Olvidaste tu PIN?</string>
-    <string name="reset_vault_pin_confirmation">Restablecer tu PIN eliminará permanentemente todos los vídeos que están actualmente en la bóveda, ya que ya no podrán desbloquearse. ¿Deseas continuar?</string>
-    <string name="reset_pin_and_delete_all">Restablecer PIN y eliminar todo</string>
     <string name="copy">Copiar</string>
     <string name="move">Mover</string>
     <string name="copying_videos_in_progress">Copiando…</string>
@@ -376,7 +335,6 @@
     <string name="connection_name">Nombre</string>
     <string name="protocol">Protocolo</string>
     <string name="host">Host</string>
-    <string name="port">Puerto</string>
     <string name="port_hint">Puerto (predeterminado %1$d)</string>
     <string name="path_share">Ruta / Nombre del recurso compartido</string>
     <string name="username">Nombre de usuario</string>
@@ -412,9 +370,7 @@
     <string name="private_key_wrong_passphrase">La frase de la clave privada es incorrecta o falta.</string>
     <string name="authentication_rejected">La autenticación fue rechazada. Verifica tus credenciales e inténtalo de nuevo.</string>
     <string name="host_key_mismatch">La clave de host SSH no coincide con la huella digital de confianza.</string>
-    <string name="sftp_root_inaccessible">La ruta raíz de SFTP falta o no es accesible.</string>
     <string name="playlists">Listas de reproducción</string>
-    <string name="create_playlist">Crear lista de reproducción</string>
     <string name="rename_playlist">Renombrar lista de reproducción</string>
     <string name="playlist_name">Nombre de la lista de reproducción</string>
     <string name="create">Crear</string>
@@ -430,8 +386,6 @@
     <string name="remove_video">Eliminar vídeo</string>
     <string name="remove_video_confirmation">¿Quitar “%1$s” de esta lista de reproducción?</string>
     <string name="reorder_playlist">Reordenar lista de reproducción</string>
-    <string name="finish_reordering">Finalizar reordenación</string>
-    <string name="reorder_playlist_item">Reordenar elemento de la lista de reproducción</string>
     <string name="empty_playlist_title">Esta lista de reproducción está vacía</string>
     <string name="empty_playlist_description">Selecciona vídeos en Inicio y elige Añadir a la lista de reproducción.</string>
     <string name="playlist_unavailable">Esta lista de reproducción ya no está disponible.</string>
@@ -471,13 +425,10 @@
     <string name="m3u_file_playlist">Archivo M3U</string>
     <string name="m3u_file_permission_failed">No se pudo mantener el acceso a este archivo. Vuelve a seleccionarlo o usa otro archivo.</string>
     <string name="refresh_playlist">Actualizar lista de reproducción</string>
-    <string name="refreshing_playlist">Actualizando lista de reproducción</string>
     <string name="playlist_refresh_succeeded">Lista de reproducción actualizada.</string>
     <string name="playlist_refresh_failed">No se pudo actualizar la lista de reproducción. Los elementos guardados no han cambiado.</string>
     <string name="last_refreshed">Última actualización: %1$s</string>
     <string name="select_decoders">Seleccionar decodificadores</string>
-    <string name="video_decoder">Decodificador de vídeo</string>
-    <string name="audio_decoder">Decodificador de audio</string>
     <string name="decoder_mode_hardware">HW</string>
     <string name="decoder_mode_system_software">SW+</string>
     <string name="decoder_mode_app_software">SW</string>
@@ -505,17 +456,13 @@
     <string name="history">Historial</string>
     <string name="trash_empty_title">La papelera está vacía</string>
     <string name="trash_empty_description">Los vídeos que muevas a la papelera aparecerán aquí. Puedes restaurarlos o eliminarlos permanentemente.</string>
-    <string name="pick_file">Seleccionar archivo</string>
     <string name="clear_all">Borrar todo</string>
     <string name="clear_history_confirmation">¿Eliminar todos los vídeos vistos del historial?</string>
-    <string name="open_vault_description">Accede a tus vídeos ocultos</string>
     <string name="ftp_sftp">FTP/SFTP</string>
     <string name="use_sftp">Usar SFTP</string>
-    <string name="settings_description">Preferencias de la aplicación</string>
     <string name="more">Más</string>
     <string name="open_audio">Abrir audio local</string>
     <string name="error_opening_audio">No se puede abrir este archivo de audio</string>
     <string name="chapters">Capítulos</string>
     <string name="chapter_number">Capítulo %1$d</string>
-    <string name="show_chapters">Mostrar capítulos</string>
 </resources>

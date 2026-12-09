@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="delete_file">以下檔案將會被永久地刪除</string>
     <string name="size">大小</string>
     <string name="high_contrast_dark_theme_desc">深色主題使用純黑色背景</string>
-    <string name="force_rescan_storage">強制掃描儲存區</string>
     <string name="ascending">遞增</string>
     <string name="dynamic_theme">動態色彩主題</string>
     <string name="fields">欄位</string>
@@ -12,7 +10,6 @@
     <string name="about_description">版本、支援、銘謝</string>
     <string name="player_screen_orientation">播放器畫面方向</string>
     <string name="subtitle_text_size">字幕文字大小</string>
-    <string name="player_controls_play_pause">播放器 播放 暫停</string>
     <string name="title">標題</string>
     <string name="double_tap">雙輕觸手勢</string>
     <string name="interface_name">介面</string>
@@ -23,29 +20,21 @@
     <string name="network_stream">網路串流</string>
     <string name="double_tap_description">選擇雙輕觸手勢作用</string>
     <string name="oldest">最舊</string>
-    <string name="play_file">開啟影片檔案進行播放</string>
     <string name="play_pause">播放/暫停</string>
     <string name="long_press_gesture">長按手勢</string>
-    <string name="player_controls_exit">向上巡覽</string>
     <string name="shortest">最短</string>
     <string name="portrait">直向</string>
     <string name="require_audio_focus">要求音訊焦點</string>
     <string name="media_library_description">掃描與管理媒體庫</string>
-    <string name="player_controls_progress">播放器進度列</string>
-    <string name="descending">遞減</string>
     <string name="autoplay_settings_description">自動播放目前資料夾中的下個影片</string>
     <string name="controller_timeout">控制器逾時</string>
     <string name="no_videos_found">沒有找到影片</string>
     <string name="no">否</string>
     <string name="date">日期</string>
-    <string name="force_rescan_storage_desc">警告：啟用完整儲存區掃描可能會導致您的裝置資源使用率增加</string>
     <string name="videos">影片</string>
     <string name="newest">最新</string>
     <string name="pause_on_headset_disconnect_desc">耳機與裝置中斷連接時暫停播放</string>
-    <string name="video_software_decoders">軟體影片解碼器</string>
-    <string name="scanning_storage">正在掃描儲存區…</string>
     <string name="sans_serif">無襯線字型</string>
-    <string name="group_videos">由資料夾分組影片</string>
     <string name="audio_desc">音訊播放選項</string>
     <string name="controls_unlock">解鎖控制元件</string>
     <string name="subtitle_background">字幕背景</string>
@@ -65,7 +54,6 @@
     <string name="smallest">最小</string>
     <string name="off">關閉</string>
     <string name="pause_on_headset_disconnect">卸除時暫停</string>
-    <string name="prefer_app_decoders">優先選擇附帶解碼器</string>
     <string name="automatic">自動 (感測器)</string>
     <string name="delete">刪除</string>
     <string name="zoom_gesture">縮放手勢</string>
@@ -73,7 +61,6 @@
     <string name="player_controls_previous">播放器 上一個</string>
     <string name="longest">最長</string>
     <string name="embedded_styles">嵌入式樣式</string>
-    <string name="device_decoders_only">僅限裝置解碼器</string>
     <string name="appearance_name">外觀</string>
     <string name="embedded_styles_desc">套用字幕檔中的嵌入式外觀，例如 ASS 等</string>
     <string name="subtitle_background_desc">啟用字幕背景</string>
@@ -90,10 +77,7 @@
     <string name="preferred_subtitle_lang">優先的字幕語言</string>
     <string name="a_z">A-Z</string>
     <string name="unknown_error">發生了一個未知的錯誤</string>
-    <string name="video_software_decoders_desc">使用應用程式視訊解碼器 (實驗性)</string>
-    <string name="hundred_percent">100%</string>
     <string name="error_playing_video">錯誤：無法播放影片</string>
-    <string name="controls_lock">鎖定控制元件</string>
     <string name="system_volume_panel">系統音量面板</string>
     <string name="player_description">播放器外觀、播放控制元件</string>
     <string name="seek_gesture_description">橫向滑動以向前或向後跳轉</string>
@@ -107,7 +91,6 @@
     <string name="landscape">橫向</string>
     <string name="system_caption_style_desc">輕觸以開啟系統字幕偏好設定</string>
     <string name="screen_rotation">畫面旋轉</string>
-    <string name="prefer_device_decoders">優先選擇裝置解碼器</string>
     <string name="dark_theme">深色主題</string>
     <string name="cancel">取消</string>
     <string name="extension">副檔名</string>
@@ -116,10 +99,8 @@
     <string name="path">路徑</string>
     <string name="appearance_description">調整此應用程式以符合您的喜好</string>
     <string name="enable">啟用</string>
-    <string name="video_zoom">影片縮放</string>
     <string name="media_library">媒體庫</string>
     <string name="disable">停用</string>
-    <string name="play_url">請輸入影片網址</string>
     <string name="landscape_auto">橫向 (感測器)</string>
     <string name="remember_brightness_level_description">記住播放時的亮度等級</string>
     <string name="preferred_subtitle_lang_description">預設使用的字幕軌語言</string>
@@ -129,29 +110,22 @@
     <string name="subtitle_text_encoding">字幕文字編碼</string>
     <string name="video">影片</string>
     <string name="playback">播放</string>
-    <string name="fast_seek">快速跳轉</string>
     <string name="select_playback_speed">選擇播放速度</string>
     <string name="seek_gesture">跳轉手勢</string>
     <string name="require_audio_focus_desc">播放影片時暫停其他播放器，反之亦然</string>
     <string name="permission_info">Player 應用程式需要 \"%1$s\" 權限以存取或播放媒體。沒有它，媒體存取與播放功能將無法工作。要完整地使用此應用程式，請授予權限。</string>
     <string name="settings">設定</string>
     <string name="z_a">Z-A</string>
-    <string name="decoder_desc">硬體與軟體解碼器選項</string>
     <string name="video_orientation">影片方向</string>
-    <string name="best_fit">最適合</string>
     <string name="about_name">關於</string>
     <string name="subtitle">字幕</string>
-    <string name="title_activity_player">Player 活動</string>
     <string name="serif">襯線字型</string>
-    <string name="fast_seek_description">挑轉至最接近的關鍵影格而不是準確的影格。</string>
     <string name="subtitle_text_bold">粗體字幕文字</string>
     <string name="player_controls_next">播放下一個</string>
-    <string name="stretch">延伸</string>
     <string name="ff_rewind">快進/快退</string>
     <string name="permission_not_granted">未授予權限</string>
     <string name="resolution">解析度</string>
     <string name="share">分享</string>
-    <string name="crop">裁切</string>
     <string name="duration">時間長度</string>
     <string name="decoder">解碼器</string>
     <string name="seek_increment">跳轉增量</string>
@@ -161,10 +135,8 @@
     <string name="subtitle_desc">字幕外觀、播放選項</string>
     <string name="dynamic_theme_description">為應用程式主題套用系統桌布色彩</string>
     <string name="system_default">系統預設</string>
-    <string name="decoder_priority">解碼器優先等級</string>
     <string name="done">完成</string>
     <string name="codec">編解碼器</string>
-    <string name="properties">資訊</string>
     <string name="channels">聲道數</string>
     <string name="video_track">視訊軌</string>
     <string name="subtitle_track">字幕軌</string>
@@ -182,8 +154,6 @@
     <string name="pip_settings">子母畫面模式</string>
     <string name="pip_settings_description">輕觸主畫面按鈕時自動切換至迷你播放器</string>
     <string name="open_subtitle">開啟本機字幕</string>
-    <string name="no_subtitle_tracks_found">該影片的字幕軌道不可用或不受支援。</string>
-    <string name="no_audio_tracks_found">這部影片的音軌無法使用或不支援。</string>
     <string name="rename">重新命名</string>
     <string name="rename_to">重新命名為</string>
     <string name="exit">退出</string>
@@ -191,7 +161,6 @@
     <string name="play_next_video">播放下一個影片</string>
     <string name="mark_last_played_media">標記上次播放的媒體</string>
     <string name="mark_last_played_media_desc">標記首頁和每個資料夾中最後播放的媒體</string>
-    <string name="open_local_video">開啟本機影片</string>
     <string name="skip_silence">跳過無聲片段</string>
     <string name="folder">資料夾</string>
     <string name="folders">資料夾</string>
@@ -208,7 +177,6 @@
     <string name="loop_mode_off">循環：停用</string>
     <string name="loop_mode_one">循環：單項</string>
     <string name="loop_mode_all">循環：全部</string>
-    <string name="loop_mode">循環模式</string>
     <string name="github">Github</string>
     <string name="error_opening_link">沒有應用程式可開啟這個連結</string>
     <string name="support_the_developer_on">透過 %1$s 贊助開發者</string>
@@ -223,7 +191,6 @@
     <string name="media_layout">媒體顯示</string>
     <string name="info">資訊</string>
     <string name="play">播放</string>
-    <string name="recently_played">最近播放</string>
     <string name="delete_one_video">刪除 1 部影片？</string>
     <string name="delete_videos">刪除 %1$d 部影片？</string>
     <string name="delete_one_folder">刪除 1 個資料夾？</string>
@@ -244,8 +211,6 @@
     <string name="reset_seek_increment">重設跳轉增量</string>
     <string name="reset_controller_timeout">重設控制器逾時</string>
     <string name="reset_default_playback_speed">重設播放速度</string>
-    <string name="shuffle_on">啟用隨機播放</string>
-    <string name="shuffle_off">停用隨機播放</string>
     <string name="crash_screen_title">糟糕</string>
     <string name="crash_screen_subtitle">%s 可能發生無法預期的錯誤。\n請試著前往 GitHub 張貼問題並分享錯誤報告。</string>
     <string name="crash_screen_logs_title">錯誤報告：</string>
@@ -270,7 +235,6 @@
     <string name="popular_folders">熱門資料夾</string>
     <string name="clear_history">清除記錄</string>
     <string name="no_results_found">找不到結果</string>
-    <string name="search_results">搜尋結果</string>
     <string name="now_playing">現正播放</string>
     <string name="no_videos_in_queue">佇列中沒有影片</string>
     <string name="reorder">重新排序</string>
@@ -284,7 +248,6 @@
     <string name="frame_at_position_desc">使用影片中特定位置影格</string>
     <string name="hybrid">混合（智慧）</string>
     <string name="hybrid_desc">優先使用第一影格，若判定純色居多則改為特定位置影格</string>
-    <string name="hybrid_slow">較慢</string>
     <string name="frame_position">影格位置</string>
     <string name="frame_position_value">影片時間中的 %1$.0f%%</string>
     <string name="thumbnail_setting_change_confirmation">變更這項設定將會清除縮圖快取，開啟媒體清單時將會重新產生。\n要繼續嗎？</string>
@@ -311,7 +274,6 @@
     <plurals name="videos_relocated_to_movies">
         <item quantity="other">無法將 %1$d 部影片還原至起始資料夾 — 已移至 Movies/</item>
     </plurals>
-    <string name="hiding_videos">正在隱藏…</string>
     <string name="set_vault_pin">設定 PIN 碼</string>
     <string name="set_vault_pin_description">請輸入 4 位數字密碼以保護您的影片</string>
     <string name="confirm_vault_pin">確認 PIN 碼</string>
@@ -331,9 +293,6 @@
     <string name="sort_by">排序依據</string>
     <string name="name">名稱</string>
     <string name="date_hidden">隱藏日期</string>
-    <string name="forgot_pin">忘記 PIN 碼？</string>
-    <string name="reset_vault_pin_confirmation">由於無法解鎖，重設密碼將會永久刪除保險箱中的所有影片。\n要繼續嗎？</string>
-    <string name="reset_pin_and_delete_all">重設密碼並清除</string>
     <string name="copy">複製</string>
     <string name="move">移動</string>
     <string name="copying_videos_in_progress">正在複製…</string>
@@ -364,7 +323,6 @@
     <string name="connection_name">名稱</string>
     <string name="protocol">協定</string>
     <string name="host">主機</string>
-    <string name="port">連接埠</string>
     <string name="port_hint">連接埠（預設 %1$d）</string>
     <string name="path_share">路徑 / 共享名稱</string>
     <string name="username">使用者名稱</string>
@@ -400,9 +358,7 @@
     <string name="private_key_wrong_passphrase">私人金鑰密碼短語不正確或遺失。</string>
     <string name="authentication_rejected">驗證遭拒，請檢查憑證後再試一次。</string>
     <string name="host_key_mismatch">SSH 主機金鑰與信任指紋不符。</string>
-    <string name="sftp_root_inaccessible">SFTP 起始路徑遺失或無法存取。</string>
     <string name="playlists">播放清單</string>
-    <string name="create_playlist">建立播放清單</string>
     <string name="rename_playlist">重新命名清單</string>
     <string name="playlist_name">播放清單名稱</string>
     <string name="create">建立</string>
@@ -419,8 +375,6 @@
     <string name="remove_video">移除影片</string>
     <string name="remove_video_confirmation">從播放清單中移除「%1$s」？</string>
     <string name="reorder_playlist">重新排序播放清單</string>
-    <string name="finish_reordering">重新排序完成</string>
-    <string name="reorder_playlist_item">重新排序播放清單項目</string>
     <string name="empty_playlist_title">播放清單是空的</string>
     <string name="empty_playlist_description">在首頁中選取影片並新增至播放清單。</string>
     <string name="playlist_unavailable">這個播放清單已無法使用。</string>
@@ -455,13 +409,10 @@
     <string name="m3u_file_playlist">M3U 檔案</string>
     <string name="m3u_file_permission_failed">無法繼續存取這個檔案，請再試一次或使用其他檔案。</string>
     <string name="refresh_playlist">重新整理清單</string>
-    <string name="refreshing_playlist">正在重新整理播放清單…</string>
     <string name="playlist_refresh_succeeded">播放清單更新完成。</string>
     <string name="playlist_refresh_failed">無法更新播放清單，未變更已儲存項目。</string>
     <string name="last_refreshed">最後更新 %1$s</string>
     <string name="select_decoders">選取解碼器</string>
-    <string name="video_decoder">影片解碼器</string>
-    <string name="audio_decoder">音訊解碼器</string>
     <string name="decoder_mode_hardware">硬體</string>
     <string name="decoder_mode_system_software">軟體（進階）</string>
     <string name="decoder_mode_app_software">軟體</string>
@@ -489,17 +440,13 @@
     <string name="move_to_trash_info">選取的項目將會移動至垃圾桶。</string>
     <string name="trash_empty_title">垃圾桶是空的</string>
     <string name="trash_empty_description">您移至垃圾桶的影片將會顯示在這裡。\n您可將其復原或永久刪除。</string>
-    <string name="pick_file">選擇檔案</string>
     <string name="clear_all">全部清除</string>
     <string name="clear_history_confirmation">刪除所有觀看記錄？</string>
-    <string name="open_vault_description">存取您隱藏的影片</string>
     <string name="ftp_sftp">FTP / SFTP</string>
     <string name="use_sftp">使用 SFTP</string>
-    <string name="settings_description">應用程式設定</string>
     <string name="more">更多</string>
     <string name="open_audio">開啟本機音訊</string>
     <string name="error_opening_audio">無法開啟音訊檔案</string>
     <string name="chapters">章節</string>
     <string name="chapter_number">章節 %1$d</string>
-    <string name="show_chapters">顯示章節</string>
 </resources>

@@ -6,15 +6,12 @@
     <string name="appearance_name">အသွင်အပြင်</string>
     <string name="ascending">ငယ်စဉ်ကြီးလိုက်</string>
     <string name="cancel">ပယ်ဖျက်မည်</string>
-    <string name="descending">ကြီးစဉ်ငယ်လိုက်</string>
     <string name="disable">ပိတ်ထားမည်</string>
     <string name="done">ပြီးပြီ</string>
     <string name="double_tap">နှစ်ချက်နှိပ်</string>
     <string name="double_tap_description">နှစ်ချက်နှိပ်လျှင် လုပ်ဆောင်မည့် အက်ရှင်</string>
     <string name="error_playing_video">မှားယွင်းမှုး: ဗွီဒီယို ဖွင့်မရပါ</string>
-    <string name="fast_seek">အမြန်ကြည့်ခြင်း</string>
     <string name="grant_permission">ခွင့်ပြုချက်ပေးမည်</string>
-    <string name="group_videos">ဖော်ဒါဖြင့် ဗွီဒီယိုကို အုပ်စုခွဲမည်</string>
     <string name="duration">ကြာချိန်</string>
     <string name="location">ဖိုင်နေရာ</string>
     <string name="menu">မီနူး</string>
