@@ -6,21 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,12 +30,12 @@ import com.zflgm.player.feature.player.state.ItemSwipeDirection
 /** The panel is measured by geometry in tests, so it carries a tag: it has no text of its own to search for. */
 const val ITEM_DRAG_BACKDROP_TEST_TAG = "item_drag_backdrop"
 
-/** How far from the edge the panel prints, so the word clears the system bars and the picture that is leaving. */
+/** How far from the edge the worded fallback prints, so it clears the system bars and the picture that is leaving. */
 private val PANEL_EDGE_INSET = 96.dp
 
 /**
  * Where a portrait swipe may paint, in the frame it draws into: the band on the side the picture is leaving,
- * stopped short of the picture's own edge so the frame that is travelling off stays visible.
+ * stopped short of the picture's own edge so the travelling frame stays visible.
  *
  * [pictureTop] and [pictureBottom] are where the surface was laid out, before a swipe moved it; [offset] is that
  * move. A null [direction] - a swipe towards an end of the list - still has a side it came from, which is the one
@@ -66,22 +63,17 @@ internal fun backdropBand(
 /**
  * What a portrait swipe uncovers around the picture.
  *
- * The player is always dark-themed, and the dark theme's `surface` is a hair above black, so a panel painted with
- * it reads as nothing at all - which is the one thing this screen may not be. It gets a tone the window's black
- * cannot be mistaken for, and the word that says which way the swipe is heading, big enough to read mid-drag.
+ * The neighbour's own still frame sits behind the screen, and the picture leaving slides off to
+ * show the part of it that lies in the gap: the same full-frame, fitted layout the video itself
+ * will use, clipped to [backdropBand] so it never paints over the frame that is still travelling.
+ * As the drag grows the revealed slice grows with it, and by the end of a committed swipe the
+ * poster fills the whole screen - the same image the surface keeps showing until its first frame
+ * arrives. A bare label panel is only left as the fallback for a swipe that has no neighbour
+ * picture to show (end of the list, or a frame that could not be decoded).
  *
- * Only [backdropBand] gets painted, not the whole frame: this panel is drawn on top of the surface, so a full
- * screen fill would hide the picture that is still travelling off. [pictureTop] and [pictureBottom] are the
- * surface's own laid out edges and [state] carries how far the finger has moved it since - read while drawing, so
- * the band keeps up with the drag.
- *
- * The word is printed against the edge the picture is vacating, not in the middle: at the start of a drag the
- * picture still covers the centre of the screen, and a headline parked there is exactly what the user cannot read.
- *
- * [state] holds the direction and the item waiting there; the name is missing whenever the queue has none, and the
- * word alone still tells the user what the gesture is about to do.
- *
- * It has no pointer input, so the gesture box keeps receiving the drag.
+ * [state] holds the direction, the item waiting there and its poster; read while drawing, so the
+ * band keeps up with the drag. It has no pointer input, so the gesture box keeps receiving the
+ * drag. [posterContent] is the still-frame composable, replaceable in tests.
  */
 @Composable
 fun ItemDragBackdrop(
@@ -89,16 +81,30 @@ fun ItemDragBackdrop(
     pictureTop: Float,
     pictureBottom: Float,
     modifier: Modifier = Modifier,
+    posterContent: @Composable (String) -> Unit = { mediaId ->
+        VideoPoster(
+            model = posterModelFor(mediaId),
+            modifier = Modifier.fillMaxSize(),
+        )
+    },
 ) {
     val direction = state.backdropDirection
+    val mediaId = state.backdropMediaId
     val title = state.backdropTitle
-    val bandColor = MaterialTheme.colorScheme.surfaceVariant
-    val alignment = when (direction) {
+    val hasPoster = direction != null && !mediaId.isNullOrEmpty()
+    // At an end of the list the state names no direction, but the side the finger came from still
+    // decides where the hint prints; the sign of the drag is that side.
+    val shownDirection = direction ?: when {
+        state.offset < 0f -> ItemSwipeDirection.NEXT
+        state.offset > 0f -> ItemSwipeDirection.PREVIOUS
+        else -> null
+    }
+    val alignment = when (shownDirection) {
         ItemSwipeDirection.NEXT -> Alignment.BottomCenter
         ItemSwipeDirection.PREVIOUS -> Alignment.TopCenter
         null -> Alignment.Center
     }
-    val edgePadding = when (direction) {
+    val edgePadding = when (shownDirection) {
         ItemSwipeDirection.NEXT -> PaddingValues(bottom = PANEL_EDGE_INSET)
         ItemSwipeDirection.PREVIOUS -> PaddingValues(top = PANEL_EDGE_INSET)
         null -> PaddingValues()
@@ -106,7 +112,7 @@ fun ItemDragBackdrop(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind {
+            .drawWithContent {
                 val band = backdropBand(
                     frameWidth = size.width,
                     frameHeight = size.height,
@@ -116,58 +122,69 @@ fun ItemDragBackdrop(
                     direction = direction,
                 )
                 if (band != null) {
-                    drawRect(
-                        color = bandColor,
-                        topLeft = band.topLeft,
-                        size = Size(band.width, band.height),
-                    )
+                    clipRect(
+                        left = band.left,
+                        top = band.top,
+                        right = band.right,
+                        bottom = band.bottom,
+                    ) {
+                        this@drawWithContent.drawContent()
+                    }
                 }
             }
             .testTag(ITEM_DRAG_BACKDROP_TEST_TAG),
         contentAlignment = alignment,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier
-                .widthIn(max = 300.dp)
-                .padding(horizontal = 24.dp)
-                .padding(edgePadding),
-        ) {
-            if (direction != null) {
-                Text(
-                    text = stringResource(
-                        if (direction == ItemSwipeDirection.NEXT) {
-                            coreUiR.string.next_item
-                        } else {
-                            coreUiR.string.previous_item
-                        },
-                    ),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            if (!title.isNullOrEmpty()) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.alpha(0.85f),
-                )
-            }
-            Icon(
-                painter = painterResource(coreUiR.drawable.ic_play),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
+        if (hasPoster) {
+            posterContent(mediaId!!)
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
-                    .size(56.dp)
-                    .alpha(0.5f),
-            )
+                    .widthIn(max = 300.dp)
+                    .padding(horizontal = 24.dp)
+                    .padding(edgePadding),
+            ) {
+                if (direction != null) {
+                    Text(
+                        text = stringResource(
+                            if (direction == ItemSwipeDirection.NEXT) {
+                                coreUiR.string.next_item
+                            } else {
+                                coreUiR.string.previous_item
+                            },
+                        ),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                } else if (shownDirection != null) {
+                    Text(
+                        text = stringResource(
+                            if (shownDirection == ItemSwipeDirection.NEXT) {
+                                coreUiR.string.last_item_hint
+                            } else {
+                                coreUiR.string.first_item_hint
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!title.isNullOrEmpty()) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

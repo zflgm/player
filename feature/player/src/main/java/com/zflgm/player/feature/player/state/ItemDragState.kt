@@ -61,8 +61,20 @@ class ItemDragState(
     var backdropTitle by mutableStateOf<String?>(null)
         private set
 
+    /** The neighbour whose poster is uncovered while the picture is dragged towards it. */
+    var backdropMediaId by mutableStateOf<String?>(null)
+        private set
+
     /** On from the first drag pixel until the release animation has run out. */
     var backdropVisible by mutableStateOf(false)
+        private set
+
+    /**
+     * The poster of the item the last committed swipe moved to. It stays on screen over the
+     * shutter until the first real frame is rendered, so the gap between the end of the slide and
+     * the first video frame is the incoming video's own picture instead of black.
+     */
+    var pendingPosterMediaId by mutableStateOf<String?>(null)
         private set
 
     private var dragOffset by mutableFloatStateOf(0f)
@@ -79,6 +91,7 @@ class ItemDragState(
         dragOffset = 0f
         backdropDirection = null
         backdropTitle = null
+        backdropMediaId = null
         backdropVisible = false
     }
 
@@ -87,10 +100,12 @@ class ItemDragState(
         screenHeight: Float,
         direction: ItemSwipeDirection?,
         title: String?,
+        mediaId: String?,
     ) {
         backdropVisible = true
         backdropDirection = direction
         backdropTitle = title
+        backdropMediaId = mediaId
         dragOffset = (dragOffset + dragAmount).coerceIn(-screenHeight, screenHeight)
     }
 
@@ -107,6 +122,9 @@ class ItemDragState(
             glideTo(target = 0f, spec = bounceSpec(), then = ::hideBackdrop)
             return
         }
+        // Kept before the slide finishes: the poster has to be on screen the very frame the surface
+        // stops moving, without waiting for another composition to re-read the neighbour.
+        pendingPosterMediaId = backdropMediaId
         glideTo(
             target = slideOutTarget(dragOffset, screenHeight),
             spec = tween(
@@ -120,6 +138,18 @@ class ItemDragState(
                 hideBackdrop()
             },
         )
+    }
+
+    /** The new item has painted its first frame, so its poster is no longer needed. */
+    fun clearPendingPoster() {
+        pendingPosterMediaId = null
+    }
+
+    /** A different item took over (next button, playlist tap, auto-advance): the old poster is stale. */
+    fun clearPendingPosterUnless(mediaId: String?) {
+        if (pendingPosterMediaId != null && pendingPosterMediaId != mediaId) {
+            pendingPosterMediaId = null
+        }
     }
 
     /** Takes [offset] off the finger and runs it to [target], handing the picture back through [then] at the end. */
@@ -149,6 +179,7 @@ class ItemDragState(
     private fun hideBackdrop() {
         backdropDirection = null
         backdropTitle = null
+        backdropMediaId = null
         backdropVisible = false
     }
 }

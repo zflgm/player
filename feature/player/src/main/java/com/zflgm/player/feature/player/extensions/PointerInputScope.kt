@@ -17,6 +17,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import kotlin.math.abs
 
 /**
@@ -180,7 +181,7 @@ suspend fun PointerInputScope.detectCustomHorizontalDragGestures(
 
 suspend fun PointerInputScope.detectCustomVerticalDragGestures(
     onDragStart: (Offset) -> Unit = {},
-    onDragEnd: () -> Unit = {},
+    onDragEnd: (velocityY: Float) -> Unit = {},
     onDragCancel: () -> Unit = {},
     onVerticalDrag: (change: PointerInputChange, dragAmount: Float) -> Unit,
 ) {
@@ -192,15 +193,19 @@ suspend fun PointerInputScope.detectCustomVerticalDragGestures(
             overSlop = over
         }
         if (drag != null && currentEvent.changes.count { it.pressed } == 1) {
+            // Tracked on the same samples the drag sees, so a quick flick can be told from a slow
+            // drag that happened to end at the same place.
+            val velocityTracker = VelocityTracker()
+            velocityTracker.addPosition(drag.uptimeMillis, drag.position)
             onDragStart.invoke(drag.position)
             onVerticalDrag.invoke(drag, overSlop)
-            if (
-                verticalDrag(drag.id) {
-                    onVerticalDrag(it, it.positionChange().y)
-                    it.consume()
-                }
-            ) {
-                onDragEnd()
+            val completed = verticalDrag(drag.id) {
+                velocityTracker.addPosition(it.uptimeMillis, it.position)
+                onVerticalDrag(it, it.positionChange().y)
+                it.consume()
+            }
+            if (completed) {
+                onDragEnd(velocityTracker.calculateVelocity().y)
             } else {
                 onDragCancel()
             }

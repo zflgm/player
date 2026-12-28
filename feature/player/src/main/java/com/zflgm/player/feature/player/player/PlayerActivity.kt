@@ -39,11 +39,13 @@ import androidx.media3.session.MediaController
 import com.zflgm.player.core.common.extensions.getInitialDirectoryUri
 import com.zflgm.player.core.common.extensions.getMediaContentUri
 import com.zflgm.player.core.common.service.registerForSuspendActivityResult
+import com.zflgm.player.core.data.repository.MediaRepository
 import com.zflgm.player.core.data.repository.PlaylistRepository
 import com.zflgm.player.core.domain.ObservePlaylistUseCase
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.model.playlistUriDisplayName
+import com.zflgm.player.core.model.resumablePositionMs
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.R as coreUiR
 import com.zflgm.player.core.ui.theme.PlayerTheme
@@ -105,6 +107,7 @@ private data class DeleteTarget(val uri: Uri, val name: String)
 class PlayerActivity : ComponentActivity() {
 
     private val playlistRepository: PlaylistRepository by inject()
+    private val mediaRepository: MediaRepository by inject()
     private val observePlaylist: ObservePlaylistUseCase by inject()
     private val networkSessions: NetworkSessions by inject()
 
@@ -517,10 +520,14 @@ class PlayerActivity : ComponentActivity() {
                     .build(),
             )
             val startIndex = savedQueue?.startIndex ?: 0
+            // The queue carries each row's resume point; the fallback single item is looked up directly.
+            val startPositionMs = savedQueue?.startPositionMs
+                ?: resumablePositionMs(mediaRepository.getVideoState(uri.toString())?.position, null)
+                ?: C.TIME_UNSET
             ensureActive()
             withContext(Dispatchers.Main) {
                 mediaController?.run {
-                    setMediaItems(mediaItems, startIndex, C.TIME_UNSET)
+                    setMediaItems(mediaItems, startIndex, startPositionMs)
                     playWhenReady = viewModel.state.value.playWhenReady
                     prepare()
                 }
@@ -552,6 +559,16 @@ class PlayerActivity : ComponentActivity() {
         // restored queue has no folder scan behind it, so a network item is named from the URI it carries.
         val displayNames = folderVideos?.associate { it.uriString to it.displayName }.orEmpty()
 
+        // Resume points travel with the queue so switching to a neighbour keeps its own saved position too.
+        // The requested item may be a network URI the folder scan never saw, so fall back to its stored state.
+        val currentUriString = (mediaContentUri ?: uri).toString()
+        val savedPositions = folderVideos.orEmpty()
+            .mapNotNull { video -> video.resumePositionMs?.let { video.uriString to it } }
+            .toMap()
+        val startPositionMs = playerApi.position?.toLong()
+            ?: savedPositions[currentUriString]
+            ?: resumablePositionMs(mediaRepository.getVideoState(currentUriString)?.position, null)
+
         val mediaItems = playlist.mapIndexed { index, uri ->
             MediaItem.Builder().apply {
                 setUri(uri)
@@ -565,8 +582,13 @@ class PlayerActivity : ComponentActivity() {
                                 displayNames[uri] ?: playlistUriDisplayName(uri)
                             },
                         )
-                        if (index == mediaItemIndexToPlay) {
-                            setExtras(positionMs = playerApi.position?.toLong())
+                        val positionMs = if (index == mediaItemIndexToPlay) {
+                            startPositionMs
+                        } else {
+                            savedPositions[uri]
+                        }
+                        if (positionMs != null) {
+                            setExtras(positionMs = positionMs)
                         }
                     }.build(),
                 )
@@ -585,7 +607,7 @@ class PlayerActivity : ComponentActivity() {
 
         withContext(Dispatchers.Main) {
             mediaController?.run {
-                setMediaItems(mediaItems, mediaItemIndexToPlay, playerApi.position?.toLong() ?: C.TIME_UNSET)
+                setMediaItems(mediaItems, mediaItemIndexToPlay, startPositionMs ?: C.TIME_UNSET)
                 playWhenReady = viewModel.state.value.playWhenReady
                 prepare()
             }

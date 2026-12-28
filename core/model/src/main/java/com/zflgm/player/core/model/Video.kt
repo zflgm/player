@@ -34,6 +34,10 @@ data class Video(
         }
     }
 
+    /** Where pressing play should start, or null when the video should play from the beginning. */
+    val resumePositionMs: Long?
+        get() = resumablePositionMs(playbackPosition, duration)
+
     companion object {
         val sample = Video(
             id = 8,
@@ -50,6 +54,23 @@ data class Video(
             playbackPosition = 200,
         )
     }
+}
+
+/** Within this distance from the end a saved position is treated as "watched to the end". */
+const val RESUME_END_MARGIN_MS = 5_000L
+
+/**
+ * The position playback should resume from, or null when it should start at zero.
+ *
+ * A finished video keeps a sentinel negative position (or a position a few milliseconds short of
+ * the duration, depending on when it was stored), and resuming there would drop the viewer at the
+ * credits every time. Both cases are turned into null here so every caller agrees on what a
+ * resumable position is.
+ */
+fun resumablePositionMs(positionMs: Long?, durationMs: Long?): Long? {
+    if (positionMs == null || positionMs <= 0) return null
+    if (durationMs != null && durationMs > 0 && positionMs >= durationMs - RESUME_END_MARGIN_MS) return null
+    return positionMs
 }
 
 fun List<Video>.recentPlayed(): Video? =

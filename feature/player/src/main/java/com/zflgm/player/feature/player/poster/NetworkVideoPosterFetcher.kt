@@ -1,0 +1,275 @@
+package com.zflgm.player.feature.player.poster
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource as MediaDataSource
+import androidx.media3.datasource.DataSpec
+import coil3.ImageLoader
+import coil3.decode.DataSource
+import coil3.decode.ImageSource
+import coil3.fetch.FetchResult
+import coil3.fetch.Fetcher
+import coil3.fetch.SourceFetchResult
+import coil3.request.Options
+import com.zflgm.player.core.common.Logger
+import com.zflgm.player.core.media.network.datasource.NextDataSourceFactory
+import com.zflgm.player.core.media.network.NetworkVideoPoster
+import io.github.anilbeesetti.nextlib.mediainfo.MediaThumbnailRetriever
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
+
+/**
+ * Coil fetcher for the still frame of a network video (`smb://`, `ftp://`, `sftp://`, `webdav://`).
+ *
+ * A network video cannot be handed to the thumbnail decoder directly: the decoders need a local,
+ * seekable file. So the poster is produced by reading the first few megabytes of the stream
+ * through the player's own [NextDataSourceFactory] into a local prefix file, extracting a frame
+ * with the platform retriever (falling back to NextLib's FFmpeg retriever for containers the
+ * platform one rejects), and caching the JPEG. The read goes through the same disk cache the
+ * player uses, so the bytes fetched for the poster also shorten the wait when the item is opened.
+ *
+ * Generation is serialized and negative results are remembered for a while: a slow or unreachable
+ * share is not hammered once per drag, and only one prefix read competes with playback at a time.
+ */
+@OptIn(UnstableApi::class)
+class NetworkVideoPosterFetcher internal constructor(
+    private val request: Uri,
+    private val generator: NetworkVideoPosterGenerator,
+) : Fetcher {
+
+    override suspend fun fetch(): FetchResult? {
+        val mediaUri = NetworkVideoPoster.mediaUriOf(request) ?: return null
+        val poster = generator.posterFor(mediaUri) ?: return null
+        return SourceFetchResult(
+            source = ImageSource(poster.toOkioPath(), FileSystem.SYSTEM),
+            mimeType = MIME_JPEG,
+            dataSource = DataSource.DISK,
+        )
+    }
+
+    class Factory(
+        context: Context,
+        dataSourceFactory: NextDataSourceFactory,
+    ) : Fetcher.Factory<Uri> {
+        private val generator = NetworkVideoPosterGenerator(context.applicationContext, dataSourceFactory)
+
+        override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
+            if (!NetworkVideoPoster.isPosterUri(data)) return null
+            return NetworkVideoPosterFetcher(data, generator)
+        }
+    }
+
+    private companion object {
+        const val MIME_JPEG = "image/jpeg"
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal class NetworkVideoPosterGenerator(
+    context: Context,
+    private val dataSourceFactory: MediaDataSource.Factory,
+) {
+    private val directory = File(context.cacheDir, "network_video_posters")
+    private val mutex = Mutex()
+    private val failedAt = ConcurrentHashMap<String, Long>()
+
+    suspend fun posterFor(mediaUri: String): File? {
+        val key = cacheKeyFor(mediaUri)
+        val target = File(directory, "$key.jpg")
+        if (target.isFile && target.length() > 0L) return target
+        if (isRecentlyFailed(mediaUri)) return null
+
+        return mutex.withLock {
+            if (target.isFile && target.length() > 0L) return@withLock target
+            if (isRecentlyFailed(mediaUri)) return@withLock null
+
+            val poster = withContext(Dispatchers.IO) { generate(mediaUri, key, target) }
+            if (poster == null) {
+                failedAt[mediaUri] = SystemClock.elapsedRealtime()
+            } else {
+                failedAt.remove(mediaUri)
+            }
+            poster
+        }
+    }
+
+    private fun isRecentlyFailed(mediaUri: String): Boolean {
+        val failed = failedAt[mediaUri] ?: return false
+        return SystemClock.elapsedRealtime() - failed < FAILURE_RETRY_DELAY_MS
+    }
+
+    private fun cacheKeyFor(mediaUri: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(mediaUri.toByteArray())
+            .take(12)
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
+    private suspend fun generate(mediaUri: String, key: String, target: File): File? {
+        if (!directory.exists() && !directory.mkdirs()) return null
+        val prefix = File(directory, "$key.prefix")
+        prefix.delete()
+        try {
+            val dataSource = dataSourceFactory.createDataSource()
+            try {
+                dataSource.open(DataSpec.Builder().setUri(Uri.parse(mediaUri)).build())
+                FileOutputStream(prefix).use { output ->
+                    val buffer = ByteArray(READ_BUFFER_BYTES)
+                    var total = 0L
+                    var nextThreshold = 0
+                    var lastAttemptBytes = -1L
+
+                    while (total < MAX_PREFIX_BYTES) {
+                        currentCoroutineContext().ensureActive()
+                        val read = dataSource.read(buffer, 0, buffer.size)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        total += read
+
+                        if (
+                            nextThreshold < PREFIX_THRESHOLDS_BYTES.size &&
+                            total >= PREFIX_THRESHOLDS_BYTES[nextThreshold]
+                        ) {
+                            nextThreshold++
+                            if (total != lastAttemptBytes) {
+                                lastAttemptBytes = total
+                                output.flush()
+                                extractFirstFrame(prefix)?.let { frame ->
+                                    return saveFrame(frame, target)
+                                }
+                            }
+                        }
+                    }
+
+                    if (total > 0L && total != lastAttemptBytes) {
+                        output.flush()
+                        extractFirstFrame(prefix)?.let { frame ->
+                            return saveFrame(frame, target)
+                        }
+                    }
+                }
+            } finally {
+                runCatching { dataSource.close() }
+            }
+            Logger.logInfo(TAG, "No frame could be extracted from $mediaUri")
+            return null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            Logger.logError(TAG, "Couldn't read poster prefix for $mediaUri: ${error.message}")
+            return null
+        } finally {
+            prefix.delete()
+        }
+    }
+
+    private fun extractFirstFrame(prefix: File): Bitmap? {
+        val path = prefix.absolutePath
+        return extractWithFramework(path) ?: extractWithFfmpeg(path)
+    }
+
+    private fun extractWithFramework(path: String): Bitmap? = try {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(path)
+            retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } finally {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                retriever.close()
+            } else {
+                retriever.release()
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun extractWithFfmpeg(path: String): Bitmap? = try {
+        MediaThumbnailRetriever().use { retriever ->
+            retriever.setDataSource(path)
+            retriever.getFrameAtTime(0L)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun saveFrame(frame: Bitmap, target: File): File? {
+        val scaled = downscale(frame)
+        val temp = File(target.parentFile, "${target.name}.tmp")
+        return try {
+            var written = false
+            FileOutputStream(temp).use { output ->
+                written = scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+            }
+            when {
+                !written -> {
+                    temp.delete()
+                    null
+                }
+
+                temp.renameTo(target) -> target
+
+                else -> {
+                    temp.copyTo(target, overwrite = true)
+                    temp.delete()
+                    target
+                }
+            }
+        } catch (_: Exception) {
+            temp.delete()
+            null
+        } finally {
+            scaled.recycle()
+        }
+    }
+
+    private fun downscale(frame: Bitmap): Bitmap {
+        val longest = maxOf(frame.width, frame.height)
+        if (longest <= MAX_POSTER_SIDE_PX) return frame
+        val ratio = MAX_POSTER_SIDE_PX / longest.toFloat()
+        val width = (frame.width * ratio).roundToInt().coerceAtLeast(1)
+        val height = (frame.height * ratio).roundToInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(frame, width, height, true)
+        if (scaled !== frame) frame.recycle()
+        return scaled
+    }
+
+    private companion object {
+        const val TAG = "NetworkPoster"
+        const val JPEG_QUALITY = 85
+        const val READ_BUFFER_BYTES = 256 * 1024
+        const val MAX_POSTER_SIDE_PX = 1280
+        const val MAX_PREFIX_BYTES = 14L * 1024 * 1024
+
+        /**
+         * Try a frame as soon as enough of the stream has arrived for the header and first
+         * keyframe (MP4 faststart / MKV), then again after larger slices for files whose index or
+         * first cluster sits further in. Reading stops as soon as a frame is found.
+         */
+        val PREFIX_THRESHOLDS_BYTES = longArrayOf(
+            2L * 1024 * 1024,
+            6L * 1024 * 1024,
+            14L * 1024 * 1024,
+        )
+
+        /** A failed extraction is retried after this long, so a share that came back is not lost. */
+        const val FAILURE_RETRY_DELAY_MS = 60_000L
+    }
+}

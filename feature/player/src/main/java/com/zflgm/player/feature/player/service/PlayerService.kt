@@ -25,6 +25,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ExoPlayer.PreloadConfiguration
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -53,6 +54,7 @@ import com.zflgm.player.core.media.network.datasource.NextDataSourceFactory
 import com.zflgm.player.core.model.LoopMode
 import com.zflgm.player.core.model.PlayerPreferences
 import com.zflgm.player.core.model.Resume
+import com.zflgm.player.core.model.resumablePositionMs
 import com.zflgm.player.core.ui.R as coreUiR
 import com.zflgm.player.feature.player.PlayerActivity
 import com.zflgm.player.feature.player.R
@@ -222,7 +224,7 @@ class PlayerService : MediaSessionService() {
                     playerSpecificSubtitleSpeed = metadata.subtitleSpeed ?: 1f
                 }
 
-                metadata.positionMs?.takeIf { playerPreferences.resume == Resume.YES }?.let {
+                metadata.positionMs?.takeIf { it > 0 && playerPreferences.resume == Resume.YES }?.let {
                     mediaSession?.player?.seekTo(it)
                 }
             }
@@ -382,6 +384,13 @@ class PlayerService : MediaSessionService() {
             super.onPlayWhenReadyChanged(playWhenReady, reason)
 
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                // The video ran to its end, so it is not "partly watched" any more: clear the saved
+                // position before the queue is torn down, or the next open would resume at the credits.
+                mediaSession?.player?.currentMediaItem?.mediaId?.let { mediaId ->
+                    serviceScope.launch {
+                        mediaRepository.updateMediumPosition(uri = mediaId, position = C.TIME_UNSET)
+                    }
+                }
                 if (mediaSession?.player?.repeatMode != Player.REPEAT_MODE_OFF) {
                     mediaSession?.player?.seekTo(0)
                     mediaSession?.player?.play()
@@ -422,11 +431,13 @@ class PlayerService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
             mediaSession?.run {
+                val player = player
+                val mediaId = player.currentMediaItem?.mediaId ?: return
+                // A finished item stores the sentinel instead of its last second; pausing mid-way keeps
+                // the position so the next open resumes there.
+                val position = if (player.playbackState == Player.STATE_ENDED) C.TIME_UNSET else player.currentPosition
                 serviceScope.launch {
-                    mediaRepository.updateMediumPosition(
-                        uri = player.currentMediaItem?.mediaId ?: return@launch,
-                        position = player.currentPosition,
-                    )
+                    mediaRepository.updateMediumPosition(uri = mediaId, position = position)
                 }
             }
         }
@@ -772,6 +783,10 @@ class PlayerService : MediaSessionService() {
                     LoopMode.ONE -> Player.REPEAT_MODE_ONE
                     LoopMode.ALL -> Player.REPEAT_MODE_ALL
                 }
+                // The portrait feed switches items on a swipe: let the player prepare the next
+                // playlist item once the current one stops loading. Its bytes land in the same
+                // disk cache as playback, and Media3 never competes with an active load.
+                it.preloadConfiguration = PreloadConfiguration(PRELOAD_NEXT_ITEM_US)
             }
 
         decoderManager.attach(player)
@@ -896,7 +911,11 @@ class PlayerService : MediaSessionService() {
                 }
 
                 val title = mediaItem.mediaMetadata.title ?: video?.nameWithExtension ?: getFilenameFromUri(uri)
-                val positionMs = mediaItem.mediaMetadata.positionMs ?: videoState?.position
+                // One place decides whether a stored position is resumable, so a queue that came in without
+                // one (and a video finished a while ago) still agrees with the ones that carry their own.
+                val durationMs = video?.duration ?: mediaItem.mediaMetadata.durationMs
+                val positionMs = resumablePositionMs(mediaItem.mediaMetadata.positionMs, durationMs)
+                    ?: resumablePositionMs(videoState?.position, durationMs)
                 val videoScale = mediaItem.mediaMetadata.videoZoom ?: videoState?.videoScale
                 val playbackSpeed = mediaItem.mediaMetadata.playbackSpeed ?: videoState?.playbackSpeed
                 val audioTrackIndex = mediaItem.mediaMetadata.audioTrackIndex ?: videoState?.audioTrackIndex
@@ -1124,12 +1143,15 @@ private const val DATA_SOURCE_RELEASE_TIMEOUT_MS = 5_000L
 private const val MINIMUM_LOADABLE_RETRY_COUNT = 5
 
 // Buffering bounds: heap is capped in bytes so high-bitrate remuxes cannot balloon memory, while
-// the time caps keep enough runway for Wi-Fi jitter without a slow start.
+// the time caps keep enough runway for Wi-Fi jitter without a slow start. Two minutes of runway
+// lets a slow NAS stay ahead of playback through a long stall, and everything buffered lands in
+// the disk cache, so a seek back inside that window is served locally.
 private const val PLAYBACK_TARGET_BUFFER_BYTES = 128 * 1024 * 1024
 private const val PLAYBACK_MIN_BUFFER_MS = 25_000
-private const val PLAYBACK_MAX_BUFFER_MS = 60_000
+private const val PLAYBACK_MAX_BUFFER_MS = 120_000
 private const val PLAYBACK_BUFFER_FOR_PLAYBACK_MS = 2_500
 private const val PLAYBACK_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 5_000
+private const val PRELOAD_NEXT_ITEM_US = 3_000_000L
 
 @get:UnstableApi
 @set:UnstableApi

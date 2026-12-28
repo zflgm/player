@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
 import com.zflgm.player.core.data.repository.PreferencesRepository
 import com.zflgm.player.core.media.extensions.clearAllCache
+import com.zflgm.player.core.media.network.datasource.VideoCache
 import com.zflgm.player.core.ui.base.MviViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +18,7 @@ import org.koin.core.annotation.KoinViewModel
 class GeneralPreferencesViewModel(
     private val preferencesRepository: PreferencesRepository,
     private val imageLoader: ImageLoader,
+    private val videoCache: VideoCache,
     @InjectedParam internal var output: Output,
 ) : MviViewModel<GeneralPreferencesUiState, GeneralPreferencesUiEvent>() {
 
@@ -27,12 +29,25 @@ class GeneralPreferencesViewModel(
     private val stateInternal = MutableStateFlow(GeneralPreferencesUiState())
     override val state: StateFlow<GeneralPreferencesUiState> = stateInternal.asStateFlow()
 
+    init {
+        // Shown on the clear-cache row so the size is visible before anything is deleted.
+        viewModelScope.launch {
+            stateInternal.update {
+                it.copy(
+                    videoCacheBytes = videoCache.cachedBytes(),
+                    videoCacheMaxBytes = videoCache.maxBytes(),
+                )
+            }
+        }
+    }
+
     override fun onAction(action: GeneralPreferencesUiEvent) {
         when (action) {
             is GeneralPreferencesUiEvent.NavigateUp -> output.navigateUp()
 
             is GeneralPreferencesUiEvent.ShowDialog -> showDialog(action.value)
             is GeneralPreferencesUiEvent.ClearThumbnailCache -> clearThumbnailCache()
+            is GeneralPreferencesUiEvent.ClearVideoCache -> clearVideoCache()
             is GeneralPreferencesUiEvent.ResetSettings -> resetSettings()
         }
     }
@@ -47,6 +62,13 @@ class GeneralPreferencesViewModel(
         }
     }
 
+    private fun clearVideoCache() {
+        viewModelScope.launch {
+            videoCache.clear()
+            stateInternal.update { it.copy(videoCacheBytes = videoCache.cachedBytes()) }
+        }
+    }
+
     private fun resetSettings() {
         viewModelScope.launch {
             preferencesRepository.resetPreferences()
@@ -56,10 +78,13 @@ class GeneralPreferencesViewModel(
 
 data class GeneralPreferencesUiState(
     val showDialog: GeneralPreferencesDialog? = null,
+    val videoCacheBytes: Long = 0L,
+    val videoCacheMaxBytes: Long = 0L,
 )
 
 sealed interface GeneralPreferencesDialog {
     data object ClearThumbnailCacheDialog : GeneralPreferencesDialog
+    data object ClearVideoCacheDialog : GeneralPreferencesDialog
     data object ResetSettingsDialog : GeneralPreferencesDialog
 }
 
@@ -68,5 +93,6 @@ sealed interface GeneralPreferencesUiEvent {
 
     data class ShowDialog(val value: GeneralPreferencesDialog?) : GeneralPreferencesUiEvent
     data object ClearThumbnailCache : GeneralPreferencesUiEvent
+    data object ClearVideoCache : GeneralPreferencesUiEvent
     data object ResetSettings : GeneralPreferencesUiEvent
 }

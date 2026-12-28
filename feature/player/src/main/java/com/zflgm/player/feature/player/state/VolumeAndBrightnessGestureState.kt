@@ -27,7 +27,16 @@ fun rememberVolumeAndBrightnessGestureState(
     brightnessGestureSensitivity: Float,
 ): VolumeAndBrightnessGestureState {
     val coroutineScope = rememberCoroutineScope()
-    val volumeAndBrightnessGestureState = remember(volumeState, brightnessState) {
+    // The switches and sensitivities are keys too: without them a change in settings only applied
+    // after leaving and re-entering the player.
+    val volumeAndBrightnessGestureState = remember(
+        volumeState,
+        brightnessState,
+        enableVolumeGesture,
+        enableBrightnessGesture,
+        volumeGestureSensitivity,
+        brightnessGestureSensitivity,
+    ) {
         VolumeAndBrightnessGestureState(
             volumeState = volumeState,
             brightnessState = brightnessState,

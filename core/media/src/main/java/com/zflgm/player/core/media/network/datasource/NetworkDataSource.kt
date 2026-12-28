@@ -5,6 +5,8 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSpec
+import com.zflgm.player.core.common.Logger
+import com.zflgm.player.core.media.network.NetworkClient
 import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +37,9 @@ class NetworkDataSource(
     private var bytesRemaining: Long = C.LENGTH_UNSET.toLong()
     private var nextReadPosition: Long = 0
     private var opened = false
+
+    /** The client whose stream is open right now, kept marked so the pool cannot evict it. */
+    private var pinnedClient: NetworkClient? = null
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
@@ -67,6 +72,7 @@ class NetworkDataSource(
                     throw IOException("Timed out opening ${dataSpec.uri}")
                 }
                 target = resolved
+                pinStream(resolved.client)
             }
         } catch (e: IOException) {
             throw e
@@ -125,6 +131,7 @@ class NetworkDataSource(
         } finally {
             stream = null
             target = null
+            unpinStream()
             if (opened) {
                 opened = false
                 transferEnded()
@@ -139,14 +146,23 @@ class NetworkDataSource(
      */
     private fun reopenAtCurrentPosition(retry: Int, cause: IOException) {
         val currentUri = uri ?: throw cause
+        Logger.logInfo(
+            "NetworkDataSource",
+            "Reopening ${currentUri.lastPathSegment} at $nextReadPosition (attempt $retry): ${cause.message}",
+        )
         try {
             Thread.sleep(retry * READ_RETRY_BACKOFF_MS)
             runBlocking {
-                val resolved = withTimeoutOrNull(RECOVER_TIMEOUT_MS) {
-                    sessions.target(currentUri)
+                // The reopen runs under the same bound as the first open: a dead link must surface as
+                // an error the load policy can act on, not park the loader thread for a socket timeout.
+                withTimeoutOrNull(RECOVER_TIMEOUT_MS) {
+                    val resolved = sessions.target(currentUri)
+                    withContext(Dispatchers.IO) {
+                        target = resolved
+                        stream = resolved.client.openStream(resolved.filePath, nextReadPosition)
+                        pinStream(resolved.client)
+                    }
                 } ?: throw IOException("Timed out recovering $currentUri", cause)
-                target = resolved
-                stream = resolved.client.openStream(resolved.filePath, nextReadPosition)
             }
         } catch (e: IOException) {
             // A failed reopen leaves the old handle unusable. Surface the error so Media3's
@@ -154,6 +170,22 @@ class NetworkDataSource(
             stream = null
             throw e
         }
+    }
+
+    /**
+     * Marks [client] as carrying a live stream. Switching the mark when a reopen lands on another
+     * client keeps the counts balanced: exactly one client is pinned while a stream is open.
+     */
+    private fun pinStream(client: NetworkClient) {
+        if (pinnedClient === client) return
+        pinnedClient?.let(sessions::unpin)
+        sessions.retain(client)
+        pinnedClient = client
+    }
+
+    private fun unpinStream() {
+        pinnedClient?.let(sessions::unpin)
+        pinnedClient = null
     }
 
     private companion object {

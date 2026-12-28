@@ -1,11 +1,13 @@
 package com.zflgm.player.feature.player.utils
 
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.zflgm.player.core.model.Playlist
 import com.zflgm.player.core.model.PlaylistRecord
 import com.zflgm.player.core.model.playlistUriDisplayName
+import com.zflgm.player.feature.player.extensions.setExtras
 
 object PlaylistPlaybackContract {
     const val EXTRA_PLAYLIST_ID =
@@ -15,6 +17,8 @@ object PlaylistPlaybackContract {
 internal data class PlaylistMediaQueue(
     val mediaItems: List<MediaItem>,
     val startIndex: Int,
+    /** Where the selected item starts, or [C.TIME_UNSET] when it should start at the beginning. */
+    val startPositionMs: Long = C.TIME_UNSET,
 )
 
 internal fun Playlist.toMediaQueue(
@@ -24,6 +28,8 @@ internal fun Playlist.toMediaQueue(
         .takeIf { it >= 0 }
         ?: return null
 
+    // Each row carries its own resume point so the player picks it up both for the item being opened
+    // and for any later swipe or next-button transition into another partly watched item.
     return PlaylistMediaQueue(
         mediaItems = items.map { item ->
             MediaItem.Builder()
@@ -39,11 +45,13 @@ internal fun Playlist.toMediaQueue(
                         .setArtworkUri(
                             item.tvgLogo?.takeIf(String::isNotBlank)?.toUri(),
                         )
+                        .apply { setExtras(positionMs = item.video?.resumePositionMs) }
                         .build(),
                 )
                 .build()
         },
         startIndex = startIndex,
+        startPositionMs = items[startIndex].video?.resumePositionMs ?: C.TIME_UNSET,
     )
 }
 

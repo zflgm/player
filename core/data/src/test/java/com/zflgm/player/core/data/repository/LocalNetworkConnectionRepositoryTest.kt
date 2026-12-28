@@ -3,19 +3,31 @@ package com.zflgm.player.core.data.repository
 import com.zflgm.player.core.data.security.SecretCipher
 import com.zflgm.player.core.database.dao.NetworkConnectionDao
 import com.zflgm.player.core.database.entities.NetworkConnectionEntity
+import com.zflgm.player.core.media.network.datasource.VideoCache
 import com.zflgm.player.core.model.NetworkAuthentication
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkProtocol
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
+@RunWith(RobolectricTestRunner::class)
 class LocalNetworkConnectionRepositoryTest {
     private val dao = FakeNetworkConnectionDao()
     private val cipher = FakeSecretCipher()
-    private val repository = LocalNetworkConnectionRepository(dao, cipher)
+    private val videoCache = VideoCache(RuntimeEnvironment.getApplication())
+    private val repository = LocalNetworkConnectionRepository(dao, cipher, videoCache)
+
+    @After
+    fun tearDown() {
+        videoCache.release()
+    }
 
     @Test
     fun `upsert and get connection preserves authentication settings`() = runTest {

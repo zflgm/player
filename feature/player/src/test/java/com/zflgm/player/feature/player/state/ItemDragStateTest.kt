@@ -29,9 +29,9 @@ class ItemDragStateTest {
         assertEquals(1000f, slideOutTarget(offset = 0f, screenHeight = 1000f), 0f)
     }
 
-    /** The panel the picture uncovers carries the way it is going and the item waiting there. */
+    /** The panel the picture uncovers carries the way it is going, the item waiting there and its poster. */
     @Test
-    fun dragUncoversThePanelWithItsDirectionAndName() = runTest {
+    fun dragUncoversThePanelWithItsDirectionNameAndPoster() = runTest {
         val state = ItemDragState(scope = this)
 
         state.onDragStart()
@@ -40,11 +40,13 @@ class ItemDragStateTest {
             screenHeight = 1000f,
             direction = ItemSwipeDirection.NEXT,
             title = "Second video",
+            mediaId = "item-2",
         )
 
         assertTrue(state.backdropVisible)
         assertEquals(ItemSwipeDirection.NEXT, state.backdropDirection)
         assertEquals("Second video", state.backdropTitle)
+        assertEquals("item-2", state.backdropMediaId)
     }
 
     @Test
@@ -55,6 +57,7 @@ class ItemDragStateTest {
             screenHeight = 1000f,
             direction = ItemSwipeDirection.NEXT,
             title = "Second video",
+            mediaId = "item-2",
         )
 
         state.onDragStart()
@@ -62,6 +65,7 @@ class ItemDragStateTest {
         assertFalse(state.backdropVisible)
         assertNull(state.backdropDirection)
         assertNull(state.backdropTitle)
+        assertNull(state.backdropMediaId)
     }
 
     /** Heading past an end of the list the panel is still there, with nothing to promise on it. */
@@ -74,11 +78,13 @@ class ItemDragStateTest {
             screenHeight = 1000f,
             direction = null,
             title = null,
+            mediaId = null,
         )
 
         assertTrue(state.backdropVisible)
         assertNull(state.backdropDirection)
         assertNull(state.backdropTitle)
+        assertNull(state.backdropMediaId)
     }
 
     /**
@@ -90,8 +96,20 @@ class ItemDragStateTest {
         val state = ItemDragState(scope = this)
         state.onDragStart()
 
-        state.onDrag(dragAmount = -40f, screenHeight = 1000f, direction = ItemSwipeDirection.NEXT, title = null)
-        state.onDrag(dragAmount = -10f, screenHeight = 1000f, direction = ItemSwipeDirection.NEXT, title = null)
+        state.onDrag(
+            dragAmount = -40f,
+            screenHeight = 1000f,
+            direction = ItemSwipeDirection.NEXT,
+            title = null,
+            mediaId = "item-2",
+        )
+        state.onDrag(
+            dragAmount = -10f,
+            screenHeight = 1000f,
+            direction = ItemSwipeDirection.NEXT,
+            title = null,
+            mediaId = "item-2",
+        )
 
         assertEquals(-50f, state.offset, 0f)
     }
@@ -101,7 +119,13 @@ class ItemDragStateTest {
         val state = ItemDragState(scope = this)
         state.onDragStart()
 
-        state.onDrag(dragAmount = -5000f, screenHeight = 1000f, direction = ItemSwipeDirection.NEXT, title = null)
+        state.onDrag(
+            dragAmount = -5000f,
+            screenHeight = 1000f,
+            direction = ItemSwipeDirection.NEXT,
+            title = null,
+            mediaId = "item-2",
+        )
 
         assertEquals(-1000f, state.offset, 0f)
     }
@@ -110,13 +134,85 @@ class ItemDragStateTest {
     @Test
     fun aNewDragTakesThePictureBackFromAGlide() {
         val state = ItemDragState(scope = glideScope())
-        state.onDrag(dragAmount = -100f, screenHeight = 1000f, direction = ItemSwipeDirection.NEXT, title = null)
+        state.onDrag(
+            dragAmount = -100f,
+            screenHeight = 1000f,
+            direction = ItemSwipeDirection.NEXT,
+            title = null,
+            mediaId = "item-2",
+        )
 
         state.onDragEnd(changingItem = false, screenHeight = 1000f)
         state.onDragStart()
-        state.onDrag(dragAmount = 30f, screenHeight = 1000f, direction = ItemSwipeDirection.PREVIOUS, title = null)
+        state.onDrag(
+            dragAmount = 30f,
+            screenHeight = 1000f,
+            direction = ItemSwipeDirection.PREVIOUS,
+            title = null,
+            mediaId = "item-0",
+        )
 
         assertEquals(30f, state.offset, 0f)
+    }
+
+    /**
+     * A committed swipe hands the incoming poster over to the surface: it is remembered the moment
+     * the swipe commits, before the slide has ended, so the gap after the slide never falls back
+     * to the shutter.
+     */
+    @Test
+    fun committedSwipeKeepsTheIncomingPosterUntilTheFirstFrame() {
+        val state = ItemDragState(scope = glideScope())
+        state.onDrag(
+            dragAmount = -100f,
+            screenHeight = 1000f,
+            direction = ItemSwipeDirection.NEXT,
+            title = "Second video",
+            mediaId = "item-2",
+        )
+
+        state.onDragEnd(changingItem = true, screenHeight = 1000f)
+        assertEquals("item-2", state.pendingPosterMediaId)
+
+        state.clearPendingPosterUnless("item-2")
+        assertEquals("item-2", state.pendingPosterMediaId)
+
+        state.clearPendingPosterUnless("item-3")
+        assertNull(state.pendingPosterMediaId)
+    }
+
+    @Test
+    fun firstFrameClearsTheHeldPoster() {
+        val state = ItemDragState(scope = glideScope())
+        state.onDrag(
+            dragAmount = -100f,
+            screenHeight = 1000f,
+            direction = ItemSwipeDirection.NEXT,
+            title = null,
+            mediaId = "item-2",
+        )
+        state.onDragEnd(changingItem = true, screenHeight = 1000f)
+
+        state.clearPendingPoster()
+
+        assertNull(state.pendingPosterMediaId)
+    }
+
+    /** A short swipe springs back, so there is no new item and no poster to hold. */
+    @Test
+    fun cancelledSwipeLeavesNoHeldPoster() {
+        val state = ItemDragState(scope = glideScope())
+        state.onDrag(
+            dragAmount = -100f,
+            screenHeight = 1000f,
+            direction = ItemSwipeDirection.NEXT,
+            title = null,
+            mediaId = "item-2",
+        )
+
+        state.onDragEnd(changingItem = false, screenHeight = 1000f)
+
+        assertNull(state.pendingPosterMediaId)
     }
 
     /** A scope that can run an animation on the JVM: the release glide waits on a frame clock of its own. */

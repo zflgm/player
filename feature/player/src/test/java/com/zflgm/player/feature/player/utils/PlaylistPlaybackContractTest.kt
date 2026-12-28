@@ -1,11 +1,13 @@
 package com.zflgm.player.feature.player.utils
 
+import androidx.media3.common.C
 import com.zflgm.player.core.model.Playlist
 import com.zflgm.player.core.model.PlaylistItem
 import com.zflgm.player.core.model.PlaylistItemRecord
 import com.zflgm.player.core.model.Video
 import com.zflgm.player.core.model.PlaylistRecord
 import com.zflgm.player.core.model.PlaylistType
+import com.zflgm.player.feature.player.extensions.positionMs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -111,6 +113,94 @@ class PlaylistPlaybackContractTest {
 
         assertEquals("Trip", queue?.mediaItems?.single()?.mediaMetadata?.title)
     }
+
+    @Test
+    fun enrichedQueueCarriesEachItemsSavedPosition() {
+        val first = "content://media/external/video/1"
+        val second = "content://media/external/video/2"
+        val playlist = playlistOf(
+            playlistVideoItem(position = 0, uri = first, playbackPosition = 30_000, duration = 100_000),
+            playlistVideoItem(position = 1, uri = second, playbackPosition = 55_000, duration = 100_000),
+        )
+
+        val queue = playlist.toMediaQueue(selectedUri = first)
+
+        assertEquals(30_000L, queue?.startPositionMs)
+        assertEquals(30_000L, queue?.mediaItems?.first()?.mediaMetadata?.positionMs)
+        assertEquals(55_000L, queue?.mediaItems?.last()?.mediaMetadata?.positionMs)
+    }
+
+    @Test
+    fun queueStartingOnAnUnwatchedItemLeavesStartToThePlayer() {
+        val first = "content://media/external/video/1"
+        val second = "content://media/external/video/2"
+        val playlist = playlistOf(
+            playlistVideoItem(position = 0, uri = first, playbackPosition = 30_000, duration = 100_000),
+            playlistVideoItem(position = 1, uri = second, playbackPosition = null, duration = 100_000),
+        )
+
+        val queue = playlist.toMediaQueue(selectedUri = second)
+
+        assertEquals(C.TIME_UNSET, queue?.startPositionMs)
+        assertEquals(30_000L, queue?.mediaItems?.first()?.mediaMetadata?.positionMs)
+        assertNull(queue?.mediaItems?.last()?.mediaMetadata?.positionMs)
+    }
+
+    /**
+     * A video watched to its end stores either the negative sentinel or its last few milliseconds;
+     * both mean "play again from the beginning" rather than "resume at the credits".
+     */
+    @Test
+    fun finishedPositionsAreNotResumed() {
+        val finished = "content://media/external/video/1"
+        val cleared = "content://media/external/video/2"
+
+        val nearEnd = playlistOf(
+            playlistVideoItem(position = 0, uri = finished, playbackPosition = 98_000, duration = 100_000),
+        ).toMediaQueue(selectedUri = finished)
+        val sentinel = playlistOf(
+            playlistVideoItem(position = 0, uri = cleared, playbackPosition = C.TIME_UNSET, duration = 100_000),
+        ).toMediaQueue(selectedUri = cleared)
+
+        assertEquals(C.TIME_UNSET, nearEnd?.startPositionMs)
+        assertNull(nearEnd?.mediaItems?.single()?.mediaMetadata?.positionMs)
+        assertEquals(C.TIME_UNSET, sentinel?.startPositionMs)
+        assertNull(sentinel?.mediaItems?.single()?.mediaMetadata?.positionMs)
+    }
+
+    private fun playlistOf(vararg items: PlaylistItem) = Playlist(
+        id = 4,
+        name = "Local",
+        type = PlaylistType.LOCAL,
+        source = null,
+        items = items.toList(),
+        lastRefreshedAt = null,
+    )
+
+    private fun playlistVideoItem(
+        position: Int,
+        uri: String,
+        playbackPosition: Long?,
+        duration: Long,
+    ) = PlaylistItem(
+        position = position,
+        uri = uri,
+        title = null,
+        tvgLogo = null,
+        duration = 0,
+        groupTitle = null,
+        video = Video(
+            id = position.toLong(),
+            path = uri,
+            duration = duration,
+            uriString = uri,
+            nameWithExtension = "video$position.mp4",
+            width = 0,
+            height = 0,
+            size = 0,
+            playbackPosition = playbackPosition,
+        ),
+    )
 
     private fun playlistRecord() = PlaylistRecord(
         id = 7,

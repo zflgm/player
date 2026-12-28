@@ -3,17 +3,21 @@ package com.zflgm.player.core.data.repository
 import com.zflgm.player.core.data.security.SecretCipher
 import com.zflgm.player.core.database.dao.NetworkConnectionDao
 import com.zflgm.player.core.database.entities.NetworkConnectionEntity
+import com.zflgm.player.core.media.network.datasource.VideoCache
 import com.zflgm.player.core.model.NetworkAuthentication
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkProtocol
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Single
 
 @Single
 class LocalNetworkConnectionRepository(
     private val networkConnectionDao: NetworkConnectionDao,
     private val secretCipher: SecretCipher,
+    private val videoCache: VideoCache,
 ) : NetworkConnectionRepository {
 
     override fun getConnections(): Flow<List<NetworkConnection>> =
@@ -25,7 +29,12 @@ class LocalNetworkConnectionRepository(
     override suspend fun upsert(connection: NetworkConnection): Long =
         networkConnectionDao.upsert(connection.toEntity())
 
-    override suspend fun delete(id: Long) = networkConnectionDao.deleteById(id)
+    override suspend fun delete(id: Long) {
+        networkConnectionDao.deleteById(id)
+        // Chunks are keyed by URI and every URI of this connection carries its id, so they would be
+        // unreachable once the row is gone: reclaim the space right away instead of waiting for LRU.
+        withContext(Dispatchers.IO) { videoCache.removeConnection(id) }
+    }
 
     private fun NetworkConnectionEntity.toModel() = NetworkConnection(
         id = id,

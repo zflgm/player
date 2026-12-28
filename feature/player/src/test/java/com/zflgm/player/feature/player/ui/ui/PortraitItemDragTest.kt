@@ -170,4 +170,28 @@ class PortraitItemDragTest {
             player.release()
         }
     }
+
+    /** The poster revealed under the finger is the neighbour's own still frame. */
+    @Test
+    fun dragNamesTheNeighbourWhosePosterIsRevealed() {
+        val player = playlistPlayer()
+        try {
+            assertEquals("item2", draggedNeighbourMediaId(player, verticalDragDistance = -1f))
+            assertEquals("item0", draggedNeighbourMediaId(player, verticalDragDistance = 1f))
+            assertNull(draggedNeighbourMediaId(player, verticalDragDistance = 0f))
+        } finally {
+            player.release()
+        }
+    }
+
+    @Test
+    fun dragPastAnEndOfTheListHasNoPoster() {
+        val player = playlistPlayer(currentIndex = 2)
+        try {
+            assertNull(draggedNeighbourMediaId(player, verticalDragDistance = -1f))
+            assertEquals("item1", draggedNeighbourMediaId(player, verticalDragDistance = 1f))
+        } finally {
+            player.release()
+        }
+    }
 }

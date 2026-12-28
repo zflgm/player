@@ -11,6 +11,7 @@ import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import com.hierynomus.smbj.share.File
+import com.zflgm.player.core.common.Logger
 import com.zflgm.player.core.media.network.NetworkClient
 import com.zflgm.player.core.media.network.PrefetchInputStream
 import com.zflgm.player.core.model.NetworkConnection
@@ -86,6 +87,7 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
             smbConnection = conn
             session = sess
             diskShare = share
+            Logger.logInfo("SmbClient", "Connected to ${connection.host}/$shareName")
         }
     }
 
@@ -101,10 +103,20 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
         client = null
     }
 
-    override fun isConnected(): Boolean = session != null && smbConnection?.isConnected == true
+    /**
+     * A live session and socket are not enough: when the transport dies (Wi-Fi blip, server-side
+     * abort, socket timeout) smbj closes the tree connect but leaves the two objects above reporting
+     * connected. Handing such a client out again makes every read fail with "DiskShare has already
+     * been closed" and no retry can recover, so the share's own state is part of the answer.
+     */
+    override fun isConnected(): Boolean =
+        session != null &&
+            smbConnection?.isConnected == true &&
+            diskShare?.isConnected == true
 
     override suspend fun listFiles(path: String): Result<List<NetworkFile>> = withContext(Dispatchers.IO) {
         runCatching {
+            if (!isConnected()) connect().getOrThrow()
             val relative = path.trim('/')
             ensureShare().list(smbPath(relative)).mapNotNull { info ->
                 val name = info.fileName

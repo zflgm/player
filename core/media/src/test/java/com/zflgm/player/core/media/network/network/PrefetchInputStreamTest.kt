@@ -57,6 +57,19 @@ class PrefetchInputStreamTest {
         assertArrayEquals(data, stream.readBytes())
     }
 
+    /** Files smaller than a 2 MB chunk (short clips) must come through exactly, then report EOF. */
+    @Test
+    fun `stream smaller than one chunk is served exactly`() {
+        val small = ByteArray(123_456) { (it % 251).toByte() }
+        val stream = PrefetchInputStream(
+            reader = randomAccessReader(small),
+            startOffset = 0,
+        )
+
+        assertArrayEquals(small, stream.readBytes())
+        assertEquals(-1, stream.read())
+    }
+
     @Test
     fun `empty stream ends immediately`() {
         val stream = PrefetchInputStream(

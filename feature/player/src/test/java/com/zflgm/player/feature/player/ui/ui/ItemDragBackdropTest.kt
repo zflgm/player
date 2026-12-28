@@ -1,18 +1,17 @@
 package com.zflgm.player.feature.player.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -42,10 +41,10 @@ class ItemDragBackdropTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** A panel that stops short of the space it is handed leaves the window's black beside the picture. */
+    /** The backdrop layer fills the frame it is handed so its clip is measured in frame coordinates. */
     @Test
     fun panelFillsTheSpaceItIsGiven() {
-        setContent(direction = NEXT, title = "Episode Seven")
+        setContent(direction = NEXT, title = "Episode Seven", mediaId = null)
 
         val space = composeRule.onNodeWithTag(TEST_SPACE_TAG).fetchSemanticsNode().boundsInRoot
         val panel = composeRule.onNodeWithTag(ITEM_DRAG_BACKDROP_TEST_TAG).fetchSemanticsNode().boundsInRoot
@@ -57,143 +56,113 @@ class ItemDragBackdropTest {
         assertEquals("height", space.height, panel.height, 0f)
     }
 
+    /** With a neighbour poster the uncovered strip shows that picture, not a worded placeholder. */
     @Test
-    fun directionIsShownAsAHeadlineWithTheItemUnderIt() {
-        setContent(direction = NEXT, title = "Episode Seven")
+    fun neighbourPosterReplacesTheWordedPanel() {
+        setContent(direction = NEXT, title = "Episode Seven", mediaId = "item-next")
+
+        composeRule.onNodeWithText("item-next").assertIsDisplayed()
+        composeRule.onNodeWithText("Next").assertDoesNotExist()
+        composeRule.onNodeWithText("Episode Seven").assertDoesNotExist()
+    }
+
+    /** A drag towards the next item reveals the bottom strip of its still frame and nothing over the picture. */
+    @Test
+    fun upwardsDragRevealsTheNextPosterOnlyInTheUncoveredBand() {
+        val image = capturePoster(direction = NEXT, drag = -0.001f, pictureTopFraction = 0.3f, pictureBottomFraction = 0.7f)
+
+        assertTrue(
+            "the next poster was not painted in the band below the picture",
+            isPosterRed(image.getPixel(EDGE_SAMPLE_X, (image.height * 0.85f).toInt())),
+        )
+        assertTrue(
+            "the next poster painted over the picture",
+            !isPosterRed(image.getPixel(EDGE_SAMPLE_X, (image.height * 0.5f).toInt())),
+        )
+    }
+
+    /** A drag towards the previous item reveals the top strip of its poster and nothing over the picture. */
+    @Test
+    fun downwardsDragRevealsThePreviousPosterOnlyInTheUncoveredBand() {
+        val image = capturePoster(direction = PREVIOUS, drag = 0.001f, pictureTopFraction = 0.3f, pictureBottomFraction = 0.7f)
+
+        assertTrue(
+            "the previous poster was not painted in the band above the picture",
+            isPosterRed(image.getPixel(EDGE_SAMPLE_X, (image.height * 0.15f).toInt())),
+        )
+        assertTrue(
+            "the previous poster painted over the picture",
+            !isPosterRed(image.getPixel(EDGE_SAMPLE_X, (image.height * 0.5f).toInt())),
+        )
+    }
+
+    /** Deeper into the swipe the revealed strip grows: by 45% of the frame the midpoint is poster. */
+    @Test
+    fun deeperDragRevealsThePosterPastTheMiddleOfTheFrame() {
+        val deep = capturePoster(direction = NEXT, drag = -0.45f, pictureTopFraction = 0.3f, pictureBottomFraction = 0.7f)
+
+        // At -0.45 of the frame the picture's bottom edge sits at 0.25 of the frame, so the
+        // midpoint of the screen is inside the band now.
+        assertTrue(isPosterRed(deep.getPixel(EDGE_SAMPLE_X, (deep.height * 0.5f).toInt())))
+    }
+
+    /** Without a neighbour there is no frame to show, so the drag falls back to a short edge hint. */
+    @Test
+    fun draggingPastTheLastItemSaysSo() {
+        setContent(direction = null, title = null, mediaId = null, drag = -1f)
+
+        composeRule.onNodeWithText("Already the last video").assertIsDisplayed()
+        composeRule.onNodeWithText("Next").assertDoesNotExist()
+    }
+
+    @Test
+    fun draggingPastTheFirstItemSaysSo() {
+        setContent(direction = null, title = null, mediaId = null, drag = 1f)
+
+        composeRule.onNodeWithText("Already the first video").assertIsDisplayed()
+        composeRule.onNodeWithText("Previous").assertDoesNotExist()
+    }
+
+    /** If the neighbour is known but its poster cannot be shown, the name and direction still say what happens. */
+    @Test
+    fun fallbackPanelStillNamesTheNeighbourWithoutAPoster() {
+        setContent(direction = NEXT, title = "Episode Seven", mediaId = null)
 
         composeRule.onNodeWithText("Next").assertIsDisplayed()
         composeRule.onNodeWithText("Episode Seven").assertIsDisplayed()
     }
 
     @Test
-    fun downwardDragIsShownAsThePreviousItem() {
-        setContent(direction = PREVIOUS, title = "Episode Six")
-
-        composeRule.onNodeWithText("Previous").assertIsDisplayed()
-    }
-
-    /** The word is what has to be read while the picture is still moving, so it is set larger than the name. */
-    @Test
-    fun directionWordIsPrintedLargerThanTheItemName() {
-        setContent(direction = NEXT, title = "Episode Seven")
-
-        val direction = composeRule.onNodeWithText("Next").fetchSemanticsNode().boundsInRoot
-        val name = composeRule.onNodeWithText("Episode Seven").fetchSemanticsNode().boundsInRoot
-
-        assertTrue(
-            "the word was ${direction.height}px tall against a name of ${name.height}px",
-            direction.height > name.height * 1.4f,
-        )
-    }
-
-    /**
-     * The panel replaces the window's black, so a tone that reads as black again is the one regression this
-     * screen has to keep out. Measured against the player's own dark scheme, not a default one.
-     */
-    @Test
-    fun panelToneIsAFarCryFromTheBlackItReplaces() {
-        composeRule.setContent {
-            PlayerTheme(darkTheme = true, dynamicColor = false) {
-                val scheme = MaterialTheme.colorScheme
-                val panel = lightness(scheme.surfaceVariant)
-                assertTrue("panel tone is too dark to read: $panel", panel > 0.2f)
-                // The tone this panel used to be painted with, which read as nothing against the window.
-                assertTrue(
-                    "panel tone is too close to the near-black it replaces",
-                    panel > lightness(scheme.surface) * 3f,
-                )
-            }
-        }
-    }
-
-    /**
-     * The word is printed in the band the picture is vacating. Dead centre it is covered by the picture that has
-     * not left yet, which is the half of the drag the user is still watching.
-     */
-    @Test
-    fun wordIsPrintedBelowThePictureThatIsLeavingUpwards() {
-        setContent(direction = NEXT, title = "Episode Seven")
-
-        val space = composeRule.onNodeWithTag(TEST_SPACE_TAG).fetchSemanticsNode().boundsInRoot
-        val word = composeRule.onNodeWithText("Next").fetchSemanticsNode().boundsInRoot
-
-        assertTrue(
-            "the word sat at ${word.top} in a space of height ${space.height}",
-            word.top > space.top + space.height / 2f,
-        )
-    }
-
-    @Test
-    fun wordIsPrintedAboveThePictureThatIsLeavingDownwards() {
-        setContent(direction = PREVIOUS, title = "Episode Six")
-
-        val space = composeRule.onNodeWithTag(TEST_SPACE_TAG).fetchSemanticsNode().boundsInRoot
-        val word = composeRule.onNodeWithText("Previous").fetchSemanticsNode().boundsInRoot
-
-        assertTrue(
-            "the word sat at ${word.bottom} in a space of height ${space.height}",
-            word.bottom < space.top + space.height / 2f,
-        )
-    }
-
-    /** The name is the part a queue may not have, and the direction still says what the gesture is about to do. */
-    @Test
-    fun directionIsShownWithoutAName() {
-        setContent(direction = NEXT, title = null)
+    fun fallbackDirectionIsShownWithoutAName() {
+        setContent(direction = NEXT, title = null, mediaId = null)
 
         composeRule.onNodeWithText("Next").assertIsDisplayed()
     }
 
+    /** The hint is anchored to the side the picture is vacating, clear of the frame still in place. */
     @Test
-    fun blankNameAddsNoLine() {
-        setContent(direction = NEXT, title = "")
+    fun hintIsPrintedBelowThePictureLeavingUpwards() {
+        setContent(direction = null, title = null, mediaId = null, drag = -1f)
 
-        composeRule.onNodeWithText("Next").assertIsDisplayed()
-        composeRule.onAllNodes(matcher = hasText("")).assertCountEquals(0)
-    }
-
-    /** Past an end of the list there is no item to promise, so the panel names no direction either. */
-    @Test
-    fun noDirectionIsNamedWhereTheListOfItemsEnds() {
-        setContent(direction = null, title = "Episode Seven")
-
-        composeRule.onNodeWithText("Next").assertDoesNotExist()
-        composeRule.onNodeWithText("Previous").assertDoesNotExist()
-    }
-
-    /**
-     * The panel is drawn over the surface, so the one thing it may not do is hide the picture: what it paints is
-     * the band on the side the picture is letting go of, and nothing over the frame that is still travelling.
-     */
-    @Test
-    fun upwardsDragPaintsUnderThePictureAndNotOverIt() {
-        val image = capturePanel(direction = NEXT)
-
-        // A column at the left edge, clear of the centred word and name: there the band is the only paint.
-        val overThePicture = image.getPixel(EDGE_SAMPLE_X, (image.height * 0.5f).toInt())
-        val belowThePicture = image.getPixel(EDGE_SAMPLE_X, (image.height * 0.85f).toInt())
+        val space = composeRule.onNodeWithTag(TEST_SPACE_TAG).fetchSemanticsNode().boundsInRoot
+        val hint = composeRule.onNodeWithText("Already the last video").fetchSemanticsNode().boundsInRoot
 
         assertTrue(
-            "nothing was painted in the band the picture left: $belowThePicture",
-            isPanelTone(belowThePicture),
-        )
-        assertTrue(
-            "the panel painted over the picture: $overThePicture",
-            !isPanelTone(overThePicture),
+            "the hint sat at ${hint.top} in a space of height ${space.height}",
+            hint.top > space.top + space.height / 2f,
         )
     }
 
     @Test
-    fun downwardsDragPaintsAboveThePictureAndNotOverIt() {
-        val image = capturePanel(direction = PREVIOUS)
+    fun hintIsPrintedAboveThePictureLeavingDownwards() {
+        setContent(direction = null, title = null, mediaId = null, drag = 1f)
+
+        val space = composeRule.onNodeWithTag(TEST_SPACE_TAG).fetchSemanticsNode().boundsInRoot
+        val hint = composeRule.onNodeWithText("Already the first video").fetchSemanticsNode().boundsInRoot
 
         assertTrue(
-            "nothing was painted in the band the picture left",
-            isPanelTone(image.getPixel(EDGE_SAMPLE_X, (image.height * 0.15f).toInt())),
-        )
-        assertTrue(
-            "the panel painted over the picture",
-            !isPanelTone(image.getPixel(EDGE_SAMPLE_X, (image.height * 0.5f).toInt())),
+            "the hint sat at ${hint.bottom} in a space of height ${space.height}",
+            hint.bottom < space.top + space.height / 2f,
         )
     }
 
@@ -312,35 +281,36 @@ class ItemDragBackdropTest {
         }
     }
 
-    private fun setContent(
-        direction: ItemSwipeDirection?,
-        title: String?,
-    ) {
-        composeRule.setContent {
-            PlayerTheme(darkTheme = true, dynamicColor = false) {
-                Box(modifier = Modifier.fillMaxSize().testTag(TEST_SPACE_TAG)) {
-                    ItemDragBackdrop(
-                        state = draggedState(direction, title),
-                        pictureTop = 0f,
-                        pictureBottom = 0f,
-                    )
-                }
-            }
-        }
-    }
-
-    /** The picture filling three fifths of the frame from a third of the way down, as it is on a phone. */
-    private fun capturePanel(direction: ItemSwipeDirection?): android.graphics.Bitmap {
+    /**
+     * Sets the backdrop over a picture that has moved by [drag] of the frame height, with a solid
+     * red painted poster so clipping can be checked per pixel.
+     */
+    private fun capturePoster(
+        direction: ItemSwipeDirection,
+        drag: Float,
+        pictureTopFraction: Float = 0f,
+        pictureBottomFraction: Float = 1f,
+    ): android.graphics.Bitmap {
         composeRule.setContent {
             val density = LocalDensity.current
             PlayerTheme(darkTheme = true, dynamicColor = false) {
-                panelTone = MaterialTheme.colorScheme.surfaceVariant
-                BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag(TEST_SPACE_TAG)) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Blue).testTag(TEST_SPACE_TAG)) {
                     val frameHeight = with(density) { maxHeight.toPx() }
                     ItemDragBackdrop(
-                        state = draggedState(direction, title = null),
-                        pictureTop = frameHeight * 0.3f,
-                        pictureBottom = frameHeight * 0.7f,
+                        state = draggedState(
+                            direction = direction,
+                            title = null,
+                            mediaId = "item-next",
+                            drag = drag * frameHeight,
+                            screenHeight = frameHeight,
+                        ),
+                        pictureTop = frameHeight * pictureTopFraction,
+                        pictureBottom = frameHeight * pictureBottomFraction,
+                        posterContent = { mediaId ->
+                            Box(Modifier.fillMaxSize().background(Color.Red)) {
+                                Text(mediaId)
+                            }
+                        },
                     )
                 }
             }
@@ -348,38 +318,58 @@ class ItemDragBackdropTest {
         return composeRule.onNodeWithTag(ITEM_DRAG_BACKDROP_TEST_TAG).captureToImage().asAndroidBitmap()
     }
 
+    private fun setContent(
+        direction: ItemSwipeDirection?,
+        title: String?,
+        mediaId: String?,
+        drag: Float = -1f,
+    ) {
+        composeRule.setContent {
+            PlayerTheme(darkTheme = true, dynamicColor = false) {
+                Box(modifier = Modifier.fillMaxSize().testTag(TEST_SPACE_TAG)) {
+                    ItemDragBackdrop(
+                        state = draggedState(direction, title, mediaId, drag),
+                        pictureTop = 0f,
+                        pictureBottom = 0f,
+                        posterContent = { id ->
+                            Box(Modifier.fillMaxSize().background(Color.Red)) {
+                                Text(id)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+
     private fun draggedState(
         direction: ItemSwipeDirection?,
         title: String?,
+        mediaId: String?,
+        drag: Float = -1f,
+        screenHeight: Float = 1f,
     ): ItemDragState = ItemDragState(CoroutineScope(Dispatchers.Unconfined)).apply {
         onDragStart()
-        // One pixel off the edge: the band is where the drag has got to, and these tests fix the finger there.
+        // The band is where the drag has got to; tests move the finger just past the edge or deeper.
         onDrag(
-            dragAmount = if (direction == PREVIOUS) 1f else -1f,
-            screenHeight = 10_000f,
+            dragAmount = drag,
+            screenHeight = screenHeight,
             direction = direction,
             title = title,
+            mediaId = mediaId,
         )
     }
 
-    /** The tone the panel paints with, read from the theme under test instead of a pinned palette value. */
-    private var panelTone: Color = Color.Unspecified
-
-    private fun isPanelTone(pixel: Int): Boolean {
-        val tone = panelTone
-        if (tone == Color.Unspecified) return false
-        return android.graphics.Color.red(pixel) in (tone.red * 255).toInt() - 8..(tone.red * 255).toInt() + 8 &&
-            android.graphics.Color.green(pixel) in (tone.green * 255).toInt() - 8..(tone.green * 255).toInt() + 8 &&
-            android.graphics.Color.blue(pixel) in (tone.blue * 255).toInt() - 8..(tone.blue * 255).toInt() + 8
-    }
-
-    private fun lightness(color: Color): Float =
-        0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
+    private fun isPosterRed(pixel: Int): Boolean =
+        android.graphics.Color.alpha(pixel) > 128 &&
+            android.graphics.Color.red(pixel) > 200 &&
+            android.graphics.Color.green(pixel) < 80 &&
+            android.graphics.Color.blue(pixel) < 80
 
     private companion object {
         const val TEST_SPACE_TAG = "item_drag_backdrop_test_space"
 
-        /** Clear of the centred word, name and icon at any width the tests are run at. */
+        /** Clear of the centred text at any width the tests are run at. */
         const val EDGE_SAMPLE_X = 8
     }
 }

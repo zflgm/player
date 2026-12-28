@@ -178,6 +178,8 @@
     <string name="play_next_video">播放下一个视频</string>
     <string name="next_item">下一个</string>
     <string name="previous_item">上一个</string>
+    <string name="last_item_hint">已经是最后一个视频</string>
+    <string name="first_item_hint">已经是第一个视频</string>
     <string name="open_network_stream">打开网络串流</string>
     <string name="mark_last_played_media">标记上次播放的媒体</string>
     <string name="mark_last_played_media_desc">标记主页和每个文件夹中上次播放的媒体</string>
@@ -246,6 +248,10 @@
     <string name="delete_thumbnail_cache">删除缩略图缓存</string>
     <string name="delete_thumbnail_cache_description">删除存储空间中缓存的所有缩略图。打开媒体列表时会重新生成缩略图。</string>
     <string name="delete_thumbnail_cache_confirmation">您确定想要删除所有缩略图吗？</string>
+    <string name="delete_video_cache">清除视频缓存</string>
+    <string name="delete_video_cache_description">删除本机保存的网络视频缓存，播放时会重新从服务器读取。</string>
+    <string name="delete_video_cache_confirmation">确定清除所有已缓存的网络视频数据吗？</string>
+    <string name="delete_video_cache_usage">已占用 %1$s / 上限 %2$s。</string>
     <string name="reset_settings">重置设置</string>
     <string name="reset_settings_description">重置所有设置为默认状态</string>
     <string name="reset_settings_confirmation">您确定想要重置所有设置为默认状态吗？</string>

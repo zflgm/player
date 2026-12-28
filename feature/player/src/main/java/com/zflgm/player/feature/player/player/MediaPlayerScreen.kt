@@ -41,6 +41,7 @@ import com.zflgm.player.feature.player.state.rememberVolumeState
 import com.zflgm.player.feature.player.ui.PlayerErrorDialogs
 import com.zflgm.player.feature.player.ui.PlayerGestures
 import com.zflgm.player.feature.player.ui.PlayerVerticalGestureIndicators
+import com.zflgm.player.feature.player.ui.PrefetchNeighbourPosters
 import com.zflgm.player.feature.player.ui.SubtitleConfiguration
 import com.zflgm.player.feature.player.ui.isPortrait
 import com.zflgm.player.feature.player.ui.preview.rememberPreviewPlayer
@@ -163,6 +164,10 @@ internal fun MediaPlayerContent(
                 onAction(PlayerAction.UpdatePlayerBrightness(brightnessState.currentBrightness))
             }
         }
+    }
+
+    if (!isPreview && isPortrait) {
+        PrefetchNeighbourPosters(player)
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {

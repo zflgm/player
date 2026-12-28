@@ -48,6 +48,7 @@ dependencies {
         exclude(group = "stax", module = "stax-api")
     }
     implementation(libs.androidx.media3.datasource)
+    implementation(libs.androidx.media3.database)
 
     // Koin
     implementation(libs.koin.core)

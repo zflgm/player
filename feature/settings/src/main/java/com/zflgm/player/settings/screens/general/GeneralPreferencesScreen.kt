@@ -19,8 +19,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import android.text.format.Formatter
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.components.CancelButton
@@ -52,6 +54,12 @@ private fun GeneralPreferencesScreenContent(
     onAction: (GeneralPreferencesUiEvent) -> Unit,
 ) {
     val listFocusRequester = rememberTvListFocusRequester()
+    val context = LocalContext.current
+    val videoCacheUsage = stringResource(
+        R.string.delete_video_cache_usage,
+        Formatter.formatShortFileSize(context, state.videoCacheBytes),
+        Formatter.formatShortFileSize(context, state.videoCacheMaxBytes),
+    )
     Scaffold(
         topBar = {
             NextTopAppBar(
@@ -88,6 +96,12 @@ private fun GeneralPreferencesScreenContent(
                     isFirstItem = true,
                 )
                 ClickablePreferenceItem(
+                    title = stringResource(R.string.delete_video_cache),
+                    description = stringResource(R.string.delete_video_cache_description) + " " + videoCacheUsage,
+                    icon = NextIcons.DeleteSweep,
+                    onClick = { onAction(GeneralPreferencesUiEvent.ShowDialog(GeneralPreferencesDialog.ClearVideoCacheDialog)) },
+                )
+                ClickablePreferenceItem(
                     title = stringResource(R.string.reset_settings),
                     description = stringResource(R.string.reset_settings_description),
                     icon = NextIcons.History,
@@ -99,6 +113,35 @@ private fun GeneralPreferencesScreenContent(
 
         state.showDialog?.let { dialog ->
             when (dialog) {
+                GeneralPreferencesDialog.ClearVideoCacheDialog -> {
+                    NextDialog(
+                        onDismissRequest = { onAction(GeneralPreferencesUiEvent.ShowDialog(null)) },
+                        title = {
+                            Text(
+                                text = stringResource(R.string.delete_video_cache),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    onAction(GeneralPreferencesUiEvent.ClearVideoCache)
+                                    onAction(GeneralPreferencesUiEvent.ShowDialog(null))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.delete))
+                            }
+                        },
+                        dismissButton = { CancelButton(onClick = { onAction(GeneralPreferencesUiEvent.ShowDialog(null)) }) },
+                        content = {
+                            Text(
+                                text = stringResource(R.string.delete_video_cache_confirmation),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        },
+                    )
+                }
+
                 GeneralPreferencesDialog.ClearThumbnailCacheDialog -> {
                     NextDialog(
                         onDismissRequest = { onAction(GeneralPreferencesUiEvent.ShowDialog(null)) },

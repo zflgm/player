@@ -43,6 +43,45 @@ class NetworkSessionsTest {
         assertEquals(1, created.size)
     }
 
+    /**
+     * Reading happens on a stream the pool already handed out, so a playing client never touches the
+     * access order again and always looks like the eldest entry. Evicting it closes the SMB tree
+     * connect under the reader, which reaches the user as "Source error" once the buffer runs dry.
+     */
+    @Test
+    fun `a client with an open stream is never evicted`() = runTest {
+        val created = mutableListOf<NetworkConnection>()
+        val sessions = sessions(created)
+
+        val playing = sessions.target("ftp://192.168.1.10/a.mp4".toUri())
+        sessions.retain(playing.client)
+
+        // Three more connections than the pool keeps, all opened after the one that is playing.
+        sessions.target("ftp://192.168.1.11/b.mp4".toUri())
+        sessions.target("ftp://192.168.1.12/c.mp4".toUri())
+        sessions.target("ftp://192.168.1.13/d.mp4".toUri())
+
+        val again = sessions.target("ftp://192.168.1.10/a.mp4".toUri())
+
+        assertSame(playing.client, again.client)
+    }
+
+    /** The guard must not keep a client forever: once its stream ends it is evictable again. */
+    @Test
+    fun `an idle client is evicted when the pool is full`() = runTest {
+        val created = mutableListOf<NetworkConnection>()
+        val sessions = sessions(created)
+
+        val first = sessions.target("ftp://192.168.1.10/a.mp4".toUri())
+        sessions.target("ftp://192.168.1.11/b.mp4".toUri())
+        sessions.target("ftp://192.168.1.12/c.mp4".toUri())
+        sessions.target("ftp://192.168.1.13/d.mp4".toUri())
+
+        val again = sessions.target("ftp://192.168.1.10/a.mp4".toUri())
+
+        assertNotSame(first.client, again.client)
+    }
+
     @Test
     fun `delete goes to the pooled client of the URI's own host`() = runTest {
         val deleted = mutableListOf<String>()

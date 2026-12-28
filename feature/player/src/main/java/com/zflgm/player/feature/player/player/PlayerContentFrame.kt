@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -20,6 +21,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.PlayerSurface
@@ -35,6 +37,8 @@ import com.zflgm.player.feature.player.ui.ItemDragBackdrop
 import com.zflgm.player.feature.player.ui.ShutterView
 import com.zflgm.player.feature.player.ui.SubtitleConfiguration
 import com.zflgm.player.feature.player.ui.SubtitleView
+import com.zflgm.player.feature.player.ui.VideoPoster
+import com.zflgm.player.feature.player.ui.posterModelFor
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -50,6 +54,22 @@ fun PlayerContentFrame(
     val rotationDegrees = videoTransformState.rotationDegrees
     val isCanvasRotated = rotationDegrees != 0
     val rootView = LocalView.current
+
+    // The poster of the item a portrait swipe just moved to stays up until that item paints its
+    // first frame. A different item taking over makes the poster stale, so drop it as well.
+    DisposableEffect(player, itemDragState) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                itemDragState.clearPendingPoster()
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                itemDragState.clearPendingPosterUnless(mediaItem?.mediaId)
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
 
     // A SurfaceView layer does follow a graphicsLayer scale and translation; a rotation is the one transform it
     // cannot take, so the half-turn needs a TextureView with the rotation set on the view itself.
@@ -114,6 +134,17 @@ fun PlayerContentFrame(
             )
         }
 
+        // Once the slide has ended, the incoming item's poster keeps covering the gap until the
+        // surface has a real frame to show; only if there is no poster does the shutter show.
+        val pendingPoster = itemDragState.pendingPosterMediaId
+            ?.takeIf { it == player.currentMediaItem?.mediaId }
+        if (pendingPoster != null && !itemDragState.backdropVisible && presentationState.coverSurface) {
+            VideoPoster(
+                model = remember(pendingPoster) { posterModelFor(pendingPoster) },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
         SubtitleView(
             player = player,
             isInPictureInPictureMode = pictureInPictureState.isInPictureInPictureMode,
@@ -122,7 +153,11 @@ fun PlayerContentFrame(
 
         // Held back during a swipe: the item change leaves the player without tracks for a moment, and the shutter
         // is full screen black, which would cover both the panel and the picture still travelling off screen.
-        if (presentationState.coverSurface && !itemDragState.backdropVisible) {
+        if (
+            presentationState.coverSurface &&
+            !itemDragState.backdropVisible &&
+            pendingPoster == null
+        ) {
             ShutterView()
         }
     }

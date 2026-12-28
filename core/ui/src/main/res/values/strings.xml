@@ -209,6 +209,8 @@
     <string name="play_next_video">Play next video</string>
     <string name="next_item">Next</string>
     <string name="previous_item">Previous</string>
+    <string name="last_item_hint">Already the last video</string>
+    <string name="first_item_hint">Already the first video</string>
     <string name="skip_silence">Skip silence</string>
     <string name="folder">Folder</string>
     <string name="folders">Folders</string>
@@ -280,6 +282,10 @@
     <string name="delete_thumbnail_cache">Delete thumbnail cache</string>
     <string name="delete_thumbnail_cache_description">Delete all thumbnails cached in storage. Thumbnails will be generated again when media list is opened</string>
     <string name="delete_thumbnail_cache_confirmation">Are you sure you want to delete all thumbnails?</string>
+    <string name="delete_video_cache">Delete video cache</string>
+    <string name="delete_video_cache_description">Remove network video data saved on this device. Videos will be fetched again from the server</string>
+    <string name="delete_video_cache_confirmation">Delete all cached network video data?</string>
+    <string name="delete_video_cache_usage">Using %1$s of %2$s.</string>
     <string name="reset_settings">Reset settings</string>
     <string name="reset_settings_description">Reset all settings to their default state</string>
     <string name="reset_settings_confirmation">Are you sure you want to reset all settings to their default state?</string>

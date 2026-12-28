@@ -24,18 +24,27 @@ import kotlin.math.max
 
 private const val SWIPE_TO_CHANGE_ITEM_THRESHOLD = 0.15f
 
+/**
+ * A flick that moves the finger this fraction of the screen height per second switches the item
+ * even when the drag itself stopped short of [SWIPE_TO_CHANGE_ITEM_THRESHOLD]. Without it a quick
+ * upward flick only nudged the picture and it bounced back, which read as the gesture being broken.
+ */
+private const val FLING_TO_CHANGE_ITEM_FRACTION = 0.6f
+
 /** How much of the screen height each edge gets for folding the controls away. */
 private const val CONTROL_ZONE_FRACTION = 2f / 6f
 
-/** A portrait swipe past the threshold changes the video, like the short video feeds do. */
+/** A portrait swipe changes the video when it crosses the distance threshold or ends in a flick. */
 internal fun swipeToChangeItemDirection(
     verticalDragDistance: Float,
     screenHeight: Float,
+    verticalVelocity: Float = 0f,
 ): ItemSwipeDirection? {
     val threshold = screenHeight * SWIPE_TO_CHANGE_ITEM_THRESHOLD
+    val flingThreshold = screenHeight * FLING_TO_CHANGE_ITEM_FRACTION
     return when {
-        verticalDragDistance <= -threshold -> ItemSwipeDirection.NEXT
-        verticalDragDistance >= threshold -> ItemSwipeDirection.PREVIOUS
+        verticalDragDistance <= -threshold || verticalVelocity <= -flingThreshold -> ItemSwipeDirection.NEXT
+        verticalDragDistance >= threshold || verticalVelocity >= flingThreshold -> ItemSwipeDirection.PREVIOUS
         else -> null
     }
 }
@@ -53,8 +62,10 @@ internal fun swipeToNeighbour(
     player: Player,
     verticalDragDistance: Float,
     screenHeight: Float,
+    verticalVelocity: Float = 0f,
 ): ItemSwipeDirection? =
-    swipeToChangeItemDirection(verticalDragDistance, screenHeight)?.takeIf { hasNeighbour(player, it) }
+    swipeToChangeItemDirection(verticalDragDistance, screenHeight, verticalVelocity)
+        ?.takeIf { hasNeighbour(player, it) }
 
 /** The item a drag of this length is heading for, by its sign alone. */
 private fun draggedDirection(verticalDragDistance: Float): ItemSwipeDirection? = when {
@@ -86,6 +97,22 @@ internal fun draggedItemTitle(
         ItemSwipeDirection.PREVIOUS -> player.previousMediaItemIndex
     }
     return player.getMediaItemAt(index).mediaMetadata.title?.toString()?.takeIf { it.isNotEmpty() }
+}
+
+/**
+ * The media id of the neighbour the picture is being dragged towards. Its still frame is what the
+ * backdrop reveals, loaded through the same image pipeline as the playlist thumbnails.
+ */
+internal fun draggedNeighbourMediaId(
+    player: Player,
+    verticalDragDistance: Float,
+): String? {
+    val direction = draggedNeighbour(player = player, verticalDragDistance = verticalDragDistance) ?: return null
+    val index = when (direction) {
+        ItemSwipeDirection.NEXT -> player.nextMediaItemIndex
+        ItemSwipeDirection.PREVIOUS -> player.previousMediaItemIndex
+    }
+    return player.getMediaItemAt(index).mediaId
 }
 
 /**
@@ -230,6 +257,7 @@ fun PlayerGestures(
                                         screenHeight = size.height.toFloat(),
                                         direction = draggedNeighbour(player, verticalDragDistance),
                                         title = draggedItemTitle(player, verticalDragDistance),
+                                        mediaId = draggedNeighbourMediaId(player, verticalDragDistance),
                                     )
                                 }
                             },
@@ -238,11 +266,12 @@ fun PlayerGestures(
                                 if (animatedDrag) itemDragState.onDragCancelled()
                                 animatedDrag = false
                             },
-                            onDragEnd = {
+                            onDragEnd = { velocityY ->
                                 val direction = swipeToNeighbour(
                                     player = player,
                                     verticalDragDistance = verticalDragDistance,
                                     screenHeight = size.height.toFloat(),
+                                    verticalVelocity = velocityY,
                                 )
                                 verticalDragDistance = 0f
                                 if (animatedDrag) {
@@ -264,7 +293,7 @@ fun PlayerGestures(
                             onDragStart = { volumeAndBrightnessGestureState.onDragStart(it, size) },
                             onVerticalDrag = volumeAndBrightnessGestureState::onDrag,
                             onDragCancel = volumeAndBrightnessGestureState::onDragEnd,
-                            onDragEnd = volumeAndBrightnessGestureState::onDragEnd,
+                            onDragEnd = { volumeAndBrightnessGestureState.onDragEnd() },
                         )
                     }
                 }

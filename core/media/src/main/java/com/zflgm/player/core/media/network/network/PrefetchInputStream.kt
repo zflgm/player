@@ -17,7 +17,9 @@ typealias OffsetReader = (fileOffset: Long, buffer: ByteArray, offset: Int, leng
  * interleave. Seeking is the caller's problem: the player reopens the source at a new offset.
  *
  * The pipeline keeps [SLOTS] chunks of [SLOT_BYTES] in flight so a slow network stall is hidden
- * behind previously fetched data instead of stalling the decoder.
+ * behind previously fetched data instead of stalling the decoder. Two chunks (4 MB) ahead of the
+ * one being consumed is already far more than the player's own 128 MB loader buffer needs to hide
+ * read latency; deeper queues only cost heap, since the buffers are allocated per open stream.
  */
 class PrefetchInputStream(
     private val reader: OffsetReader,
