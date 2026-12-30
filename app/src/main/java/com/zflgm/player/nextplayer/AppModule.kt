@@ -9,7 +9,9 @@ import coil3.request.crossfade
 import com.zflgm.player.core.common.di.DispatchersModule
 import com.zflgm.player.core.data.DataModule
 import com.zflgm.player.core.data.repository.PreferencesRepository
+import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.media.network.datasource.NextDataSourceFactory
+import com.zflgm.player.core.media.network.image.NetworkImageFetcher
 import com.zflgm.player.core.model.ThumbnailGenerationStrategy
 import com.zflgm.player.feature.network.NetworkModule
 import com.zflgm.player.feature.player.PlayerModule
@@ -35,8 +37,14 @@ class AppModule {
         context: Context,
         preferencesRepository: PreferencesRepository,
         nextDataSourceFactory: NextDataSourceFactory,
+        networkSessions: NetworkSessions,
     ): ImageLoader = ImageLoader.Builder(context)
         .components {
+            add(
+                NetworkImageFetcher.Factory(
+                    sessions = networkSessions,
+                ),
+            )
             add(
                 NetworkVideoPosterFetcher.Factory(
                     context = context,
