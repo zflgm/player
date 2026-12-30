@@ -97,6 +97,62 @@ class NetworkDirectoryScannerTest {
         assertEquals(listOf("/Library", "/Library/Films"), client.requested)
     }
 
+    @Test
+    fun `media scan emits both videos and images in one pass`() = runTest {
+        val client = FakeClient(
+            "/Gallery" to listOf(
+                file("B.webp", "/Gallery/B.webp"),
+                file("a.JPG", "/Gallery/a.JPG"),
+                file("Clip.mkv", "/Gallery/Clip.mkv"),
+                file("notes.txt", "/Gallery/notes.txt"),
+                folder("Sub", "/Gallery/Sub"),
+            ),
+            "/Gallery/Sub" to listOf(file("c.png", "/Gallery/Sub/c.png")),
+        )
+
+        val events = DefaultNetworkDirectoryScanner().scanMedia(client, "/Gallery", recursive = false).toList()
+
+        assertEquals(
+            listOf(
+                "/Gallery/a.JPG" to NetworkMediaKind.IMAGE,
+                "/Gallery/B.webp" to NetworkMediaKind.IMAGE,
+                "/Gallery/Clip.mkv" to NetworkMediaKind.VIDEO,
+            ),
+            events.mediaEntries(),
+        )
+        assertEquals(listOf("/Gallery"), client.requested)
+    }
+
+    @Test
+    fun `recursive media scan walks subfolders and reports unreadable folders`() = runTest {
+        val client = FakeClient(
+            "/Gallery" to listOf(
+                folder("Private", "/Gallery/Private"),
+                folder("Sub", "/Gallery/Sub"),
+                file("cover.png", "/Gallery/cover.png"),
+            ),
+            "/Gallery/Sub" to listOf(file("clip.mp4", "/Gallery/Sub/clip.mp4")),
+            failures = setOf("/Gallery/Private"),
+        )
+
+        val events = DefaultNetworkDirectoryScanner().scanMedia(client, "/Gallery", recursive = true).toList()
+
+        assertEquals(
+            listOf(
+                "/Gallery/cover.png" to NetworkMediaKind.IMAGE,
+                "/Gallery/Sub/clip.mp4" to NetworkMediaKind.VIDEO,
+            ),
+            events.mediaEntries(),
+        )
+        assertEquals(listOf("/Gallery/Private"), events.unreadableMediaFolders())
+    }
+
+    private fun List<MediaScanEvent>.mediaEntries(): List<Pair<String, NetworkMediaKind>> =
+        filterIsInstance<MediaScanEvent.Media>().map { it.file.path to it.kind }
+
+    private fun List<MediaScanEvent>.unreadableMediaFolders(): List<String> =
+        filterIsInstance<MediaScanEvent.FolderUnreadable>().map { it.path }
+
     private fun List<ScanEvent>.videoPaths(): List<String> =
         filterIsInstance<ScanEvent.Video>().map { it.file.path }
 
