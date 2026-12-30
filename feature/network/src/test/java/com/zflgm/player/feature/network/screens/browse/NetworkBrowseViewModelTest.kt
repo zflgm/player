@@ -104,7 +104,13 @@ class NetworkBrowseViewModelTest {
             val requests = mutableListOf<Pair<List<Uri>, Uri>>()
             val viewModel = viewModel(
                 conn = conn,
-                files = listOf(second, folder, NetworkFile("Notes.txt", "Series/Notes.txt", false), first),
+                files = listOf(
+                    second,
+                    folder,
+                    NetworkFile("Notes.txt", "Series/Notes.txt", false),
+                    NetworkFile("Cover.JPG", "Series/Cover.JPG", false),
+                    first,
+                ),
                 onPlayVideos = { uris, startUri -> requests.add(uris to startUri) },
             )
             advanceUntilIdle()
@@ -121,12 +127,95 @@ class NetworkBrowseViewModelTest {
     @Test
     fun `play all does nothing when the folder has no videos`() = runTest(mainDispatcherRule.testDispatcher) {
         val viewModel = viewModel(
-            files = listOf(NetworkFile("Subfolder", "/Subfolder", true)),
-            onPlayVideos = { _, _ -> error("An empty folder must not start playback") },
+            files = listOf(
+                NetworkFile("Subfolder", "/Subfolder", true),
+                NetworkFile("Cover.jpg", "/Cover.jpg", false),
+            ),
+            onPlayVideos = { _, _ -> error("A folder without videos must not start playback") },
         )
         advanceUntilIdle()
 
         viewModel.onAction(NetworkBrowseAction.PlayAll)
+    }
+
+    @Test
+    fun `mixed folder lists folders first then natural media names and excludes other files`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val files = listOf(
+                NetworkFile("clip 10.mp4", "Photos/clip 10.mp4", false),
+                NetworkFile("clip 2.mp4", "Photos/clip 2.mp4", false),
+                NetworkFile("readme.txt", "Photos/readme.txt", false),
+                NetworkFile("IMG 10.jpg", "Photos/IMG 10.jpg", false),
+                NetworkFile("IMG 2.PNG", "Photos/IMG 2.PNG", false),
+                NetworkFile("Subfolder", "Photos/Subfolder", true),
+            )
+            val viewModel = viewModel(files = files, path = "Photos")
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("Subfolder", "clip 2.mp4", "clip 10.mp4", "IMG 2.PNG", "IMG 10.jpg"),
+                viewModel.state.value.files.map { it.name },
+            )
+        }
+
+    @Test
+    fun `filters keep folders and narrow media to videos or images`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val files = listOf(
+                NetworkFile("Subfolder", "Photos/Subfolder", true),
+                NetworkFile("clip.mp4", "Photos/clip.mp4", false),
+                NetworkFile("photo.jpg", "Photos/photo.jpg", false),
+                NetworkFile("photo2.webp", "Photos/photo2.webp", false),
+            )
+            val viewModel = viewModel(files = files, path = "Photos")
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("Subfolder", "clip.mp4", "photo.jpg", "photo2.webp"),
+                filterNetworkFiles(viewModel.state.value.files, viewModel.state.value.filter).map { it.name },
+            )
+
+            viewModel.onAction(NetworkBrowseAction.SetFilter(NetworkBrowseFilter.VIDEOS))
+            assertEquals(
+                listOf("Subfolder", "clip.mp4"),
+                filterNetworkFiles(viewModel.state.value.files, viewModel.state.value.filter).map { it.name },
+            )
+
+            viewModel.onAction(NetworkBrowseAction.SetFilter(NetworkBrowseFilter.IMAGES))
+            assertEquals(
+                listOf("Subfolder", "photo.jpg", "photo2.webp"),
+                filterNetworkFiles(viewModel.state.value.files, viewModel.state.value.filter).map { it.name },
+            )
+
+            viewModel.onAction(NetworkBrowseAction.SetFilter(NetworkBrowseFilter.ALL))
+            assertEquals(NetworkBrowseFilter.ALL, viewModel.state.value.filter)
+        }
+
+    @Test
+    fun `opening an image passes the current folder and image path`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val opened = mutableListOf<Triple<Long, String, String>>()
+            val image = NetworkFile("photo.jpg", "Photos/2026/photo.jpg", false)
+            val viewModel = viewModel(
+                files = listOf(image, NetworkFile("clip.mp4", "Photos/2026/clip.mp4", false)),
+                path = "Photos/2026",
+                onOpenImage = { connectionId, folderPath, filePath ->
+                    opened += Triple(connectionId, folderPath, filePath)
+                },
+            )
+            advanceUntilIdle()
+
+            viewModel.onAction(NetworkBrowseAction.OpenImage(image))
+            viewModel.onAction(NetworkBrowseAction.OpenImage(NetworkFile("clip.mp4", "Photos/2026/clip.mp4", false)))
+
+            assertEquals(listOf(Triple(7L, "Photos/2026", "Photos/2026/photo.jpg")), opened)
+        }
+
+    @Test
+    fun `natural comparison orders embedded numbers numerically`() {
+        assertTrue(compareNatural("clip 2.mp4", "clip 10.mp4") < 0)
+        assertTrue(compareNatural("IMG 002.png", "img 10.png") < 0)
+        assertEquals(0, compareNatural("Photo.JPG", "photo.jpg"))
     }
 
     @Test
@@ -433,6 +522,7 @@ class NetworkBrowseViewModelTest {
         directoryScanner: NetworkDirectoryScanner = FakeDirectoryScanner(emptyList()),
         systemService: SystemService = FakeSystemService(),
         onPlayVideos: (List<Uri>, Uri) -> Unit = { _, _ -> },
+        onOpenImage: (Long, String, String) -> Unit = { _, _, _ -> },
         connectionDelayMillis: Long = 0,
     ): NetworkBrowseViewModel {
         val client = FakeNetworkClient(connectResult, files)
@@ -443,7 +533,12 @@ class NetworkBrowseViewModelTest {
         )
         return NetworkBrowseViewModel(
             input = NetworkBrowseViewModel.Input(connectionId = conn.id, path = path),
-            output = NetworkBrowseViewModel.Output(navigateUp = {}, playVideos = onPlayVideos, openFolder = { _, _ -> }),
+            output = NetworkBrowseViewModel.Output(
+                navigateUp = {},
+                playVideos = onPlayVideos,
+                openFolder = { _, _ -> },
+                openImage = onOpenImage,
+            ),
             repository = FakeRepository(conn, connectionDelayMillis),
             networkSessions = sessions,
             playlistRepository = playlistRepository,

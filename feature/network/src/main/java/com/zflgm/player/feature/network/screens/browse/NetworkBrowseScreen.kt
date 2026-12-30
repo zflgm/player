@@ -1,42 +1,41 @@
 package com.zflgm.player.feature.network.screens.browse
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,27 +45,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.zflgm.player.core.common.Utils
+import coil3.compose.AsyncImage
+import com.zflgm.player.core.media.network.NetworkUri
+import com.zflgm.player.core.media.network.NetworkVideoPoster
+import com.zflgm.player.core.media.network.isNetworkImageFile
+import com.zflgm.player.core.media.network.isNetworkVideoFile
+import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.components.NextOutlinedTextField
-import com.zflgm.player.core.ui.components.NextSegmentedListItem
 import com.zflgm.player.core.ui.components.NextTopAppBar
 import com.zflgm.player.core.ui.components.tvFocusRing
 import com.zflgm.player.core.ui.components.tvListFocus
 import com.zflgm.player.core.ui.designsystem.NextIcons
 import com.zflgm.player.core.ui.extensions.copy
-import java.util.Date
 
 @Composable
 fun NetworkBrowseScreen(
@@ -86,6 +86,12 @@ internal fun NetworkBrowseScreenContent(
     state: NetworkBrowseUiState,
     onAction: (NetworkBrowseAction) -> Unit,
 ) {
+    val hasVideos = state.files.any { !it.isDirectory && isNetworkVideoFile(it.name) }
+    val canSnapshot = state.files.any { it.isDirectory || isNetworkVideoFile(it.name) }
+    val visibleFiles = remember(state.files, state.filter) {
+        filterNetworkFiles(state.files, state.filter)
+    }
+
     Scaffold(
         topBar = {
             NextTopAppBar(
@@ -100,7 +106,7 @@ internal fun NetworkBrowseScreenContent(
                 },
                 actions = {
                     if (!state.isLoading && state.error == null) {
-                        if (state.files.any { !it.isDirectory }) {
+                        if (hasVideos) {
                             FilledTonalIconButton(
                                 onClick = { onAction(NetworkBrowseAction.PlayAll) },
                                 modifier = Modifier.tvFocusRing(),
@@ -108,7 +114,7 @@ internal fun NetworkBrowseScreenContent(
                                 Icon(NextIcons.Play, contentDescription = stringResource(R.string.play_all))
                             }
                         }
-                        if (state.files.isNotEmpty()) {
+                        if (canSnapshot) {
                             FilledTonalIconButton(
                                 onClick = { onAction(NetworkBrowseAction.ShowSnapshotDialog) },
                                 modifier = Modifier.tvFocusRing(),
@@ -194,44 +200,60 @@ internal fun NetworkBrowseScreenContent(
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(MaterialTheme.colorScheme.background)
 
-                Box(modifier = containerModifier) {
-                    if (state.files.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = stringResource(R.string.empty_folder),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .tvListFocus(),
-                            contentPadding = PaddingValues(
-                                start = 8.dp,
-                                end = 8.dp,
-                                top = 8.dp,
-                                bottom = scaffoldPadding.calculateBottomPadding() + 16.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            itemsIndexed(
-                                items = state.files,
-                                key = { _, file -> file.path },
-                            ) { index, file ->
-                                NetworkFileItem(
-                                    file = file,
-                                    isFirstItem = index == 0,
-                                    isLastItem = index == state.files.lastIndex,
-                                    isRecentlyPlayed = state.preferences.markLastPlayedMedia &&
-                                        (state.recentlyPlayedPath == file.path ||
-                                            (file.isDirectory && state.recentlyPlayedPath?.startsWith("${file.path.trimEnd('/')}/") == true)),
-                                    playedPercentage = state.playbackHistory[file.path]?.playedPercentage
-                                        ?.takeIf { state.preferences.showPlayedProgress },
-                                    onClick = {
-                                        if (file.isDirectory) onAction(NetworkBrowseAction.OpenFolder(file)) else onAction(NetworkBrowseAction.PlayVideo(file))
-                                    },
+                Column(modifier = containerModifier) {
+                    if (state.files.any { !it.isDirectory }) {
+                        NetworkMediaFilterRow(
+                            filter = state.filter,
+                            onFilterSelected = { onAction(NetworkBrowseAction.SetFilter(it)) },
+                        )
+                    }
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        if (visibleFiles.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = stringResource(
+                                        if (state.files.isEmpty()) R.string.empty_folder else R.string.no_media_match_filter,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 128.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .tvListFocus(),
+                                contentPadding = PaddingValues(
+                                    start = 10.dp,
+                                    end = 10.dp,
+                                    top = 8.dp,
+                                    bottom = scaffoldPadding.calculateBottomPadding() + 16.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                items(
+                                    items = visibleFiles,
+                                    key = { file -> file.path },
+                                ) { file ->
+                                    val isRecentlyPlayed = state.preferences.markLastPlayedMedia &&
+                                        (state.recentlyPlayedPath == file.path ||
+                                            (file.isDirectory && state.recentlyPlayedPath?.startsWith("${file.path.trimEnd('/')}/") == true))
+                                    NetworkMediaGridItem(
+                                        file = file,
+                                        connection = state.connection,
+                                        isRecentlyPlayed = isRecentlyPlayed,
+                                        playedPercentage = state.playbackHistory[file.path]?.playedPercentage
+                                            ?.takeIf { state.preferences.showPlayedProgress && isNetworkVideoFile(file.name) },
+                                        onClick = {
+                                            when {
+                                                file.isDirectory -> onAction(NetworkBrowseAction.OpenFolder(file))
+                                                isNetworkImageFile(file.name) -> onAction(NetworkBrowseAction.OpenImage(file))
+                                                else -> onAction(NetworkBrowseAction.PlayVideo(file))
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -244,6 +266,130 @@ internal fun NetworkBrowseScreenContent(
         SnapshotPlaylistDialog(
             snapshot = snapshot,
             onAction = onAction,
+        )
+    }
+}
+
+@Composable
+private fun NetworkMediaFilterRow(
+    filter: NetworkBrowseFilter,
+    onFilterSelected: (NetworkBrowseFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            selected = filter == NetworkBrowseFilter.ALL,
+            onClick = { onFilterSelected(NetworkBrowseFilter.ALL) },
+            label = { Text(stringResource(R.string.all_media)) },
+        )
+        FilterChip(
+            selected = filter == NetworkBrowseFilter.VIDEOS,
+            onClick = { onFilterSelected(NetworkBrowseFilter.VIDEOS) },
+            label = { Text(stringResource(R.string.videos)) },
+        )
+        FilterChip(
+            selected = filter == NetworkBrowseFilter.IMAGES,
+            onClick = { onFilterSelected(NetworkBrowseFilter.IMAGES) },
+            label = { Text(stringResource(R.string.images)) },
+        )
+    }
+}
+
+@Composable
+private fun NetworkMediaGridItem(
+    file: NetworkFile,
+    connection: NetworkConnection?,
+    isRecentlyPlayed: Boolean,
+    playedPercentage: Float?,
+    onClick: () -> Unit,
+) {
+    val thumbnailShape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .clip(thumbnailShape)
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(thumbnailShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                file.isDirectory -> {
+                    Icon(
+                        imageVector = NextIcons.Folder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(48.dp),
+                    )
+                }
+
+                connection != null && isNetworkImageFile(file.name) -> {
+                    val uri = remember(connection, file.path) { NetworkUri.build(connection, file.path) }
+                    AsyncImage(
+                        model = uri,
+                        contentDescription = file.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                connection != null && isNetworkVideoFile(file.name) -> {
+                    val poster = remember(connection, file.path) {
+                        NetworkVideoPoster.requestUri(NetworkUri.build(connection, file.path).toString())
+                    }
+                    AsyncImage(
+                        model = poster,
+                        contentDescription = file.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                else -> {
+                    Icon(
+                        imageVector = NextIcons.Video,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+            }
+            if (isRecentlyPlayed) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .border(2.dp, MaterialTheme.colorScheme.primary, thumbnailShape),
+                )
+            }
+            if (playedPercentage != null) {
+                LinearProgressIndicator(
+                    progress = { playedPercentage.coerceIn(0f, 1f) },
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
+            }
+        }
+        Text(
+            text = file.name,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isRecentlyPlayed) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
         )
     }
 }
@@ -409,99 +555,4 @@ private fun DialogMessage(text: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
     )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun NetworkFileItem(
-    file: NetworkFile,
-    isFirstItem: Boolean,
-    isLastItem: Boolean,
-    isRecentlyPlayed: Boolean,
-    playedPercentage: Float?,
-    onClick: () -> Unit,
-) {
-    NextSegmentedListItem(
-        contentPadding = PaddingValues(8.dp),
-        isFirstItem = isFirstItem,
-        isLastItem = isLastItem,
-        onClick = onClick,
-        colors = ListItemDefaults.segmentedColors(
-            contentColor = if (isRecentlyPlayed) MaterialTheme.colorScheme.primary else ListItemDefaults.segmentedColors().contentColor,
-            supportingContentColor = if (isRecentlyPlayed) MaterialTheme.colorScheme.primary else ListItemDefaults.segmentedColors().supportingContentColor,
-        ),
-        leadingContent = {
-            if (file.isDirectory) {
-                Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.folder_thumb),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier
-                            .width(72.dp)
-                            .aspectRatio(20 / 17f),
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .width(86.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp))
-                        .aspectRatio(16f / 10f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = NextIcons.Video,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.surfaceColorAtElevation(100.dp),
-                        modifier = Modifier.fillMaxSize(0.5f),
-                    )
-                    if (playedPercentage != null) {
-                        LinearProgressIndicator(
-                            progress = { playedPercentage.coerceIn(0f, 1f) },
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
-                            gapSize = 0.dp,
-                            drawStopIndicator = {},
-                        )
-                    }
-                }
-            }
-        },
-        content = {
-            Text(
-                text = file.name,
-                maxLines = 2,
-                style = MaterialTheme.typography.titleMedium,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        // Secondary line: size for videos, last-modified date for folders.
-        supportingContent = when {
-            !file.isDirectory && file.size > 0 -> {
-                { SupportingText(Utils.formatFileSize(file.size)) }
-            }
-            file.isDirectory && file.modified != null -> {
-                val modified = file.modified!!
-                { SupportingText(formatModifiedDate(modified)) }
-            }
-            else -> null
-        },
-    )
-}
-
-@Composable
-private fun SupportingText(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-    )
-}
-
-@Composable
-private fun formatModifiedDate(millis: Long): String {
-    val context = LocalContext.current
-    return remember(millis) {
-        DateFormat.getMediumDateFormat(context).format(Date(millis))
-    }
 }

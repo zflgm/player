@@ -89,6 +89,10 @@
     <string name="manage_folders_desc">Select folders to be excluded in the media library</string>
     <string name="video">Video</string>
     <string name="videos">Videos</string>
+    <string name="images">Images</string>
+    <string name="all_media">All</string>
+    <string name="no_media_match_filter">No items in this view</string>
+    <string name="image_load_failed">Couldn\'t load image</string>
     <string name="screen_rotation">Screen Rotation</string>
     <string name="player_screen_orientation">Player screen orientation</string>
     <string name="automatic">Automatic (sensor)</string>

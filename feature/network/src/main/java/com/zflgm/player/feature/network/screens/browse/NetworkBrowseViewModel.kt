@@ -14,6 +14,7 @@ import com.zflgm.player.core.media.network.NetworkDirectoryScanner
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.ScanEvent
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
+import com.zflgm.player.core.media.network.isNetworkImageFile
 import com.zflgm.player.core.media.network.isNetworkVideoFile
 import com.zflgm.player.core.media.network.sftp.HostKeyMismatch
 import com.zflgm.player.core.model.ApplicationPreferences
@@ -40,6 +41,8 @@ import org.koin.core.annotation.KoinViewModel
 data class NetworkBrowseUiState(
     val title: String = "",
     val files: List<NetworkFile> = emptyList(),
+    val filter: NetworkBrowseFilter = NetworkBrowseFilter.ALL,
+    val connection: NetworkConnection? = null,
     val playbackHistory: Map<String, Video> = emptyMap(),
     val recentlyPlayedPath: String? = null,
     val preferences: ApplicationPreferences = ApplicationPreferences(),
@@ -47,6 +50,59 @@ data class NetworkBrowseUiState(
     val error: NetworkBrowseError? = null,
     val snapshot: NetworkSnapshotState? = null,
 )
+
+/** Which media kinds the folder grid should show. Folders stay visible in every filter. */
+enum class NetworkBrowseFilter {
+    ALL,
+    VIDEOS,
+    IMAGES,
+}
+
+internal fun filterNetworkFiles(files: List<NetworkFile>, filter: NetworkBrowseFilter): List<NetworkFile> =
+    when (filter) {
+        NetworkBrowseFilter.ALL -> files
+        NetworkBrowseFilter.VIDEOS -> files.filter { it.isDirectory || isNetworkVideoFile(it.name) }
+        NetworkBrowseFilter.IMAGES -> files.filter { it.isDirectory || isNetworkImageFile(it.name) }
+    }
+
+/** Folders first, then natural name order so `clip 2` comes before `clip 10`. */
+internal val networkBrowseFileComparator: Comparator<NetworkFile> = Comparator { a, b ->
+    if (a.isDirectory != b.isDirectory) {
+        if (a.isDirectory) -1 else 1
+    } else {
+        compareNatural(a.name, b.name)
+    }
+}
+
+internal fun compareNatural(left: String, right: String): Int {
+    var i = 0
+    var j = 0
+    while (i < left.length && j < right.length) {
+        val l = left[i]
+        val r = right[j]
+        if (l.isDigit() && r.isDigit()) {
+            var leftEnd = i
+            while (leftEnd < left.length && left[leftEnd].isDigit()) leftEnd++
+            var rightEnd = j
+            while (rightEnd < right.length && right[rightEnd].isDigit()) rightEnd++
+            val leftNumber = left.substring(i, leftEnd).trimStart('0')
+            val rightNumber = right.substring(j, rightEnd).trimStart('0')
+            val numberCompare = when {
+                leftNumber.length != rightNumber.length -> leftNumber.length.compareTo(rightNumber.length)
+                else -> leftNumber.compareTo(rightNumber)
+            }
+            if (numberCompare != 0) return numberCompare
+            i = leftEnd
+            j = rightEnd
+        } else {
+            val charCompare = l.lowercaseChar().compareTo(r.lowercaseChar())
+            if (charCompare != 0) return charCompare
+            i++
+            j++
+        }
+    }
+    return (left.length - i).compareTo(right.length - j)
+}
 
 /** Building a snapshot playlist from the folder on screen. */
 sealed interface NetworkSnapshotState {
@@ -99,6 +155,7 @@ class NetworkBrowseViewModel(
         val navigateUp: () -> Unit,
         val playVideos: (List<Uri>, Uri) -> Unit,
         val openFolder: (Long, String) -> Unit,
+        val openImage: (Long, String, String) -> Unit = { _, _, _ -> },
     )
 
     private val connectionId = input.connectionId
@@ -217,12 +274,15 @@ class NetworkBrowseViewModel(
             networkSessions.withClient(conn) { it.listFiles(path) }.fold(
                 onSuccess = { files ->
                     val visible = files
-                        .filter { it.isDirectory || isNetworkVideoFile(it.name) }
-                        .sortedWith(compareByDescending<NetworkFile> { it.isDirectory }.thenBy { it.name.lowercase() })
+                        .filter {
+                            it.isDirectory || isNetworkVideoFile(it.name) || isNetworkImageFile(it.name)
+                        }
+                        .sortedWith(networkBrowseFileComparator)
                     stateInternal.update {
                         it.copy(
                             title = title(conn),
                             files = visible,
+                            connection = conn,
                             isLoading = false,
                         )
                     }
@@ -245,7 +305,11 @@ class NetworkBrowseViewModel(
 
             is NetworkBrowseAction.Retry -> retry()
             is NetworkBrowseAction.PlayVideo -> playVideo(action.file)
-            is NetworkBrowseAction.PlayAll -> stateInternal.value.files.firstOrNull { !it.isDirectory }?.let(::playVideo)
+            is NetworkBrowseAction.PlayAll ->
+                stateInternal.value.files.firstOrNull { !it.isDirectory && isNetworkVideoFile(it.name) }
+                    ?.let(::playVideo)
+            is NetworkBrowseAction.SetFilter -> stateInternal.update { it.copy(filter = action.filter) }
+            is NetworkBrowseAction.OpenImage -> openImage(action.file)
 
             is NetworkBrowseAction.ShowSnapshotDialog -> showSnapshotDialog()
             is NetworkBrowseAction.DismissSnapshotDialog -> dismissSnapshotDialog()
@@ -259,7 +323,7 @@ class NetworkBrowseViewModel(
         if (stateInternal.value.snapshot != null) return
         val conn = connection.value ?: return
         val foldersOnly = stateInternal.value.files.isNotEmpty() &&
-            stateInternal.value.files.none { file -> !file.isDirectory }
+            stateInternal.value.files.none { file -> !file.isDirectory && isNetworkVideoFile(file.name) }
         stateInternal.update {
             it.copy(
                 snapshot = NetworkSnapshotState.Ask(
@@ -400,9 +464,16 @@ class NetworkBrowseViewModel(
 
     private fun playVideo(file: NetworkFile) {
         val conn = connection.value ?: return
-        val videos = stateInternal.value.files.filter { !it.isDirectory }
+        val videos = stateInternal.value.files.filter { !it.isDirectory && isNetworkVideoFile(it.name) }
         if (file !in videos) return
         output.playVideos(videos.map { NetworkUri.build(conn, it.path) }, NetworkUri.build(conn, file.path))
+    }
+
+    private fun openImage(file: NetworkFile) {
+        val folderPath = currentPath ?: return
+        if (file.isDirectory || !isNetworkImageFile(file.name)) return
+        if (file !in stateInternal.value.files) return
+        output.openImage(connectionId, folderPath, file.path)
     }
 
     override fun onCleared() {
@@ -418,6 +489,8 @@ sealed interface NetworkBrowseAction {
     data object Retry : NetworkBrowseAction
     data class PlayVideo(val file: NetworkFile) : NetworkBrowseAction
     data object PlayAll : NetworkBrowseAction
+    data class SetFilter(val filter: NetworkBrowseFilter) : NetworkBrowseAction
+    data class OpenImage(val file: NetworkFile) : NetworkBrowseAction
 
     data object ShowSnapshotDialog : NetworkBrowseAction
     data object DismissSnapshotDialog : NetworkBrowseAction

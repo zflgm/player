@@ -76,6 +76,10 @@
     <string name="media_library_description">扫描和管理媒体库</string>
     <string name="video">视频</string>
     <string name="videos">视频</string>
+    <string name="images">图片</string>
+    <string name="all_media">全部</string>
+    <string name="no_media_match_filter">当前筛选下没有内容</string>
+    <string name="image_load_failed">图片加载失败</string>
     <string name="manage_folders">管理文件夹</string>
     <string name="ff_rewind">快进/快退</string>
     <string name="manage_folders_desc">选择要在媒体库中排除的文件夹</string>
