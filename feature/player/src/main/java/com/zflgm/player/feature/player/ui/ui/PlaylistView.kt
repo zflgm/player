@@ -2,25 +2,26 @@ package com.zflgm.player.feature.player.ui
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
@@ -33,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -52,13 +51,12 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.zflgm.player.core.common.Utils
 import com.zflgm.player.core.ui.R
-import com.zflgm.player.core.ui.components.NextSegmentedListItem
 import com.zflgm.player.core.ui.designsystem.NextIcons
 import com.zflgm.player.feature.player.state.rememberPlaylistState
 import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -69,8 +67,8 @@ fun BoxScope.PlaylistView(
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val playlistState = rememberPlaylistState(player)
-    val lazyListState = rememberLazyListState()
-    val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
+    val gridState = rememberLazyGridState()
+    val reorderableGridState = rememberReorderableLazyGridState(gridState) { from, to ->
         playlistState.moveItem(from.index, to.index)
         hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
     }
@@ -80,7 +78,7 @@ fun BoxScope.PlaylistView(
         if (show && playlistState.timeline.windowCount != 0) {
             val currentIndex = playlistState.currentMediaItemIndex
             if (currentIndex < playlistState.mediaItemCount) {
-                lazyListState.scrollToItem(currentIndex)
+                gridState.scrollToItem(currentIndex)
             }
         }
     }
@@ -94,11 +92,13 @@ fun BoxScope.PlaylistView(
             // Empty state
             EmptyPlaylistView()
         } else {
-            LazyColumn(
+            LazyVerticalGrid(
                 modifier = Modifier.fillMaxSize(),
-                state = lazyListState,
+                columns = GridCells.Adaptive(minSize = 124.dp),
+                state = gridState,
                 contentPadding = PaddingValues(8.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(
                     count = playlistState.mediaItemCount,
@@ -106,15 +106,12 @@ fun BoxScope.PlaylistView(
                 ) { index ->
                     val mediaItem = playlistState.getMediaItemAt(index)
                     ReorderableItem(
-                        state = reorderableLazyListState,
+                        state = reorderableGridState,
                         key = mediaItem.mediaId,
                     ) {
-                        val isCurrentItem = index == playlistState.currentMediaItemIndex
-                        PlaylistItemView(
+                        PlaylistItemCard(
                             mediaItem = mediaItem,
-                            isFirstItem = index == 0,
-                            isLastItem = index == playlistState.mediaItemCount - 1,
-                            isCurrentItem = isCurrentItem,
+                            isCurrentItem = index == playlistState.currentMediaItemIndex,
                             canDelete = playlistState.mediaItemCount > 1,
                             onClick = { playlistState.seekToItem(index) },
                             onDelete = { playlistState.removeItem(index) },
@@ -126,12 +123,9 @@ fun BoxScope.PlaylistView(
     }
 }
 
-@kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ReorderableCollectionItemScope.PlaylistItemView(
+private fun ReorderableCollectionItemScope.PlaylistItemCard(
     mediaItem: MediaItem,
-    isFirstItem: Boolean = false,
-    isLastItem: Boolean = false,
     isCurrentItem: Boolean,
     canDelete: Boolean,
     onClick: () -> Unit,
@@ -139,9 +133,17 @@ private fun ReorderableCollectionItemScope.PlaylistItemView(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hapticFeedback = LocalHapticFeedback.current
-    NextSegmentedListItem(
+    val shape = RoundedCornerShape(12.dp)
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
             .draggableHandle(
                 onDragStarted = {
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -152,74 +154,49 @@ private fun ReorderableCollectionItemScope.PlaylistItemView(
                 interactionSource = interactionSource,
                 dragGestureDetector = DragGestureDetector.LongPress,
             ),
-        selected = isCurrentItem,
-        contentPadding = PaddingValues(8.dp),
-        interactionSource = interactionSource,
-        colors = ListItemDefaults.segmentedColors(
-            contentColor = if (isCurrentItem) {
+    ) {
+        ThumbnailView(
+            mediaItem = mediaItem,
+            isCurrentItem = isCurrentItem,
+            canDelete = canDelete,
+            onDelete = onDelete,
+        )
+        Text(
+            text = mediaItem.mediaMetadata.title?.toString() ?: stringResource(R.string.unknown),
+            maxLines = 2,
+            style = MaterialTheme.typography.titleSmall.copy(lineBreak = LineBreak.Heading),
+            color = if (isCurrentItem) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.segmentedColors().contentColor
+                MaterialTheme.colorScheme.onSurface
             },
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-        ),
-        isFirstItem = isFirstItem,
-        isLastItem = isLastItem,
-        onClick = onClick,
-        leadingContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_drag_handle),
-                    contentDescription = stringResource(R.string.reorder),
-                    tint = if (isCurrentItem) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-
-                ThumbnailView(
-                    mediaItem = mediaItem,
-                    modifier = Modifier
-                        .width(min(100.dp, LocalConfiguration.current.screenWidthDp.dp * 0.3f)),
-                )
-            }
-        },
-        content = {
-            Text(
-                text = mediaItem.mediaMetadata.title?.toString() ?: stringResource(R.string.unknown),
-                maxLines = 2,
-                style = MaterialTheme.typography.titleSmall.copy(lineBreak = LineBreak.Heading),
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingContent = {
-            if (canDelete) {
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_close),
-                        contentDescription = stringResource(R.string.remove),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-    )
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+        )
+    }
 }
 
 @Composable
 private fun ThumbnailView(
-    modifier: Modifier = Modifier,
     mediaItem: MediaItem,
+    isCurrentItem: Boolean,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
+    val shape = RoundedCornerShape(10.dp)
     Box(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp))
+            .then(
+                if (isCurrentItem) {
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
+                } else {
+                    Modifier
+                },
+            )
             .aspectRatio(16f / 10f),
     ) {
         // Fallback icon
@@ -257,6 +234,25 @@ private fun ThumbnailView(
                         .clip(MaterialTheme.shapes.extraSmall)
                         .background(Color.Black.copy(alpha = 0.6f))
                         .padding(vertical = 1.dp, horizontal = 3.dp),
+                )
+            }
+        }
+
+        if (canDelete) {
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(2.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.5f)),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.remove),
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }

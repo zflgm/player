@@ -4,23 +4,26 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +58,6 @@ import com.zflgm.player.core.ui.base.DataState
 import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.components.NextOutlinedTextField
-import com.zflgm.player.core.ui.components.NextSegmentedListItem
 import com.zflgm.player.core.ui.components.NextTopAppBar
 import com.zflgm.player.core.ui.components.tvFocusRing
 import com.zflgm.player.core.ui.components.tvListFocus
@@ -64,7 +66,7 @@ import com.zflgm.player.core.ui.extensions.copy
 import com.zflgm.player.core.common.extensions.isTelevision
 import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 @Composable
 fun PlaylistListScreen(
@@ -187,36 +189,36 @@ internal fun PlaylistListScreenContent(
                         LaunchedEffect(playlistList) {
                             if (!isDragging) displayedPlaylists = playlistList
                         }
-                        val listState = rememberLazyListState()
-                        val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+                        val gridState = rememberLazyGridState()
+                        val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
                             displayedPlaylists = displayedPlaylists.toMutableList().apply {
                                 add(to.index, removeAt(from.index))
                             }
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                         }
 
-                        LazyColumn(
+                        LazyVerticalGrid(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .tvListFocus(),
-                            state = listState,
-                            contentPadding = PaddingValues(8.dp).copy(
+                            columns = GridCells.Adaptive(minSize = 168.dp),
+                            state = gridState,
+                            contentPadding = PaddingValues(10.dp).copy(
                                 bottom = scaffoldPadding.calculateBottomPadding() + navigationBottomPadding,
                             ),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             itemsIndexed(
                                 items = displayedPlaylists,
                                 key = { _, playlist -> playlist.id },
-                            ) { index, playlist ->
+                            ) { _, playlist ->
                                 ReorderableItem(
                                     state = reorderState,
                                     key = playlist.id,
                                 ) {
-                                    PlaylistRow(
+                                    PlaylistCard(
                                         playlist = playlist,
-                                        isFirstItem = index == 0,
-                                        isLastItem = index == displayedPlaylists.lastIndex,
                                         onClick = { onAction(PlaylistUiAction.OnPlaylistClick(playlist)) },
                                         onRename = { onAction(PlaylistUiAction.ShowRenameDialogFor(playlist)) },
                                         onDelete = { onAction(PlaylistUiAction.ShowDeleteDialogFor(playlist)) },
@@ -495,12 +497,9 @@ private fun PlaylistNameDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PlaylistRow(
+private fun PlaylistCard(
     playlist: PlaylistSummary,
-    isFirstItem: Boolean,
-    isLastItem: Boolean,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -512,44 +511,45 @@ private fun PlaylistRow(
         playlist.itemCount,
         playlist.itemCount,
     )
+    val coverShape = RoundedCornerShape(12.dp)
 
-    NextSegmentedListItem(
-        modifier = modifier,
-        isFirstItem = isFirstItem,
-        isLastItem = isLastItem,
-        onClick = onClick,
-        contentPadding = PaddingValues(12.dp),
-        leadingContent = {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(coverShape)
+            .clickable(onClick = onClick)
+            .tvFocusRing(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 10f)
+                .clip(coverShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
             Icon(
                 imageVector = NextIcons.Playlist,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(44.dp),
             )
-        },
-        content = {
-            Text(
-                text = playlist.name,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            Text(
-                text = "${playlist.type.label()} · $videoCount",
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingContent = {
-            Box {
+            Box(modifier = Modifier.align(Alignment.TopEnd)) {
                 IconButton(
                     onClick = { menuExpanded = true },
-                    modifier = Modifier.tvFocusRing(),
+                    modifier = Modifier
+                        .padding(4.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                        .tvFocusRing(),
                 ) {
                     Icon(
                         imageVector = NextIcons.MoreVert,
                         contentDescription = stringResource(R.string.playlist_actions),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 DropdownMenu(
@@ -574,8 +574,23 @@ private fun PlaylistRow(
                     )
                 }
             }
-        },
-    )
+        }
+        Text(
+            text = playlist.name,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp),
+        )
+        Text(
+            text = "${playlist.type.label()} · $videoCount",
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        )
+    }
 }
 
 @Composable

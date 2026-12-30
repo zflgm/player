@@ -2,6 +2,8 @@ package com.zflgm.player.feature.playlist.screens.detail
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -35,7 +36,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +52,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -62,7 +61,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -77,7 +75,6 @@ import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.base.DataState
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.components.NextOutlinedTextField
-import com.zflgm.player.core.ui.components.NextSegmentedListItem
 import com.zflgm.player.core.ui.components.NextTopAppBar
 import com.zflgm.player.core.ui.components.rememberTvListFocusRequester
 import com.zflgm.player.core.ui.components.tvFocusRing
@@ -88,7 +85,7 @@ import java.text.DateFormat
 import java.util.Date
 import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 @Composable
 fun PlaylistDetailScreen(
@@ -518,7 +515,7 @@ private fun PlaylistDetailContent(
 ) {
     var displayedItems by remember { mutableStateOf(playlist.items) }
     var isDragging by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     val hapticFeedback = LocalHapticFeedback.current
     val visibleItems = remember(displayedItems, searchQuery, selectedGroup) {
         val query = searchQuery.trim()
@@ -544,7 +541,7 @@ private fun PlaylistDetailContent(
         if (!isDragging) displayedItems = playlist.items
     }
 
-    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+    val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
         displayedItems = displayedItems.toMutableList().apply {
             add(to.index, removeAt(from.index))
         }
@@ -639,37 +636,37 @@ private fun PlaylistDetailContent(
             } else if (visibleItems.isEmpty()) {
                 PlaylistSearchEmptyState(Modifier.fillMaxSize())
             } else {
-                LazyColumn(
+                LazyVerticalGrid(
                     modifier = Modifier
                         .fillMaxSize()
                         .tvListFocus(contentFocusRequester),
-                    state = listState,
+                    columns = GridCells.Adaptive(minSize = 148.dp),
+                    state = gridState,
                     contentPadding = PaddingValues(
-                        start = 8.dp,
-                        top = 8.dp,
-                        end = 8.dp,
+                        start = 10.dp,
+                        top = 10.dp,
+                        end = 10.dp,
                         bottom = scaffoldPadding.calculateBottomPadding() +
                             if (showPlayFab) 96.dp else 16.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     itemsIndexed(
                         items = visibleItems,
                         key = { _, item -> item.uri },
-                    ) { index, item ->
+                    ) { _, item ->
                         val onPlay = {
                             onAction(PlaylistDetailUiAction.OnPlay(item.uri.toUri()))
                         }
-                        // Long-press picks a row up, tap still plays it: no separate reorder
+                        // Long-press picks a cover up, tap still plays it: no separate reorder
                         // mode, exactly like the list of playlists itself.
                         ReorderableItem(
                             state = reorderState,
                             key = item.uri,
                         ) {
-                            PlaylistVideoRow(
+                            PlaylistVideoCard(
                                 item = item,
-                                isFirstItem = index == 0,
-                                isLastItem = index == visibleItems.lastIndex,
                                 isTv = isTv,
                                 isEditable = playlist.isOrderEditable,
                                 actionsEnabled = actionsEnabled,
@@ -750,13 +747,10 @@ private fun RemoveVideoDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PlaylistVideoRow(
+private fun PlaylistVideoCard(
     item: PlaylistItem,
     selected: Boolean = false,
-    isFirstItem: Boolean,
-    isLastItem: Boolean,
     isTv: Boolean,
     isEditable: Boolean,
     actionsEnabled: Boolean,
@@ -766,121 +760,129 @@ private fun PlaylistVideoRow(
 ) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val rowFocusRequester = remember { FocusRequester() }
+    val cardFocusRequester = remember { FocusRequester() }
     val overflowFocusRequester = remember { FocusRequester() }
+    val coverShape = RoundedCornerShape(12.dp)
+    val coverColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
 
-    NextSegmentedListItem(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .focusRequester(rowFocusRequester)
+            .focusRequester(cardFocusRequester)
             .focusProperties {
                 if (isTv) right = overflowFocusRequester
-            },
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        isFirstItem = isFirstItem,
-        isLastItem = isLastItem,
-        onClick = onClick,
-        leadingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selected) {
+            }
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 10f)
+                .clip(coverShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(2.dp, coverColor, coverShape),
+        ) {
+            Icon(
+                imageVector = NextIcons.Video,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxSize(0.42f),
+            )
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(item.tvgLogo ?: item.video?.uriString ?: item.uri)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                contentScale = if (item.video != null) {
+                    ContentScale.Crop
+                } else {
+                    ContentScale.Fit
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = NextIcons.Check,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.size(6.dp))
-                }
-                Box(
-                    modifier = Modifier
-                        .width(min(100.dp, LocalConfiguration.current.screenWidthDp.dp * 0.30f))
-                        .aspectRatio(16f / 10f)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)),
-                ) {
-                    Icon(
-                        imageVector = NextIcons.Video,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.surfaceColorAtElevation(100.dp),
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxSize(0.5f),
-                    )
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(item.tvgLogo ?: item.video?.uriString ?: item.uri)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = null,
-                        contentScale = if (item.video != null) {
-                            ContentScale.Crop
-                        } else {
-                            ContentScale.Fit
-                        },
-                        modifier = Modifier.fillMaxSize(),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
-        },
-        content = {
-            Text(
-                text = item.displayTitle,
-                maxLines = 2,
-                style = MaterialTheme.typography.titleMedium,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            Text(
-                text = item.supportingText,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingContent = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (isEditable) {
-                    Box {
-                        IconButton(
-                            onClick = { menuExpanded = true },
-                            enabled = actionsEnabled,
-                            modifier = Modifier
-                                .focusRequester(overflowFocusRequester)
-                                .focusProperties {
-                                    if (isTv) left = rowFocusRequester
-                                }
-                                .tvFocusRing(),
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.MoreVert,
-                                contentDescription = stringResource(R.string.playlist_actions),
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.remove)) },
-                                leadingIcon = {
-                                    Icon(NextIcons.Delete, contentDescription = null)
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    onRemove()
-                                },
-                            )
-                        }
+            if (isEditable) {
+                Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        enabled = actionsEnabled,
+                        modifier = Modifier
+                            .padding(4.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .focusRequester(overflowFocusRequester)
+                            .focusProperties {
+                                if (isTv) left = cardFocusRequester
+                            }
+                            .tvFocusRing(),
+                    ) {
+                        Icon(
+                            imageVector = NextIcons.MoreVert,
+                            contentDescription = stringResource(R.string.playlist_actions),
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.remove)) },
+                            leadingIcon = {
+                                Icon(NextIcons.Delete, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onRemove()
+                            },
+                        )
                     }
                 }
             }
-        },
-    )
+        }
+        Text(
+            text = item.displayTitle,
+            maxLines = 2,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp),
+        )
+        Text(
+            text = item.supportingText,
+            maxLines = 1,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        )
+    }
 }
 
 @Composable
