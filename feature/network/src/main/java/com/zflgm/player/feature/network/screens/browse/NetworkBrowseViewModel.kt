@@ -449,7 +449,7 @@ class NetworkBrowseViewModel(
                 systemService.getString(messageRes).format(if (createdNew) discovered else added),
                 Toast.LENGTH_SHORT,
             )
-            if (failure == null && unreadableFolders.isNotEmpty()) {
+            if (unreadableFolders.isNotEmpty()) {
                 systemService.showToast(
                     systemService.getString(R.string.snapshot_scan_partial).format(unreadableFolders.size),
                     Toast.LENGTH_LONG,

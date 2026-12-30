@@ -1,9 +1,13 @@
 # Player
 
-基于 [NextPlayer](https://github.com/Anilbeesetti/NextPlayer)（GPL-3.0）的局域网视频播放器分支，重新品牌化并强化 SMB/FTP/SFTP/WebDAV 播放体验。
+基于 [NextPlayer](https://github.com/Anilbeesetti/NextPlayer)（GPL-3.0）的局域网媒体播放器分支，重新品牌化并强化 SMB/FTP/SFTP/WebDAV 播放与图片浏览体验。
 
 ## 特性
 - 本地与网络（SMB/FTP/SFTP/WebDAV）视频播放，4K 硬解
+- 网络文件夹混合浏览：自动识别视频与图片，支持全部/视频/图片筛选与自然排序
+- 自适应封面网格：网络浏览、播放列表详情、播放列表与播放器内列表均采用多列圆角封面
+- 全屏图片查看：左右翻页、邻图预加载、双指缩放与双击放大、单击隐藏/显示栏位
+- 网络图片通过 Coil 加载并缓存，复用播放器的连接池与每主机 SMB 并发预算，播放视频时优先让路
 - 播放列表：本地与网络内容混合，文件夹级添加
 - 网络连接凭据 Keystore 加密存储
 - 弱网自动重连、预读缓冲、连接池

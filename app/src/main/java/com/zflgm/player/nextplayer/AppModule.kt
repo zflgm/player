@@ -66,10 +66,13 @@ class AppModule {
         }
         .diskCachePolicy(CachePolicy.ENABLED)
         .diskCache(
+            // Coil shares one cache for video thumbnails and network photos. Keep it under
+            // app-private filesDir (separate from Media3's VideoCache) and cap it so a large NAS
+            // photo library cannot grow this cache without bound or evict playback buffers.
             DiskCache.Builder()
                 .fileSystem(FileSystem.SYSTEM)
                 .directory(context.filesDir.resolve("thumbnails"))
-                .maxSizePercent(1.0)
+                .maxSizeBytes(512L * 1024 * 1024)
                 .build(),
         )
         .crossfade(true)

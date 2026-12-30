@@ -334,6 +334,12 @@ private fun NetworkMediaGridItem(
 
                 connection != null && isNetworkImageFile(file.name) -> {
                     val uri = remember(connection, file.path) { NetworkUri.build(connection, file.path) }
+                    Icon(
+                        imageVector = NextIcons.Image,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(36.dp),
+                    )
                     AsyncImage(
                         model = uri,
                         contentDescription = file.name,
@@ -346,6 +352,12 @@ private fun NetworkMediaGridItem(
                     val poster = remember(connection, file.path) {
                         NetworkVideoPoster.requestUri(NetworkUri.build(connection, file.path).toString())
                     }
+                    Icon(
+                        imageVector = NextIcons.Video,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(36.dp),
+                    )
                     AsyncImage(
                         model = poster,
                         contentDescription = file.name,
