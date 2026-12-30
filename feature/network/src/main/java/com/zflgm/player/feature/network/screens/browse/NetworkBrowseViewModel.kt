@@ -209,12 +209,12 @@ class NetworkBrowseViewModel(
     }
 
     private fun loadCurrent() {
-        val client = client ?: return
+        if (client == null) return
         val conn = connection.value ?: return
         val path = currentPath ?: return
         stateInternal.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            client.listFiles(path).fold(
+            networkSessions.withClient(conn) { it.listFiles(path) }.fold(
                 onSuccess = { files ->
                     val visible = files
                         .filter { it.isDirectory || isNetworkVideoFile(it.name) }

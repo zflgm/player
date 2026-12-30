@@ -25,6 +25,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * handshake surfaces as an IOException the player's retry policy can act on instead of hanging the
  * loader thread, and [read] transparently reopens the stream at the exact byte it stopped at when
  * a connection drops mid-file, so a Wi-Fi blip does not end playback.
+ *
+ * The open stream also marks playback activity on [NetworkSessions], which lowers the background
+ * network budget for thumbnails/prefetches until the source is closed.
  */
 @UnstableApi
 class NetworkDataSource(
@@ -37,6 +40,7 @@ class NetworkDataSource(
     private var bytesRemaining: Long = C.LENGTH_UNSET.toLong()
     private var nextReadPosition: Long = 0
     private var opened = false
+    private var playbackMarked = false
 
     /** The client whose stream is open right now, kept marked so the pool cannot evict it. */
     private var pinnedClient: NetworkClient? = null
@@ -45,25 +49,28 @@ class NetworkDataSource(
         uri = dataSpec.uri
         nextReadPosition = dataSpec.position
         transferInitializing(dataSpec)
+        markPlaybackStarted()
 
         try {
             runBlocking {
                 val resolved = withTimeoutOrNull(OPEN_TIMEOUT_MS) {
                     val connectionTarget = sessions.target(dataSpec.uri)
-                    // Blocking protocol handshakes must be cancellable by the timeout too;
-                    // otherwise a stalled SMB/FTP open keeps the loader thread indefinitely.
-                    withContext(Dispatchers.IO) {
-                        val fileSize = connectionTarget.client.fileSize(connectionTarget.filePath)
+                    sessions.withOperation(connectionTarget.hostKey) {
+                        // Blocking protocol handshakes must be cancellable by the timeout too;
+                        // otherwise a stalled SMB/FTP open keeps the loader thread indefinitely.
+                        withContext(Dispatchers.IO) {
+                            val fileSize = connectionTarget.client.fileSize(connectionTarget.filePath)
 
-                        bytesRemaining = when {
-                            dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
-                            fileSize >= 0 -> (fileSize - dataSpec.position).coerceAtLeast(0)
-                            else -> C.LENGTH_UNSET.toLong()
+                            bytesRemaining = when {
+                                dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
+                                fileSize >= 0 -> (fileSize - dataSpec.position).coerceAtLeast(0)
+                                else -> C.LENGTH_UNSET.toLong()
+                            }
+                            stream = connectionTarget.client.openStream(
+                                connectionTarget.filePath,
+                                dataSpec.position,
+                            )
                         }
-                        stream = connectionTarget.client.openStream(
-                            connectionTarget.filePath,
-                            dataSpec.position,
-                        )
                     }
                     connectionTarget
                 } ?: run {
@@ -75,8 +82,10 @@ class NetworkDataSource(
                 pinStream(resolved.client)
             }
         } catch (e: IOException) {
+            abortOpen()
             throw e
         } catch (e: Exception) {
+            abortOpen()
             throw IOException("Failed to open ${dataSpec.uri}", e)
         }
 
@@ -132,6 +141,7 @@ class NetworkDataSource(
             stream = null
             target = null
             unpinStream()
+            markPlaybackStopped()
             if (opened) {
                 opened = false
                 transferEnded()
@@ -157,10 +167,12 @@ class NetworkDataSource(
                 // an error the load policy can act on, not park the loader thread for a socket timeout.
                 withTimeoutOrNull(RECOVER_TIMEOUT_MS) {
                     val resolved = sessions.target(currentUri)
-                    withContext(Dispatchers.IO) {
-                        target = resolved
-                        stream = resolved.client.openStream(resolved.filePath, nextReadPosition)
-                        pinStream(resolved.client)
+                    sessions.withOperation(resolved.hostKey) {
+                        withContext(Dispatchers.IO) {
+                            target = resolved
+                            stream = resolved.client.openStream(resolved.filePath, nextReadPosition)
+                            pinStream(resolved.client)
+                        }
                     }
                 } ?: throw IOException("Timed out recovering $currentUri", cause)
             }
@@ -170,6 +182,27 @@ class NetworkDataSource(
             stream = null
             throw e
         }
+    }
+
+    /** Cleans up a failed open so a retry starts from the same state as a fresh source. */
+    private fun abortOpen() {
+        runCatching { stream?.close() }
+        stream = null
+        target = null
+        unpinStream()
+        markPlaybackStopped()
+    }
+
+    private fun markPlaybackStarted() {
+        if (playbackMarked) return
+        playbackMarked = true
+        sessions.beginPlayback()
+    }
+
+    private fun markPlaybackStopped() {
+        if (!playbackMarked) return
+        playbackMarked = false
+        sessions.endPlayback()
     }
 
     /**

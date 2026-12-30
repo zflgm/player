@@ -14,6 +14,8 @@ import java.io.IOException
 import java.io.InputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,12 +81,37 @@ class NetworkDataSourceTest {
         }
     }
 
-    private fun source(client: FakeClient): NetworkDataSource = NetworkDataSource(
-        sessions = NetworkSessions(
-            resolver = NetworkConnectionResolver { id -> if (id == CONNECTION.id) CONNECTION else null },
-            clientFactory = NetworkClientFactory { client },
-        ),
+    @Test
+    fun `playback is marked active while the source is open and cleared on close`() {
+        val sessions = sessions(FakeClient(data))
+        val source = NetworkDataSource(sessions)
+
+        assertFalse(sessions.isPlaybackActive())
+        source.open(spec(position = 0))
+        assertTrue(sessions.isPlaybackActive())
+        source.close()
+        assertFalse(sessions.isPlaybackActive())
+    }
+
+    @Test
+    fun `failed open does not leave playback active`() {
+        val sessions = sessions(FakeClient(data).apply { failOpen = true })
+        val source = NetworkDataSource(sessions)
+
+        try {
+            source.open(spec(position = 0))
+            fail("expected IOException")
+        } catch (expected: IOException) {
+            assertFalse(sessions.isPlaybackActive())
+        }
+    }
+
+    private fun sessions(client: FakeClient): NetworkSessions = NetworkSessions(
+        resolver = NetworkConnectionResolver { id -> if (id == CONNECTION.id) CONNECTION else null },
+        clientFactory = NetworkClientFactory { client },
     )
+
+    private fun source(client: FakeClient): NetworkDataSource = NetworkDataSource(sessions(client))
 
     private fun spec(position: Long) = DataSpec.Builder()
         .setUri(PLAYBACK_URI)
@@ -99,6 +126,9 @@ class NetworkDataSourceTest {
 
         /** Every read throws, to exercise the retry bound. */
         var throwOnRead: Boolean = false
+
+        /** Fails stream creation, to exercise open failure cleanup. */
+        var failOpen: Boolean = false
 
         private var openedCount = 0
 
@@ -115,6 +145,7 @@ class NetworkDataSourceTest {
 
         override suspend fun openStream(path: String, offset: Long): InputStream {
             openedOffsets += offset
+            if (failOpen) throw IOException("open failed")
             val eofAfter = eofAfterFirstStreamBytes.takeIf { openedCount == 0 && it >= 0 }
             openedCount++
             return object : InputStream() {

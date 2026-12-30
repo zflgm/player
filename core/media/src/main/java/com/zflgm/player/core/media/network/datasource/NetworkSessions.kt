@@ -19,6 +19,8 @@ import org.koin.core.annotation.Single
 class NetworkTarget(
     val client: NetworkClient,
     val filePath: String,
+    /** Stable protocol/host/port key used for per-host operation budgets. */
+    val hostKey: String,
 )
 
 /**
@@ -29,6 +31,10 @@ class NetworkTarget(
  * NAS sessions open (and servers start refusing at their session cap), plus a separate one for
  * playback. The pool caps that at [MAX_POOLED_CONNECTIONS]; the least recently used client is
  * disconnected when a new one pushes past the cap. Clients reconnect on demand if a session died.
+ *
+ * All connection establishment and stream opening goes through [operationBudget]: foreground
+ * playback/browsing gets its own slots while background prefetches are capped lower (and lower
+ * still during playback), so thumbnails can never starve a video that is playing.
  */
 @Single
 class NetworkSessions(
@@ -36,6 +42,7 @@ class NetworkSessions(
     private val clientFactory: NetworkClientFactory,
 ) {
     private val mutex = Mutex()
+    private val operationBudget = NetworkOperationBudget()
 
     /**
      * Clients with an open read stream, by instance. Reads happen on a stream the pool has already
@@ -59,15 +66,63 @@ class NetworkSessions(
         }
     }
 
-    /** Resolves [uri] to a connected client, reusing the pooled one for its connection. */
-    suspend fun target(uri: Uri): NetworkTarget = mutex.withLock {
-        val target = resolve(uri)
-        NetworkTarget(clientFor(target.connection), target.filePath)
+    /**
+     * Resolves [uri] to a connected client, reusing the pooled one for its connection. Connection
+     * establishment runs under the host's operation budget so browsing and playback cannot pile
+     * simultaneous handshakes onto one NAS.
+     */
+    suspend fun target(
+        uri: Uri,
+        priority: NetworkOperationPriority = NetworkOperationPriority.FOREGROUND,
+    ): NetworkTarget {
+        val resolved = resolve(uri)
+        val hostKey = hostKeyOf(resolved.connection)
+        return withOperation(hostKey, priority) {
+            val client = mutex.withLock { clientFor(resolved.connection) }
+            NetworkTarget(client, resolved.filePath, hostKey)
+        }
     }
 
+    /**
+     * Runs [block] under the per-host operation budget. Playback and browsing use
+     * [NetworkOperationPriority.FOREGROUND]; image prefetching and other speculative work should
+     * use [NetworkOperationPriority.BACKGROUND] so it yields while a video is playing.
+     */
+    suspend fun <T> withOperation(
+        hostKey: String,
+        priority: NetworkOperationPriority = NetworkOperationPriority.FOREGROUND,
+        block: suspend () -> T,
+    ): T = operationBudget.withPermit(hostKey, priority, block)
+
+    /**
+     * Resolves the pooled client for [connection] and runs [block] within one host operation slot.
+     * Use this around a browse/list call or a background image read so it participates in the same
+     * per-host budget as playback.
+     */
+    suspend fun <T> withClient(
+        connection: NetworkConnection,
+        priority: NetworkOperationPriority = NetworkOperationPriority.FOREGROUND,
+        block: suspend (NetworkClient) -> T,
+    ): T = withOperation(hostKeyOf(connection), priority) {
+        val client = mutex.withLock { clientFor(connection) }
+        block(client)
+    }
+
+    /** Marks the start of a playback stream so background work drops to its playback budget. */
+    fun beginPlayback() = operationBudget.beginPlayback()
+
+    /** Marks the end of a playback stream. */
+    fun endPlayback() = operationBudget.endPlayback()
+
+    /** Whether at least one playback stream is currently open. */
+    fun isPlaybackActive(): Boolean = operationBudget.isPlaybackActive()
+
     /** The shared, connected client for [connection] — the same pool the player reads through. */
-    suspend fun browseClient(connection: NetworkConnection): NetworkClient = mutex.withLock {
-        clientFor(connection)
+    suspend fun browseClient(
+        connection: NetworkConnection,
+        priority: NetworkOperationPriority = NetworkOperationPriority.FOREGROUND,
+    ): NetworkClient = withOperation(hostKeyOf(connection), priority) {
+        mutex.withLock { clientFor(connection) }
     }
 
     /**
@@ -78,7 +133,9 @@ class NetworkSessions(
      */
     suspend fun delete(uri: Uri): Result<Unit> = runCatching {
         val target = target(uri)
-        target.client.deleteFile(target.filePath).getOrThrow()
+        withOperation(target.hostKey) {
+            target.client.deleteFile(target.filePath).getOrThrow()
+        }
     }
 
     /** Marks [client] as having an open stream, so eviction cannot close it under the reader. */
@@ -139,6 +196,9 @@ class NetworkSessions(
                 connection.hostKeyFingerprint,
             ).joinToString("|")
         }
+
+    private fun hostKeyOf(connection: NetworkConnection): String =
+        "${connection.protocol.name}|${connection.host.trim().lowercase()}:${connection.effectivePort}"
 
     private fun disconnectDetached(client: NetworkClient, reason: String) {
         Logger.logInfo("NetworkSessions", "Disconnecting pooled client ($reason): ${client.rootPath}")
