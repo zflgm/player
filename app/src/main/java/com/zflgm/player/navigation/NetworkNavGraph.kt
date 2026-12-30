@@ -7,8 +7,10 @@ import androidx.navigation3.runtime.NavKey
 import com.zflgm.player.feature.network.navigation.addConnectionEntry
 import com.zflgm.player.feature.network.navigation.navigateToAddConnection
 import com.zflgm.player.feature.network.navigation.navigateToNetworkBrowse
+import com.zflgm.player.feature.network.navigation.navigateToNetworkGallery
 import com.zflgm.player.feature.network.navigation.networkBrowseEntry
 import com.zflgm.player.feature.network.navigation.networkEntry
+import com.zflgm.player.feature.network.navigation.networkGalleryEntry
 import com.zflgm.player.settings.navigation.navigateToSettings
 
 fun EntryProviderScope<NavKey>.networkNavGraph(
@@ -32,5 +34,12 @@ fun EntryProviderScope<NavKey>.networkNavGraph(
         onNavigateUp = { backStack.removeLastIfNotRoot() },
         onPlayVideos = { uris, startUri -> context.startPlayback(uris, startUri) },
         onNavigateToFolder = { id, path -> backStack.navigateToNetworkBrowse(id, path) },
+        onOpenImage = { id, folderPath, startPath ->
+            backStack.navigateToNetworkGallery(id, folderPath, startPath)
+        },
+    )
+
+    networkGalleryEntry(
+        onNavigateUp = { backStack.removeLastIfNotRoot() },
     )
 }

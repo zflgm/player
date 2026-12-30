@@ -16,6 +16,8 @@ import com.zflgm.player.feature.network.screens.addconnection.AddConnectionScree
 import com.zflgm.player.feature.network.screens.addconnection.AddConnectionViewModel
 import com.zflgm.player.feature.network.screens.browse.NetworkBrowseScreen
 import com.zflgm.player.feature.network.screens.browse.NetworkBrowseViewModel
+import com.zflgm.player.feature.network.screens.gallery.NetworkGalleryScreen
+import com.zflgm.player.feature.network.screens.gallery.NetworkGalleryViewModel
 import com.zflgm.player.feature.network.screens.list.NetworkScreen
 import com.zflgm.player.feature.network.screens.list.NetworkViewModel
 import kotlinx.serialization.Serializable
@@ -31,12 +33,27 @@ data class AddConnectionRoute(val connectionId: Long? = null, val prefillHost: S
 @Serializable
 data class NetworkBrowseRoute(val connectionId: Long, val path: String? = null) : NavKey
 
+@Serializable
+data class NetworkGalleryRoute(
+    val connectionId: Long,
+    val folderPath: String,
+    val startPath: String,
+) : NavKey
+
 fun NavBackStack<NavKey>.navigateToAddConnection(connectionId: Long? = null, prefillHost: String? = null) {
     add(AddConnectionRoute(connectionId, prefillHost))
 }
 
 fun NavBackStack<NavKey>.navigateToNetworkBrowse(connectionId: Long, path: String? = null) {
     add(NetworkBrowseRoute(connectionId, path))
+}
+
+fun NavBackStack<NavKey>.navigateToNetworkGallery(
+    connectionId: Long,
+    folderPath: String,
+    startPath: String,
+) {
+    add(NetworkGalleryRoute(connectionId, folderPath, startPath))
 }
 
 fun EntryProviderScope<NavKey>.networkEntry(
@@ -100,12 +117,14 @@ fun EntryProviderScope<NavKey>.networkBrowseEntry(
     onNavigateUp: () -> Unit,
     onPlayVideos: (uris: List<Uri>, startUri: Uri) -> Unit,
     onNavigateToFolder: (connectionId: Long, path: String) -> Unit,
+    onOpenImage: (connectionId: Long, folderPath: String, startPath: String) -> Unit,
 ) {
     entry<NetworkBrowseRoute> { key ->
         val output = NetworkBrowseViewModel.Output(
             navigateUp = onNavigateUp,
             playVideos = onPlayVideos,
             openFolder = onNavigateToFolder,
+            openImage = onOpenImage,
         )
         val viewModel = koinViewModel<NetworkBrowseViewModel>(
             parameters = {
@@ -117,5 +136,29 @@ fun EntryProviderScope<NavKey>.networkBrowseEntry(
         )
         SideEffect { viewModel.output = output }
         NetworkBrowseScreen(viewModel = viewModel)
+    }
+}
+
+fun EntryProviderScope<NavKey>.networkGalleryEntry(
+    onNavigateUp: () -> Unit,
+) {
+    entry<NetworkGalleryRoute> { key ->
+        val output = NetworkGalleryViewModel.Output(
+            navigateUp = onNavigateUp,
+        )
+        val viewModel = koinViewModel<NetworkGalleryViewModel>(
+            parameters = {
+                parametersOf(
+                    NetworkGalleryViewModel.Input(
+                        connectionId = key.connectionId,
+                        folderPath = key.folderPath,
+                        startPath = key.startPath,
+                    ),
+                    output,
+                )
+            },
+        )
+        SideEffect { viewModel.output = output }
+        NetworkGalleryScreen(viewModel = viewModel)
     }
 }
