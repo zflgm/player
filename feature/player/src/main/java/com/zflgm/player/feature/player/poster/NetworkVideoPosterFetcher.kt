@@ -11,12 +11,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource as MediaDataSource
 import androidx.media3.datasource.DataSpec
 import coil3.ImageLoader
+import coil3.Uri as CoilUri
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.request.Options
+import coil3.toAndroidUri
 import com.zflgm.player.core.common.Logger
 import com.zflgm.player.core.media.network.datasource.NextDataSourceFactory
 import com.zflgm.player.core.media.network.NetworkVideoPoster
@@ -30,8 +32,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
@@ -46,8 +48,9 @@ import okio.Path.Companion.toOkioPath
  * platform one rejects), and caching the JPEG. The read goes through the same disk cache the
  * player uses, so the bytes fetched for the poster also shorten the wait when the item is opened.
  *
- * Generation is serialized and negative results are remembered for a while: a slow or unreachable
- * share is not hammered once per drag, and only one prefix read competes with playback at a time.
+ * Generation runs with a small bounded concurrency and negative results are remembered for a
+ * while: a grid fills several posters at a time, while a slow or unreachable share is not
+ * hammered once per drag and only a few prefix reads compete with playback at once.
  */
 @OptIn(UnstableApi::class)
 class NetworkVideoPosterFetcher internal constructor(
@@ -68,12 +71,14 @@ class NetworkVideoPosterFetcher internal constructor(
     class Factory(
         context: Context,
         dataSourceFactory: NextDataSourceFactory,
-    ) : Fetcher.Factory<Uri> {
+    ) : Fetcher.Factory<CoilUri> {
         private val generator = NetworkVideoPosterGenerator(context.applicationContext, dataSourceFactory)
 
-        override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
-            if (!NetworkVideoPoster.isPosterUri(data)) return null
-            return NetworkVideoPosterFetcher(data, generator)
+        override fun create(data: CoilUri, options: Options, imageLoader: ImageLoader): Fetcher? {
+            // Coil 3 maps Android Uris to coil3.Uri before fetchers run; accept that type.
+            val uri = data.toAndroidUri()
+            if (!NetworkVideoPoster.isPosterUri(uri)) return null
+            return NetworkVideoPosterFetcher(uri, generator)
         }
     }
 
@@ -88,7 +93,10 @@ internal class NetworkVideoPosterGenerator(
     private val dataSourceFactory: MediaDataSource.Factory,
 ) {
     private val directory = File(context.cacheDir, "network_video_posters")
-    private val mutex = Mutex()
+    // A grid can show dozens of cards at once. Generating one poster at a time made a full screen
+    // take half a minute; a few parallel prefix reads keep the grid filling while still leaving
+    // the SMB link and decoder headroom for playback.
+    private val generationSlots = Semaphore(MAX_CONCURRENT_GENERATIONS)
     private val failedAt = ConcurrentHashMap<String, Long>()
 
     suspend fun posterFor(mediaUri: String): File? {
@@ -97,9 +105,9 @@ internal class NetworkVideoPosterGenerator(
         if (target.isFile && target.length() > 0L) return target
         if (isRecentlyFailed(mediaUri)) return null
 
-        return mutex.withLock {
-            if (target.isFile && target.length() > 0L) return@withLock target
-            if (isRecentlyFailed(mediaUri)) return@withLock null
+        return generationSlots.withPermit {
+            if (target.isFile && target.length() > 0L) return@withPermit target
+            if (isRecentlyFailed(mediaUri)) return@withPermit null
 
             val poster = withContext(Dispatchers.IO) { generate(mediaUri, key, target) }
             if (poster == null) {
@@ -253,6 +261,7 @@ internal class NetworkVideoPosterGenerator(
 
     private companion object {
         const val TAG = "NetworkPoster"
+        const val MAX_CONCURRENT_GENERATIONS = 3
         const val JPEG_QUALITY = 85
         const val READ_BUFFER_BYTES = 256 * 1024
         const val MAX_POSTER_SIDE_PX = 1280

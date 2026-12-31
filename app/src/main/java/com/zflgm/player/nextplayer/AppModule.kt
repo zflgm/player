@@ -6,6 +6,8 @@ import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import coil3.util.DebugLogger
+import com.zflgm.player.BuildConfig
 import com.zflgm.player.core.common.di.DispatchersModule
 import com.zflgm.player.core.data.DataModule
 import com.zflgm.player.core.data.repository.PreferencesRepository
@@ -38,43 +40,48 @@ class AppModule {
         preferencesRepository: PreferencesRepository,
         nextDataSourceFactory: NextDataSourceFactory,
         networkSessions: NetworkSessions,
-    ): ImageLoader = ImageLoader.Builder(context)
-        .components {
-            add(
-                NetworkImageFetcher.Factory(
-                    sessions = networkSessions,
-                ),
+    ): ImageLoader {
+        val builder = ImageLoader.Builder(context)
+            .components {
+                add(
+                    NetworkImageFetcher.Factory(
+                        sessions = networkSessions,
+                    ),
+                )
+                add(
+                    NetworkVideoPosterFetcher.Factory(
+                        context = context,
+                        dataSourceFactory = nextDataSourceFactory,
+                    ),
+                )
+                add(
+                    VideoThumbnailDecoder.Factory(
+                        thumbnailStrategy = {
+                            val preferences = preferencesRepository.applicationPreferences.value
+                            when (preferences.thumbnailGenerationStrategy) {
+                                ThumbnailGenerationStrategy.FIRST_FRAME -> ThumbnailStrategy.FirstFrame
+                                ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE -> ThumbnailStrategy.FrameAtPercentage(preferences.thumbnailFramePosition)
+                                ThumbnailGenerationStrategy.HYBRID -> ThumbnailStrategy.Hybrid(preferences.thumbnailFramePosition)
+                            }
+                        },
+                    ),
+                )
+            }
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .diskCache(
+                // Coil shares one cache for video thumbnails and network photos. Keep it under
+                // app-private filesDir (separate from Media3's VideoCache) and cap it so a large NAS
+                // photo library cannot grow this cache without bound or evict playback buffers.
+                DiskCache.Builder()
+                    .fileSystem(FileSystem.SYSTEM)
+                    .directory(context.filesDir.resolve("thumbnails"))
+                    .maxSizeBytes(512L * 1024 * 1024)
+                    .build(),
             )
-            add(
-                NetworkVideoPosterFetcher.Factory(
-                    context = context,
-                    dataSourceFactory = nextDataSourceFactory,
-                ),
-            )
-            add(
-                VideoThumbnailDecoder.Factory(
-                    thumbnailStrategy = {
-                        val preferences = preferencesRepository.applicationPreferences.value
-                        when (preferences.thumbnailGenerationStrategy) {
-                            ThumbnailGenerationStrategy.FIRST_FRAME -> ThumbnailStrategy.FirstFrame
-                            ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE -> ThumbnailStrategy.FrameAtPercentage(preferences.thumbnailFramePosition)
-                            ThumbnailGenerationStrategy.HYBRID -> ThumbnailStrategy.Hybrid(preferences.thumbnailFramePosition)
-                        }
-                    },
-                ),
-            )
+            .crossfade(true)
+        if (BuildConfig.DEBUG) {
+            builder.logger(DebugLogger())
         }
-        .diskCachePolicy(CachePolicy.ENABLED)
-        .diskCache(
-            // Coil shares one cache for video thumbnails and network photos. Keep it under
-            // app-private filesDir (separate from Media3's VideoCache) and cap it so a large NAS
-            // photo library cannot grow this cache without bound or evict playback buffers.
-            DiskCache.Builder()
-                .fileSystem(FileSystem.SYSTEM)
-                .directory(context.filesDir.resolve("thumbnails"))
-                .maxSizeBytes(512L * 1024 * 1024)
-                .build(),
-        )
-        .crossfade(true)
-        .build()
+        return builder.build()
+    }
 }

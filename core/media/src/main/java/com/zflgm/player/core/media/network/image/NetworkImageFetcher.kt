@@ -2,12 +2,14 @@ package com.zflgm.player.core.media.network.image
 
 import android.net.Uri
 import coil3.ImageLoader
+import coil3.Uri as CoilUri
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.request.Options
+import coil3.toAndroidUri
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.datasource.NetworkOperationPriority
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
@@ -87,9 +89,13 @@ class NetworkImageFetcher internal constructor(
 
     class Factory(
         private val sessions: NetworkSessions,
-    ) : Fetcher.Factory<Uri> {
-        override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? =
-            if (isNetworkImageUri(data)) NetworkImageFetcher(data, sessions) else null
+    ) : Fetcher.Factory<CoilUri> {
+        override fun create(data: CoilUri, options: Options, imageLoader: ImageLoader): Fetcher? {
+            // Coil 3 maps Android Uris to its own coil3.Uri before fetchers run, so this factory
+            // must accept coil3.Uri; registering Factory<android.net.Uri> silently matches nothing.
+            val uri = data.toAndroidUri()
+            return if (isNetworkImageUri(uri)) NetworkImageFetcher(uri, sessions) else null
+        }
     }
 
     private companion object {

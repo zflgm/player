@@ -67,6 +67,9 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.zflgm.player.core.common.extensions.isTelevision
+import com.zflgm.player.core.media.network.NetworkUri
+import com.zflgm.player.core.media.network.NetworkVideoPoster
+import com.zflgm.player.core.media.network.isNetworkVideoFile
 import com.zflgm.player.core.model.Playlist
 import com.zflgm.player.core.model.PlaylistItem
 import com.zflgm.player.core.model.PlaylistItemSortMode
@@ -764,6 +767,14 @@ private fun PlaylistVideoCard(
     val overflowFocusRequester = remember { FocusRequester() }
     val coverShape = RoundedCornerShape(12.dp)
     val coverColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val mediaUri = item.video?.uriString ?: item.uri
+    val isNetworkVideo = remember(mediaUri) {
+        val uri = mediaUri.toUri()
+        NetworkUri.isNetworkUri(uri) && isNetworkVideoFile(uri.lastPathSegment.orEmpty())
+    }
+    val coverModel = remember(item.tvgLogo, mediaUri, isNetworkVideo) {
+        item.tvgLogo ?: if (isNetworkVideo) NetworkVideoPoster.requestUri(mediaUri) else mediaUri
+    }
 
     Column(
         modifier = modifier
@@ -792,11 +803,11 @@ private fun PlaylistVideoCard(
             )
             AsyncImage(
                 model = ImageRequest.Builder(context)
-                    .data(item.tvgLogo ?: item.video?.uriString ?: item.uri)
+                    .data(coverModel)
                     .crossfade(true)
                     .build(),
                 contentDescription = null,
-                contentScale = if (item.video != null) {
+                contentScale = if (item.video != null || isNetworkVideo) {
                     ContentScale.Crop
                 } else {
                     ContentScale.Fit

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -50,6 +51,9 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.zflgm.player.core.common.Utils
+import com.zflgm.player.core.media.network.NetworkUri
+import com.zflgm.player.core.media.network.NetworkVideoPoster
+import com.zflgm.player.core.media.network.isNetworkVideoFile
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.designsystem.NextIcons
 import com.zflgm.player.feature.player.state.rememberPlaylistState
@@ -185,6 +189,15 @@ private fun ThumbnailView(
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(10.dp)
+    val thumbnailModel = remember(mediaItem.mediaId) {
+        val raw = mediaItem.mediaId
+        val uri = raw.toUri()
+        if (NetworkUri.isNetworkUri(uri) && isNetworkVideoFile(uri.lastPathSegment.orEmpty())) {
+            NetworkVideoPoster.requestUri(raw)
+        } else {
+            raw
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -212,7 +225,7 @@ private fun ThumbnailView(
         // Thumbnail image
         AsyncImage(
             model = ImageRequest.Builder(context)
-                .data(mediaItem.mediaId)
+                .data(thumbnailModel)
                 .crossfade(true)
                 .build(),
             contentDescription = null,
