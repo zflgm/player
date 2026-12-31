@@ -23,11 +23,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -205,14 +207,16 @@ fun NavigationLayout(
     var railWidth by remember(density) { mutableStateOf(0.dp) }
     val showNavRail = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val showNavigation = state.keepsTopLevelChrome
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = modifier,
             bottomBar = {
-                // Hide immediately on push: animating the bar while the new page composes
-                // competed with the page transition on large tablets.
-                if (showNavigation && showBottomBar) {
+                // Wide layouts already have the navigation rail on the left; a second copy of the
+                // same four destinations along the bottom is redundant and steals vertical space.
+                // Compact layouts keep the bottom bar because they have no rail.
+                if (showNavigation && showBottomBar && !showNavRail) {
                     NextNavigationBar(state = state)
                 }
             },
@@ -223,7 +227,7 @@ fun NavigationLayout(
                     content(
                         PaddingValues(
                             start = if (showNavRail) railWidth else 0.dp,
-                            bottom = it.calculateBottomPadding(),
+                            bottom = if (showNavRail) navBarBottom else it.calculateBottomPadding(),
                         ),
                     )
                 }

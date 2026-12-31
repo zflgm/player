@@ -62,6 +62,7 @@ class PlaylistDetailViewModel(
 
     data class Output(
         val navigateUp: () -> Unit,
+        val openAddPicker: (playlistId: Long, playlistName: String) -> Unit = { _, _ -> },
         val playPlaylist: (playlistId: Long, startUri: Uri) -> Unit,
         val openPlaylistGallery: (playlistId: Long, startUri: String) -> Unit = { _, _ -> },
         val exportPlaylist: (name: String, m3u: String) -> Unit = { _, _ -> },
@@ -72,7 +73,6 @@ class PlaylistDetailViewModel(
 
     private var refreshJob: Job? = null
     private var addClient: NetworkClient? = null
-    private var autoOpenedAddSheet = false
 
     // Rows were just added under an automatic order; the next emission re-applies it, because the
     // repository only knows the order it was told, not the one the mode implies.
@@ -93,14 +93,6 @@ class PlaylistDetailViewModel(
                 if (reapplyOrderOnNextEmission && playlist != null) {
                     reapplyOrderOnNextEmission = false
                     reapplyAutomaticOrder(playlist)
-                }
-                if (!autoOpenedAddSheet && playlist != null && playlist.items.isEmpty()) {
-                    autoOpenedAddSheet = true
-                    // A fresh or still-empty playlist goes straight to the picker so there is no
-                    // dead-end empty page with only a tiny icon button to find.
-                    stateInternal.update {
-                        it.copy(showAddSheet = true, addTab = AddSheetTab.LOCAL, addSelection = emptySet())
-                    }
                 }
             }
         }
@@ -166,8 +158,17 @@ class PlaylistDetailViewModel(
             }
             is PlaylistDetailUiAction.RemoveVideo -> removeVideo(action.videoUri)
             is PlaylistDetailUiAction.ReplaceOrder -> replaceOrder(action.orderedUris)
-            is PlaylistDetailUiAction.OnShowAddSheet -> stateInternal.update {
-                it.copy(showAddSheet = true, addTab = AddSheetTab.LOCAL, addSelection = emptySet())
+            is PlaylistDetailUiAction.OnShowAddSheet -> {
+                // The detail screen no longer renders the old bottom sheet; adding media now goes
+                // through the shared media-first picker. The legacy sheet state is kept in sync so
+                // existing view-model tests keep covering the old helpers until they are removed.
+                stateInternal.update {
+                    it.copy(showAddSheet = true, addTab = AddSheetTab.LOCAL, addSelection = emptySet())
+                }
+                output.openAddPicker(
+                    input.playlistId,
+                    currentPlaylist()?.name.orEmpty(),
+                )
             }
             is PlaylistDetailUiAction.OnDismissAddSheet -> {
                 closeAddClient()

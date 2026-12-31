@@ -9,9 +9,12 @@ import androidx.navigation3.runtime.NavKey
 import com.zflgm.player.feature.network.navigation.navigateToPlaylistGallery
 import com.zflgm.player.feature.player.PlayerActivity
 import com.zflgm.player.feature.player.utils.PlaylistPlaybackContract
+import com.zflgm.player.feature.playlist.navigation.PlaylistPickerRoute
 import com.zflgm.player.feature.playlist.navigation.navigateToPlaylistDetail
+import com.zflgm.player.feature.playlist.navigation.navigateToPlaylistPicker
 import com.zflgm.player.feature.playlist.navigation.playlistDetailEntry
 import com.zflgm.player.feature.playlist.navigation.playlistListEntry
+import com.zflgm.player.feature.playlist.navigation.playlistPickerEntry
 import com.zflgm.player.settings.navigation.navigateToSettings
 
 fun EntryProviderScope<NavKey>.playlistNavGraph(
@@ -20,11 +23,15 @@ fun EntryProviderScope<NavKey>.playlistNavGraph(
 ) {
     playlistListEntry(
         onPlaylistClick = backStack::navigateToPlaylistDetail,
+        onCreatePlaylist = { backStack.navigateToPlaylistPicker() },
         onSettingsClick = backStack::navigateToSettings,
     )
 
     playlistDetailEntry(
         onNavigateUp = { backStack.removeLastIfNotRoot() },
+        onAddMedia = { playlistId, playlistName ->
+            backStack.navigateToPlaylistPicker(playlistId = playlistId, playlistName = playlistName)
+        },
         onPlayPlaylist = { playlistId, startUri ->
             context.startPlaylistPlayback(
                 playlistId = playlistId,
@@ -42,6 +49,17 @@ fun EntryProviderScope<NavKey>.playlistNavGraph(
             }
             context.startActivity(Intent.createChooser(intent, name))
         },
+    )
+    playlistPickerEntry(
+        onNavigateUp = { backStack.removeLastIfNotRoot() },
+        onCreated = { playlistId ->
+            // Replace the picker so back from the new playlist returns to the list.
+            if (backStack.lastOrNull() is PlaylistPickerRoute) {
+                backStack.removeLastOrNull()
+            }
+            backStack.navigateToPlaylistDetail(playlistId)
+        },
+        onAdded = { backStack.removeLastIfNotRoot() },
     )
 }
 

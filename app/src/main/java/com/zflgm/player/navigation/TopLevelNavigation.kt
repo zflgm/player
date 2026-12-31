@@ -65,6 +65,7 @@ import com.zflgm.player.core.ui.designsystem.NextIcons
 import com.zflgm.player.feature.network.navigation.NetworkRoute
 import com.zflgm.player.feature.playlist.navigation.PlaylistDetailRoute
 import com.zflgm.player.feature.playlist.navigation.PlaylistListRoute
+import com.zflgm.player.feature.playlist.navigation.PlaylistPickerRoute
 import com.zflgm.player.feature.videopicker.navigation.MediaPickerRoute
 import com.zflgm.player.settings.navigation.SettingsRoute
 
@@ -134,7 +135,10 @@ class TopLevelNavState(
      * a child of the playlists tab, not a full-screen page: keeping the chrome in place avoids
      * removing the rail and re-measuring the whole window wider on every entry.
      */
-    val keepsTopLevelChrome: Boolean get() = isAtTopLevel || currentStack.lastOrNull() is PlaylistDetailRoute
+    val keepsTopLevelChrome: Boolean
+        get() = isAtTopLevel ||
+            currentStack.lastOrNull() is PlaylistDetailRoute ||
+            currentStack.lastOrNull() is PlaylistPickerRoute
 
     private val stacksInUse: List<NavKey>
         get() = if (selectedIndex == 0) listOf(startRoute) else listOf(startRoute, topLevelRoute)
@@ -192,7 +196,10 @@ fun TopLevelNavState.isNavigationBetweenTopLevelDestinations(initialState: Scene
 private fun Scene<NavKey>.isPlaylistDetailScene(): Boolean =
     entries.any { entry ->
         val key = entry.contentKey
-        key is PlaylistDetailRoute || key.toString().contains("PlaylistDetailRoute")
+        key is PlaylistDetailRoute ||
+            key is PlaylistPickerRoute ||
+            key.toString().contains("PlaylistDetailRoute") ||
+            key.toString().contains("PlaylistPickerRoute")
     }
 
 internal fun TopLevelNavState.navigationTransition(

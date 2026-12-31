@@ -574,4 +574,31 @@
     <string name="playlist_filter_all">All</string>
     <string name="playlist_filter_videos">Videos</string>
     <string name="playlist_filter_images">Images</string>
+
+    <!-- Unified playlist picker (scheme A) -->
+    <string name="picker_create_title">New playlist</string>
+    <string name="picker_add_title">Add to “%1$s”</string>
+    <string name="picker_subtitle_create">Pick media first, then create the playlist</string>
+    <string name="picker_subtitle_add">Pick from local or network; items already in the list are greyed out</string>
+    <string name="picker_tab_local">Local videos</string>
+    <string name="picker_tab_network">NAS folders</string>
+    <string name="picker_name_hint">For example: Weekend picks</string>
+    <string name="picker_create_confirm">Create and add (%1$d)</string>
+    <string name="picker_add_confirm">Add to “%1$s” (%2$d)</string>
+    <string name="picker_nothing_selected">Nothing selected yet · switch sources above to pick</string>
+    <string name="picker_clear_selection">Clear</string>
+    <string name="picker_selected_summary">Selected %1$d</string>
+    <string name="picker_selected_breakdown">Videos %1$d · Photos %2$d</string>
+    <string name="picker_local_empty">No local videos found on this device. Pick from NAS folders instead.</string>
+    <string name="picker_go_network">Pick from NAS folders</string>
+    <string name="picker_name_required">Enter a playlist name.</string>
+    <string name="picker_create_failed">Couldn\'t create playlist. Try again.</string>
+    <string name="picker_network_empty">No saved network connections.</string>
+    <string name="picker_network_connections">Choose a connection</string>
+    <string name="picker_add_this_folder">Add this folder</string>
+    <string name="picker_folder_added">Added %1$d items from this folder to the selection</string>
+    <string name="picker_folder_empty">No videos or photos found in this folder.</string>
+    <string name="picker_new_playlist">New playlist</string>
+    <string name="picker_import_m3u">Import M3U</string>
+    <string name="import_m3u_title">Import M3U playlist</string>
 </resources>

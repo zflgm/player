@@ -41,7 +41,12 @@ internal class FakePlaylistRepository : PlaylistRepository {
 
     override suspend fun getPlaylist(playlistId: Long): PlaylistRecord? = playlist.value
 
-    override suspend fun create(name: String, videoUris: List<String>): Long = createdId
+    val createCalls = mutableListOf<Pair<String, List<String>>>()
+
+    override suspend fun create(name: String, videoUris: List<String>): Long {
+        createCalls += name to videoUris
+        return createdId
+    }
 
     override suspend fun createM3U(
         type: PlaylistType,

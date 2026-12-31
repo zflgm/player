@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -137,14 +138,50 @@ internal fun PlaylistListScreenContent(
                             }
                         }
                     }
-                    IconButton(
-                        onClick = { onAction(PlaylistUiAction.ShowCreationChooser) },
-                        modifier = Modifier.tvFocusRing(),
+                    FilledTonalButton(
+                        onClick = { onAction(PlaylistUiAction.OnCreatePickerClick) },
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .tvFocusRing(shape = RoundedCornerShape(20.dp)),
                     ) {
                         Icon(
                             imageVector = NextIcons.Add,
-                            contentDescription = stringResource(R.string.create),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
                         )
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.picker_new_playlist))
+                    }
+                    var importMenuExpanded by rememberSaveable { mutableStateOf(false) }
+                    Box {
+                        IconButton(
+                            onClick = { importMenuExpanded = true },
+                            modifier = Modifier.tvFocusRing(),
+                        ) {
+                            Icon(
+                                imageVector = NextIcons.MoreVert,
+                                contentDescription = stringResource(R.string.more),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = importMenuExpanded,
+                            onDismissRequest = { importMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.picker_import_m3u)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.FileOpen,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    importMenuExpanded = false
+                                    onAction(PlaylistUiAction.ShowCreationChooser)
+                                },
+                            )
+                        }
                     }
                     IconButton(
                         onClick = { onAction(PlaylistUiAction.OnSettingsClick) },
@@ -255,7 +292,6 @@ internal fun PlaylistListScreenContent(
         PlaylistCreationDialog.NONE -> Unit
         PlaylistCreationDialog.CHOOSER -> CreationChooserDialog(
             onDismissRequest = { onAction(PlaylistUiAction.DismissCreation) },
-            onCreateLocal = { onAction(PlaylistUiAction.ChooseLocalPlaylist) },
             onCreateUrl = { onAction(PlaylistUiAction.ChooseM3UUrl) },
             onCreateFile = {
                 onAction(PlaylistUiAction.DismissCreation)
@@ -324,21 +360,14 @@ internal fun PlaylistListScreenContent(
 @Composable
 private fun CreationChooserDialog(
     onDismissRequest: () -> Unit,
-    onCreateLocal: () -> Unit,
     onCreateUrl: () -> Unit,
     onCreateFile: () -> Unit,
 ) {
     NextDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(R.string.choose_playlist_type)) },
+        title = { Text(stringResource(R.string.import_m3u_title)) },
         content = {
             Column {
-                CreationChoice(
-                    label = stringResource(R.string.create_local_playlist),
-                    description = stringResource(R.string.create_local_playlist_desc),
-                    icon = NextIcons.Add,
-                    onClick = onCreateLocal,
-                )
                 CreationChoice(
                     label = stringResource(R.string.add_m3u_url_playlist),
                     description = stringResource(R.string.add_m3u_url_playlist_desc),

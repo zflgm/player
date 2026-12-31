@@ -9,6 +9,8 @@ import com.zflgm.player.feature.playlist.screens.detail.PlaylistDetailScreen
 import com.zflgm.player.feature.playlist.screens.detail.PlaylistDetailViewModel
 import com.zflgm.player.feature.playlist.screens.list.PlaylistListScreen
 import com.zflgm.player.feature.playlist.screens.list.PlaylistListViewModel
+import com.zflgm.player.feature.playlist.screens.picker.PlaylistPickerScreen
+import com.zflgm.player.feature.playlist.screens.picker.PlaylistPickerViewModel
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -19,16 +21,39 @@ data object PlaylistListRoute : NavKey
 @Serializable
 data class PlaylistDetailRoute(val playlistId: Long) : NavKey
 
+/**
+ * Unified media-first picker. With `playlistId == null` it creates a new playlist from the picked
+ * items; otherwise it appends to the existing playlist. Both flows share one screen so creating
+ * and adding never diverge again.
+ */
+@Serializable
+data class PlaylistPickerRoute(
+    val playlistId: Long? = null,
+    val playlistName: String? = null,
+) : NavKey
+
 fun NavBackStack<NavKey>.navigateToPlaylistDetail(playlistId: Long) {
     add(PlaylistDetailRoute(playlistId))
 }
 
+fun NavBackStack<NavKey>.navigateToPlaylistPicker(
+    playlistId: Long? = null,
+    playlistName: String? = null,
+) {
+    add(PlaylistPickerRoute(playlistId = playlistId, playlistName = playlistName))
+}
+
 fun EntryProviderScope<NavKey>.playlistListEntry(
     onPlaylistClick: (Long) -> Unit,
+    onCreatePlaylist: () -> Unit,
     onSettingsClick: () -> Unit,
 ) {
     entry<PlaylistListRoute> {
-        val output = PlaylistListViewModel.Output(openPlaylist = onPlaylistClick, openSettings = onSettingsClick)
+        val output = PlaylistListViewModel.Output(
+            openPlaylist = onPlaylistClick,
+            openCreatePicker = onCreatePlaylist,
+            openSettings = onSettingsClick,
+        )
         val viewModel = koinViewModel<PlaylistListViewModel>(
             parameters = { parametersOf(output) },
         )
@@ -39,6 +64,7 @@ fun EntryProviderScope<NavKey>.playlistListEntry(
 
 fun EntryProviderScope<NavKey>.playlistDetailEntry(
     onNavigateUp: () -> Unit,
+    onAddMedia: (playlistId: Long, playlistName: String) -> Unit,
     onPlayPlaylist: (playlistId: Long, startUri: Uri) -> Unit,
     onOpenPlaylistGallery: (playlistId: Long, startUri: String) -> Unit = { _, _ -> },
     onExportPlaylist: (name: String, m3u: String) -> Unit,
@@ -46,6 +72,7 @@ fun EntryProviderScope<NavKey>.playlistDetailEntry(
     entry<PlaylistDetailRoute> { route ->
         val output = PlaylistDetailViewModel.Output(
             navigateUp = onNavigateUp,
+            openAddPicker = onAddMedia,
             playPlaylist = onPlayPlaylist,
             openPlaylistGallery = onOpenPlaylistGallery,
             exportPlaylist = onExportPlaylist,
@@ -60,5 +87,32 @@ fun EntryProviderScope<NavKey>.playlistDetailEntry(
         )
         SideEffect { viewModel.output = output }
         PlaylistDetailScreen(viewModel = viewModel)
+    }
+}
+
+fun EntryProviderScope<NavKey>.playlistPickerEntry(
+    onNavigateUp: () -> Unit,
+    onCreated: (playlistId: Long) -> Unit,
+    onAdded: () -> Unit,
+) {
+    entry<PlaylistPickerRoute> { route ->
+        val output = PlaylistPickerViewModel.Output(
+            navigateUp = onNavigateUp,
+            onCreated = onCreated,
+            onAdded = onAdded,
+        )
+        val viewModel = koinViewModel<PlaylistPickerViewModel>(
+            parameters = {
+                parametersOf(
+                    PlaylistPickerViewModel.Input(
+                        playlistId = route.playlistId,
+                        playlistName = route.playlistName,
+                    ),
+                    output,
+                )
+            },
+        )
+        SideEffect { viewModel.output = output }
+        PlaylistPickerScreen(viewModel = viewModel)
     }
 }

@@ -555,4 +555,31 @@
     <string name="local_playlist_no_source">本地播放列表没有链接来源</string>
     <string name="app_developer">开发者</string>
     <string name="example_url">示例网址</string>
+
+    <!-- Unified playlist picker (scheme A) -->
+    <string name="picker_create_title">新建播放列表</string>
+    <string name="picker_add_title">添加到「%1$s」</string>
+    <string name="picker_subtitle_create">先选素材，再起名创建；不用先建空列表</string>
+    <string name="picker_subtitle_add">可跨本机与网络挑选；已在列表中的素材会置灰</string>
+    <string name="picker_tab_local">本机视频</string>
+    <string name="picker_tab_network">NAS 文件夹</string>
+    <string name="picker_name_hint">例如：周末片单</string>
+    <string name="picker_create_confirm">创建并添加 (%1$d)</string>
+    <string name="picker_add_confirm">添加到「%1$s」(%2$d)</string>
+    <string name="picker_nothing_selected">还没选素材 · 可在顶部切换来源</string>
+    <string name="picker_clear_selection">清空</string>
+    <string name="picker_selected_summary">已选 %1$d 项</string>
+    <string name="picker_selected_breakdown">视频 %1$d · 图片 %2$d</string>
+    <string name="picker_local_empty">本机没有找到视频，可以从 NAS 文件夹里挑选。</string>
+    <string name="picker_go_network">去 NAS 文件夹挑选</string>
+    <string name="picker_name_required">请输入播放列表名称。</string>
+    <string name="picker_create_failed">创建播放列表失败，请重试。</string>
+    <string name="picker_network_empty">还没有保存网络连接。</string>
+    <string name="picker_network_connections">选择连接</string>
+    <string name="picker_add_this_folder">添加整个文件夹</string>
+    <string name="picker_folder_added">已从该文件夹加入 %1$d 项到待选列表</string>
+    <string name="picker_folder_empty">这个文件夹里没有找到视频或图片。</string>
+    <string name="picker_new_playlist">新建</string>
+    <string name="picker_import_m3u">导入 M3U</string>
+    <string name="import_m3u_title">导入 M3U 播放列表</string>
 </resources>

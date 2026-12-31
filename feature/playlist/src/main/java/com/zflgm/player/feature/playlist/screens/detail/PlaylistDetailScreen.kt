@@ -28,6 +28,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -104,9 +105,6 @@ fun PlaylistDetailScreen(
         state = state,
         onAction = viewModel::onAction,
     )
-    if (state.showAddSheet) {
-        PlaylistAddSheet(state = state, onAction = viewModel::onAction)
-    }
 }
 
 @Composable
@@ -417,6 +415,22 @@ internal fun PlaylistDetailScreenContent(
                                     )
                                 }
                             }
+                        }
+                        FilledTonalButton(
+                            onClick = { onAction(PlaylistDetailUiAction.OnShowAddSheet) },
+                            enabled = playlist != null && !state.updateActionState.isRunning,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .tvFocusRing(shape = RoundedCornerShape(20.dp)),
+                        ) {
+                            Icon(
+                                imageVector = NextIcons.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.size(6.dp))
+                            Text(stringResource(R.string.add))
                         }
                     }
                 },

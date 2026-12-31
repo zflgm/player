@@ -45,6 +45,7 @@ class PlaylistListViewModel(
 
     data class Output(
         val openPlaylist: (Long) -> Unit,
+        val openCreatePicker: () -> Unit = {},
         val openSettings: () -> Unit,
     )
 
@@ -79,6 +80,7 @@ class PlaylistListViewModel(
 
             is PlaylistUiAction.OnSettingsClick -> output.openSettings()
             is PlaylistUiAction.OnPlaylistClick -> output.openPlaylist(action.playlist.id)
+            is PlaylistUiAction.OnCreatePickerClick -> output.openCreatePicker()
             is PlaylistUiAction.ShowCreationChooser -> showCreationDialog(PlaylistCreationDialog.CHOOSER)
             is PlaylistUiAction.ChooseLocalPlaylist -> showCreationDialog(PlaylistCreationDialog.LOCAL_NAME)
             is PlaylistUiAction.ChooseM3UUrl -> showCreationDialog(PlaylistCreationDialog.M3U_URL)
@@ -322,6 +324,7 @@ sealed interface PlaylistUiAction {
 
     data object OnSettingsClick : PlaylistUiAction
     data class OnPlaylistClick(val playlist: PlaylistSummary) : PlaylistUiAction
+    data object OnCreatePickerClick : PlaylistUiAction
     data object ShowCreationChooser : PlaylistUiAction
     data object ChooseLocalPlaylist : PlaylistUiAction
     data object ChooseM3UUrl : PlaylistUiAction
