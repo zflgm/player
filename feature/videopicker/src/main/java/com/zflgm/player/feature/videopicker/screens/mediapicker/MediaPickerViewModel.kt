@@ -12,6 +12,7 @@ import com.zflgm.player.core.common.extensions.prettyName
 import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.common.storagePermission
 import com.zflgm.player.core.data.repository.MediaRepository
+import com.zflgm.player.core.data.repository.PinnedFolderRepository
 import com.zflgm.player.core.data.repository.PlaylistRepository
 import com.zflgm.player.core.data.repository.PreferencesRepository
 import com.zflgm.player.core.data.repository.VaultPinRepository
@@ -29,6 +30,7 @@ import com.zflgm.player.core.media.sync.MediaSynchronizer
 import com.zflgm.player.core.model.ApplicationPreferences
 import com.zflgm.player.core.model.Folder
 import com.zflgm.player.core.model.MediaViewMode
+import com.zflgm.player.core.model.PinnedNetworkFolder
 import com.zflgm.player.core.model.PlaylistSummary
 import com.zflgm.player.core.model.PlaylistType
 import com.zflgm.player.core.model.Video
@@ -60,6 +62,7 @@ class MediaPickerViewModel(
     private val mediaSynchronizer: MediaSynchronizer,
     private val vaultRepository: VaultRepository,
     private val vaultPinRepository: VaultPinRepository,
+    private val pinnedFolderRepository: PinnedFolderRepository,
     private val systemService: SystemService,
     private val context: Context,
     @InjectedParam private val input: Input,
@@ -78,6 +81,7 @@ class MediaPickerViewModel(
         val openSettings: () -> Unit,
         val openSearch: () -> Unit,
         val openVault: () -> Unit,
+        val openNetworkFolder: (connectionId: Long, path: String) -> Unit = { _, _ -> },
     )
 
     val folderPath = input.folderId
@@ -99,6 +103,15 @@ class MediaPickerViewModel(
         }
         collectPreferences()
         collectPlaylists()
+        collectPinnedFolders()
+    }
+
+    private fun collectPinnedFolders() {
+        viewModelScope.launch {
+            pinnedFolderRepository.folders.collect { folders ->
+                stateInternal.update { it.copy(pinnedFolders = folders) }
+            }
+        }
     }
 
     override fun onAction(action: MediaPickerAction) {
@@ -109,6 +122,10 @@ class MediaPickerViewModel(
             is MediaPickerAction.OnSettingsClick -> output.openSettings()
             is MediaPickerAction.OnSearchClick -> output.openSearch()
             is MediaPickerAction.OnVaultClick -> output.openVault()
+            is MediaPickerAction.OpenPinnedFolder -> output.openNetworkFolder(
+                action.folder.connectionId,
+                action.folder.path,
+            )
             is MediaPickerAction.Refresh -> refresh()
             is MediaPickerAction.RenameVideo -> renameVideo(action.uri, action.to)
             is MediaPickerAction.UpdateMenu -> updateMenu(action.preferences)
@@ -508,6 +525,7 @@ data class MediaPickerUiState(
     val transferFlow: TransferFlowState = TransferFlowState.Idle,
     val playlists: List<PlaylistSummary> = emptyList(),
     val addToPlaylistState: AddToPlaylistState = AddToPlaylistState(),
+    val pinnedFolders: List<PinnedNetworkFolder> = emptyList(),
 ) {
     val recentlyPlayedFolder: Folder?
         get() = recentlyPlayedVideo?.let { video ->
@@ -544,6 +562,7 @@ sealed interface MediaPickerAction {
     data object OnSettingsClick : MediaPickerAction
     data object OnSearchClick : MediaPickerAction
     data object OnVaultClick : MediaPickerAction
+    data class OpenPinnedFolder(val folder: PinnedNetworkFolder) : MediaPickerAction
     data object Refresh : MediaPickerAction
     data class RenameVideo(val uri: Uri, val to: String) : MediaPickerAction
     data class UpdateMenu(val preferences: ApplicationPreferences) : MediaPickerAction

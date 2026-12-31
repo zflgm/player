@@ -61,6 +61,14 @@ internal fun PlaylistAddSheet(
                 onAction(PlaylistDetailUiAction.OnDismissAddSheet)
             }
         }
+        val localEmpty = state.addLocalVideos.isEmpty() && state.addFolders.isEmpty()
+        // There is nothing useful on the local tab on a tablet with no local videos: land on the
+        // NAS picker instead so adding photos or network videos takes no extra detour.
+        val effectiveTab = if (localEmpty && state.addTab == AddSheetTab.LOCAL && state.addConnections.isNotEmpty()) {
+            AddSheetTab.NETWORK
+        } else {
+            state.addTab
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -72,19 +80,19 @@ internal fun PlaylistAddSheet(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            TabRow(selectedTabIndex = state.addTab.ordinal) {
+            TabRow(selectedTabIndex = effectiveTab.ordinal) {
                 Tab(
-                    selected = state.addTab == AddSheetTab.LOCAL,
+                    selected = effectiveTab == AddSheetTab.LOCAL,
                     onClick = { onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.LOCAL)) },
                     text = { Text(stringResource(R.string.add_sheet_local_tab)) },
                 )
                 Tab(
-                    selected = state.addTab == AddSheetTab.NETWORK,
+                    selected = effectiveTab == AddSheetTab.NETWORK,
                     onClick = { onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK)) },
                     text = { Text(stringResource(R.string.add_sheet_network_tab)) },
                 )
             }
-            when (state.addTab) {
+            when (effectiveTab) {
                 AddSheetTab.LOCAL -> LocalAddContent(state, onAction)
                 AddSheetTab.NETWORK -> NetworkAddContent(state, onAction)
             }
@@ -135,6 +143,28 @@ private fun LocalAddContent(
                     title = video.displayName,
                     subtitle = video.formattedDuration.ifBlank { null },
                 )
+            }
+            if (state.addLocalVideos.isEmpty() && state.addFolders.isEmpty()) {
+                item(key = "local-empty") {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 32.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.add_sheet_local_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        TextButton(onClick = {
+                            onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK))
+                        }) {
+                            Text(stringResource(R.string.add_sheet_pick_from_network))
+                        }
+                    }
+                }
             }
         }
         HorizontalDivider()

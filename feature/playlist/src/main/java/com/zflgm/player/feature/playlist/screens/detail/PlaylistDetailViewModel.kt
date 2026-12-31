@@ -72,6 +72,7 @@ class PlaylistDetailViewModel(
 
     private var refreshJob: Job? = null
     private var addClient: NetworkClient? = null
+    private var autoOpenedAddSheet = false
 
     // Rows were just added under an automatic order; the next emission re-applies it, because the
     // repository only knows the order it was told, not the one the mode implies.
@@ -92,6 +93,12 @@ class PlaylistDetailViewModel(
                 if (reapplyOrderOnNextEmission && playlist != null) {
                     reapplyOrderOnNextEmission = false
                     reapplyAutomaticOrder(playlist)
+                }
+                if (!autoOpenedAddSheet && playlist != null && playlist.items.isEmpty()) {
+                    autoOpenedAddSheet = true
+                    // A fresh or still-empty playlist goes straight to the picker so there is no
+                    // dead-end empty page with only a tiny icon button to find.
+                    stateInternal.update { it.copy(showAddSheet = true, addSelection = emptySet()) }
                 }
             }
         }

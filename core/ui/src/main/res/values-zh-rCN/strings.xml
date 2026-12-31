@@ -398,9 +398,9 @@
     <string name="include_subfolders">包含子目录</string>
     <string name="subfolders_required_hint">这里的视频都在子文件夹里，已自动包含子文件夹。</string>
     <string name="scanning_folder_videos">正在扫描…已发现 %1$d 个视频</string>
-    <string name="snapshot_created">已建好播放列表，共 %1$d 个视频</string>
-    <string name="snapshot_items_added">已添加 %1$d 个视频</string>
-    <string name="snapshot_scan_empty">这个文件夹里没有找到视频。</string>
+    <string name="snapshot_created">已建好播放列表，共 %1$d 项</string>
+    <string name="snapshot_items_added">已添加 %1$d 项</string>
+    <string name="snapshot_scan_empty">这个文件夹里没有找到视频或图片。</string>
     <string name="add">添加</string>
     <string name="snapshot_scan_failed">扫描该文件夹失败，请检查连接后重试。</string>
     <string name="snapshot_refresh_result">新增 %1$d 个、移除 %2$d 个</string>
@@ -429,7 +429,8 @@
     <string name="play_all">全部播放</string>
     <string name="continue_playback">继续播放</string>
     <string name="remove_video_confirmation">从此播放列表移除“%1$s”吗？</string>
-    <string name="empty_playlist_description">点击下方按钮添加视频或文件夹</string>
+    <string name="empty_playlist_description">可以从本机视频、NAS 图片和视频中添加内容</string>
+    <string name="add_media_to_playlist">添加视频或图片</string>
     <string name="playlist_unavailable">此播放列表不再可用</string>
     <string name="no_matching_videos">没有匹配的视频</string>
     <string name="choose_playlist">选择播放列表</string>
@@ -444,7 +445,7 @@
         <item quantity="other">已将 %d 个视频添加到播放列表</item>
     </plurals>
     <plurals name="playlist_video_count">
-        <item quantity="other">%d 个视频</item>
+        <item quantity="other">%d 项</item>
     </plurals>
     <string name="confirm_ssh_host_key_description">在信任前，请将此指纹和您的服务器进行对比</string>
     <string name="ssh_host_key_trusted_fingerprint">已信任的指纹：%1$s</string>
@@ -466,7 +467,10 @@
     <string name="playlist_url">M3U 网址</string>
     <string name="add_m3u_file_playlist">从文件添加 M3U 播放列表</string>
     <string name="add_m3u_url_playlist">从网址添加 M3U 播放列表</string>
-    <string name="create_local_playlist">创建本地播放列表</string>
+    <string name="create_local_playlist">新建空播放列表</string>
+    <string name="create_local_playlist_desc">先创建合集，再添加视频、图片或 NAS 文件夹</string>
+    <string name="add_m3u_url_playlist_desc">从网络 M3U 链接创建合集</string>
+    <string name="add_m3u_file_playlist_desc">从本机 .m3u 文件导入合集</string>
     <string name="choose_playlist_type">创建播放列表</string>
     <string name="decoder_mode_auto">自动</string>
     <string name="no_supported_decoder">没有支持此媒体的解码器可用</string>
@@ -517,11 +521,13 @@
     </plurals>
 
     <!-- Add-to-playlist sheet (playlist detail) -->
-    <string name="add_sheet_local_tab">本地媒体</string>
+    <string name="add_sheet_local_tab">本机视频</string>
     <string name="add_sheet_network_tab">网络文件夹</string>
+    <string name="add_sheet_local_empty">本机没有找到视频。NAS 上的图片和视频可以在「网络文件夹」里挑选。</string>
+    <string name="add_sheet_pick_from_network">去网络文件夹挑选</string>
     <string name="add_selected_to_playlist">加入播放列表（%1$d）</string>
-    <string name="add_this_folder_recursive">添加此文件夹（含子文件夹）</string>
-    <string name="add_items_succeeded">已添加 %1$d 个视频</string>
+    <string name="add_this_folder_recursive">添加此文件夹（含子文件夹、视频和图片）</string>
+    <string name="add_items_succeeded">已添加 %1$d 项</string>
     <string name="snapshot_scan_partial">%1$d 个文件夹不可读，已跳过</string>
     <string name="connection_not_found">未找到该连接</string>
     <string name="m3u_entries_skipped">有 %1$d 个条目无法解析，已跳过</string>
@@ -540,6 +546,9 @@
     <string name="playlist_filter_all">全部</string>
     <string name="playlist_filter_videos">视频</string>
     <string name="playlist_filter_images">图片</string>
+    <string name="pin_folder_to_home">固定到首页</string>
+    <string name="unpin_folder_from_home">取消固定首页</string>
+    <string name="pinned_folders">首页固定文件夹</string>
     <string name="snapshot_source_missing">快照来源缺失</string>
     <string name="snapshot_connection_missing">快照连接缺失</string>
     <string name="snapshot_connection_gone">快照连接已不存在</string>

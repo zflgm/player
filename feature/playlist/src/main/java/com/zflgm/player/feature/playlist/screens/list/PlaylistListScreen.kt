@@ -335,16 +335,19 @@ private fun CreationChooserDialog(
             Column {
                 CreationChoice(
                     label = stringResource(R.string.create_local_playlist),
+                    description = stringResource(R.string.create_local_playlist_desc),
                     icon = NextIcons.Add,
                     onClick = onCreateLocal,
                 )
                 CreationChoice(
                     label = stringResource(R.string.add_m3u_url_playlist),
+                    description = stringResource(R.string.add_m3u_url_playlist_desc),
                     icon = NextIcons.Link,
                     onClick = onCreateUrl,
                 )
                 CreationChoice(
                     label = stringResource(R.string.add_m3u_file_playlist),
+                    description = stringResource(R.string.add_m3u_file_playlist_desc),
                     icon = NextIcons.FileOpen,
                     onClick = onCreateFile,
                 )
@@ -362,11 +365,21 @@ private fun CreationChooserDialog(
 @Composable
 private fun CreationChoice(
     label: String,
+    description: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        text = { Text(label) },
+        text = {
+            Column {
+                Text(label)
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
         leadingIcon = { Icon(icon, contentDescription = null) },
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),

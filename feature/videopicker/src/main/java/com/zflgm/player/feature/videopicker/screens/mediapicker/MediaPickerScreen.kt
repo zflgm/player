@@ -71,6 +71,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -91,6 +92,7 @@ import com.zflgm.player.core.model.ApplicationPreferences
 import com.zflgm.player.core.model.Folder
 import com.zflgm.player.core.model.MediaLayoutMode
 import com.zflgm.player.core.model.MediaViewMode
+import com.zflgm.player.core.model.PinnedNetworkFolder
 import com.zflgm.player.core.model.PlaylistSummary
 import com.zflgm.player.core.model.Video
 import com.zflgm.player.core.ui.R
@@ -371,21 +373,42 @@ internal fun MediaPickerScreenContent(
                             bottom = scaffoldPadding.calculateBottomPadding() + navigationBottomPadding,
                         )
                         val mediaHolder = state.mediaDataState.value
-                        if (mediaHolder == null || mediaHolder.folders.isEmpty() && mediaHolder.videos.isEmpty()) {
-                            NoVideosFound(contentPadding = updatedScaffoldPadding)
+                        val showPinnedFolders = state.folderName == null && state.pinnedFolders.isNotEmpty()
+                        val renderMedia: @Composable () -> Unit = {
+                            if (mediaHolder == null || mediaHolder.folders.isEmpty() && mediaHolder.videos.isEmpty()) {
+                                NoVideosFound(contentPadding = updatedScaffoldPadding)
+                            } else {
+                                MediaView(
+                                    recentlyPlayedVideo = state.recentlyPlayedVideo,
+                                    recentlyPlayedFolder = state.recentlyPlayedFolder,
+                                    mediaHolder = mediaHolder,
+                                    preferences = state.preferences,
+                                    onFolderClick = { onAction(MediaPickerAction.OnFolderClick(it)) },
+                                    onVideoClick = { onAction(MediaPickerAction.OnPlayVideo(it)) },
+                                    selectionManager = selectionManager,
+                                    lazyGridState = lazyGridState,
+                                    focusState = focusState,
+                                    contentPadding = updatedScaffoldPadding,
+                                )
+                            }
+                        }
+                        if (showPinnedFolders) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                PinnedFoldersShelf(
+                                    folders = state.pinnedFolders,
+                                    topPadding = scaffoldPadding.calculateTopPadding(),
+                                    onFolderClick = { onAction(MediaPickerAction.OpenPinnedFolder(it)) },
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                ) {
+                                    renderMedia()
+                                }
+                            }
                         } else {
-                            MediaView(
-                                recentlyPlayedVideo = state.recentlyPlayedVideo,
-                                recentlyPlayedFolder = state.recentlyPlayedFolder,
-                                mediaHolder = mediaHolder,
-                                preferences = state.preferences,
-                                onFolderClick = { onAction(MediaPickerAction.OnFolderClick(it)) },
-                                onVideoClick = { onAction(MediaPickerAction.OnPlayVideo(it)) },
-                                selectionManager = selectionManager,
-                                lazyGridState = lazyGridState,
-                                focusState = focusState,
-                                contentPadding = updatedScaffoldPadding,
-                            )
+                            renderMedia()
                         }
                     }
                     if (isTv) {
@@ -1137,6 +1160,95 @@ private fun SelectionActionsSheet(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PinnedFoldersShelf(
+    folders: List<PinnedNetworkFolder>,
+    topPadding: Dp,
+    onFolderClick: (PinnedNetworkFolder) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = topPadding),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
+        ) {
+            Icon(
+                imageVector = NextIcons.PushPin,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.size(6.dp))
+            Text(
+                text = stringResource(R.string.pinned_folders),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            folders.forEach { folder ->
+                Surface(
+                    onClick = { onFolderClick(folder) },
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                        ) {
+                            Icon(
+                                imageVector = NextIcons.Folder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.size(12.dp))
+                        Column {
+                            Text(
+                                text = folder.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 220.dp),
+                            )
+                            if (folder.connectionName != folder.name) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = folder.connectionName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 220.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 

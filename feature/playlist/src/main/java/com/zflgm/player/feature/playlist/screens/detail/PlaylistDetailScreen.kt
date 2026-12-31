@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -1028,14 +1029,16 @@ private fun PlaylistEmptyState(
         )
         if (showAddButton) {
             Spacer(Modifier.size(16.dp))
-            FilledTonalIconButton(
+            Button(
                 onClick = onAddClick,
                 modifier = Modifier.tvFocusRing(),
             ) {
                 Icon(
                     imageVector = NextIcons.PlaylistAdd,
-                    contentDescription = stringResource(R.string.add_to_playlist),
+                    contentDescription = null,
                 )
+                Spacer(Modifier.size(8.dp))
+                Text(text = stringResource(R.string.add_media_to_playlist))
             }
         }
     }

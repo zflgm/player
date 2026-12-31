@@ -29,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -87,7 +88,9 @@ internal fun NetworkBrowseScreenContent(
     onAction: (NetworkBrowseAction) -> Unit,
 ) {
     val hasVideos = state.files.any { !it.isDirectory && isNetworkVideoFile(it.name) }
-    val canSnapshot = state.files.any { it.isDirectory || isNetworkVideoFile(it.name) }
+    val canSnapshot = state.files.any {
+        it.isDirectory || isNetworkVideoFile(it.name) || isNetworkImageFile(it.name)
+    }
     val visibleFiles = remember(state.files, state.filter) {
         filterNetworkFiles(state.files, state.filter)
     }
@@ -115,6 +118,22 @@ internal fun NetworkBrowseScreenContent(
                             }
                         }
                         if (canSnapshot) {
+                            FilledTonalIconButton(
+                                onClick = { onAction(NetworkBrowseAction.TogglePinFolder) },
+                                modifier = Modifier.tvFocusRing(),
+                            ) {
+                                Icon(
+                                    NextIcons.PushPin,
+                                    contentDescription = stringResource(
+                                        if (state.isCurrentPinned) R.string.unpin_folder_from_home else R.string.pin_folder_to_home,
+                                    ),
+                                    tint = if (state.isCurrentPinned) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        LocalContentColor.current
+                                    },
+                                )
+                            }
                             FilledTonalIconButton(
                                 onClick = { onAction(NetworkBrowseAction.ShowSnapshotDialog) },
                                 modifier = Modifier.tvFocusRing(),

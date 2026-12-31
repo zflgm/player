@@ -7,12 +7,13 @@ import androidx.lifecycle.viewModelScope
 import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.data.repository.MediaRepository
 import com.zflgm.player.core.data.repository.NetworkConnectionRepository
+import com.zflgm.player.core.data.repository.PinnedFolderRepository
 import com.zflgm.player.core.data.repository.PlaylistRepository
 import com.zflgm.player.core.data.repository.PreferencesRepository
 import com.zflgm.player.core.media.network.NetworkClient
 import com.zflgm.player.core.media.network.NetworkDirectoryScanner
 import com.zflgm.player.core.media.network.NetworkUri
-import com.zflgm.player.core.media.network.ScanEvent
+import com.zflgm.player.core.media.network.MediaScanEvent
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.media.network.isNetworkImageFile
 import com.zflgm.player.core.media.network.isNetworkVideoFile
@@ -20,6 +21,7 @@ import com.zflgm.player.core.media.network.sftp.HostKeyMismatch
 import com.zflgm.player.core.model.ApplicationPreferences
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
+import com.zflgm.player.core.model.PinnedNetworkFolder
 import com.zflgm.player.core.model.PlaylistType
 import com.zflgm.player.core.model.Video
 import com.zflgm.player.core.ui.R
@@ -49,6 +51,7 @@ data class NetworkBrowseUiState(
     val isLoading: Boolean = true,
     val error: NetworkBrowseError? = null,
     val snapshot: NetworkSnapshotState? = null,
+    val isCurrentPinned: Boolean = false,
 )
 
 /** Which media kinds the folder grid should show. Folders stay visible in every filter. */
@@ -146,6 +149,7 @@ class NetworkBrowseViewModel(
     private val playlistRepository: PlaylistRepository,
     private val directoryScanner: NetworkDirectoryScanner,
     private val systemService: SystemService,
+    private val pinnedFolderRepository: PinnedFolderRepository,
     mediaRepository: MediaRepository,
     preferencesRepository: PreferencesRepository,
 ) : MviViewModel<NetworkBrowseUiState, NetworkBrowseAction>() {
@@ -192,6 +196,18 @@ class NetworkBrowseViewModel(
                     it.copy(
                         playbackHistory = playbackHistory,
                         recentlyPlayedPath = playbackHistory.maxByOrNull { it.value.lastPlayedAt?.time ?: Long.MIN_VALUE }?.key,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            pinnedFolderRepository.folders.collect { folders ->
+                val conn = connection.value
+                val current = currentPath
+                stateInternal.update {
+                    it.copy(
+                        isCurrentPinned = conn != null && current != null &&
+                            folders.any { folder -> folder.connectionId == conn.id && folder.path == current },
                     )
                 }
             }
@@ -284,6 +300,7 @@ class NetworkBrowseViewModel(
                             files = visible,
                             connection = conn,
                             isLoading = false,
+                            isCurrentPinned = pinnedFolderRepository.isPinned(conn.id, path),
                         )
                     }
                 },
@@ -316,14 +333,32 @@ class NetworkBrowseViewModel(
             is NetworkBrowseAction.ToggleSubfolders -> toggleSubfolders()
             is NetworkBrowseAction.SelectSnapshotTarget -> selectSnapshotTarget(action.playlistId)
             is NetworkBrowseAction.CreateSnapshot -> createSnapshot(action.name, action.recursive)
+            is NetworkBrowseAction.TogglePinFolder -> togglePinFolder()
         }
+    }
+
+    private fun togglePinFolder() {
+        val conn = connection.value ?: return
+        val folderPath = currentPath ?: return
+        val name = folderPath.trimEnd('/').substringAfterLast('/').takeIf(String::isNotBlank) ?: conn.name
+        val pinned = pinnedFolderRepository.toggle(
+            PinnedNetworkFolder(
+                connectionId = conn.id,
+                connectionName = conn.name,
+                path = folderPath,
+                name = name,
+            ),
+        )
+        stateInternal.update { it.copy(isCurrentPinned = pinned) }
     }
 
     private fun showSnapshotDialog() {
         if (stateInternal.value.snapshot != null) return
         val conn = connection.value ?: return
         val foldersOnly = stateInternal.value.files.isNotEmpty() &&
-            stateInternal.value.files.none { file -> !file.isDirectory && isNetworkVideoFile(file.name) }
+            stateInternal.value.files.none { file ->
+                !file.isDirectory && (isNetworkVideoFile(file.name) || isNetworkImageFile(file.name))
+            }
         stateInternal.update {
             it.copy(
                 snapshot = NetworkSnapshotState.Ask(
@@ -396,10 +431,10 @@ class NetworkBrowseViewModel(
                 }
             }
             try {
-                directoryScanner.scan(client, folderPath, recursive)
+                directoryScanner.scanMedia(client, folderPath, recursive)
                     .collect { event ->
                         when (event) {
-                            is ScanEvent.Video -> {
+                            is MediaScanEvent.Media -> {
                                 batch += NetworkUri.build(conn, event.file.path).toString()
                                 discovered++
                                 if (batch.size >= SNAPSHOT_BATCH_SIZE) {
@@ -408,7 +443,7 @@ class NetworkBrowseViewModel(
                                 }
                             }
 
-                            is ScanEvent.FolderUnreadable -> unreadableFolders += event.path
+                            is MediaScanEvent.FolderUnreadable -> unreadableFolders += event.path
                         }
                     }
                 flushBatch()
@@ -495,6 +530,7 @@ sealed interface NetworkBrowseAction {
     data object ShowSnapshotDialog : NetworkBrowseAction
     data object DismissSnapshotDialog : NetworkBrowseAction
     data object ToggleSubfolders : NetworkBrowseAction
+    data object TogglePinFolder : NetworkBrowseAction
 
     /** Null playlistId means the videos go into a playlist that is still to be created. */
     data class SelectSnapshotTarget(val playlistId: Long?) : NetworkBrowseAction
