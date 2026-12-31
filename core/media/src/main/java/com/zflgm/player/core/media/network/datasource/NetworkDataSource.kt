@@ -160,6 +160,10 @@ class NetworkDataSource(
             "NetworkDataSource",
             "Reopening ${currentUri.lastPathSegment} at $nextReadPosition (attempt $retry): ${cause.message}",
         )
+        // Close the failed stream before opening a replacement; every stream owns its handle now
+        // and leaving the old one open would pin a second SMB file handle and its prefetch threads.
+        runCatching { stream?.close() }
+        stream = null
         try {
             Thread.sleep(retry * READ_RETRY_BACKOFF_MS)
             runBlocking {

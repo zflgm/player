@@ -34,16 +34,22 @@ class AppModule {
     fun provideMainViewModel(preferencesRepository: PreferencesRepository) = MainViewModel(preferencesRepository)
 
     @Single
+    fun provideNetworkImageRepository(
+        context: Context,
+        networkSessions: NetworkSessions,
+    ): NetworkImageRepository = NetworkImageRepository(
+        directory = context.cacheDir.resolve("network_image_thumbs"),
+        sessions = networkSessions,
+    )
+
+    @Single
     fun provideImageLoader(
         context: Context,
         preferencesRepository: PreferencesRepository,
         nextDataSourceFactory: NextDataSourceFactory,
         networkSessions: NetworkSessions,
+        imageRepository: NetworkImageRepository,
     ): ImageLoader {
-        val imageRepository = NetworkImageRepository(
-            directory = context.cacheDir.resolve("network_image_thumbs"),
-            sessions = networkSessions,
-        )
         val builder = ImageLoader.Builder(context)
             .components {
                 add(

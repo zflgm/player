@@ -45,6 +45,8 @@ class PrefetchInputStream(
     private var consumeOffset = 0
     private var lastChunk = Long.MAX_VALUE
     private var failure: Throwable? = null
+
+    @Volatile
     private var closed = false
 
     private val readerThreads = Array(readers) {
@@ -62,7 +64,10 @@ class PrefetchInputStream(
                 try {
                     val buffer = buffers[(chunk % SLOTS).toInt()]
                     val fileOffset = startOffset + chunk * SLOT_BYTES
-                    while (read < SLOT_BYTES) {
+                    // A seek abandons the old stream while these reader threads may be mid chunk.
+                    // Stop at the next read boundary instead of finishing the whole 2 MB chunk:
+                    // otherwise rapid scrubbing piles up abandoned reads and starves playback.
+                    while (read < SLOT_BYTES && !closed && !Thread.currentThread().isInterrupted) {
                         val n = reader(fileOffset + read, buffer, read, SLOT_BYTES - read)
                         if (n <= 0) {
                             eof = true

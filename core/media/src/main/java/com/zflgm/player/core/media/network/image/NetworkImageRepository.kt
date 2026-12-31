@@ -63,6 +63,18 @@ class NetworkImageRepository(
         }
     }
 
+    /**
+     * Drops every cached resolution of [uri], typically after the remote file was deleted so a
+     * later request cannot paint the old picture from local disk.
+     */
+    fun invalidate(uri: Uri) {
+        RESOLUTION_BUCKETS.forEach { edgePx ->
+            val baseName = cacheKey(uri, edgePx)
+            File(directory, "$baseName.jpg").delete()
+            File(directory, "$baseName.orig").delete()
+        }
+    }
+
     private fun findExisting(baseName: String): File? {
         val jpeg = File(directory, "$baseName.jpg")
         if (jpeg.isFile && jpeg.length() > 0L) return jpeg
@@ -217,6 +229,9 @@ class NetworkImageRepository(
         const val JPEG_QUALITY = 85
         const val MAX_CACHE_BYTES = 512L * 1024 * 1024
         const val COPY_BUFFER_BYTES = 64 * 1024
+
+        /** Must match the buckets returned by [NetworkImageFetcher.Factory.resolutionBucket]. */
+        private val RESOLUTION_BUCKETS = intArrayOf(512, 1024, 2048)
 
         fun mimeTypeFor(file: File, uri: Uri): String =
             if (file.extension.equals("jpg", ignoreCase = true)) {

@@ -10,7 +10,6 @@ import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
-import com.hierynomus.smbj.share.File
 import com.zflgm.player.core.common.Logger
 import com.zflgm.player.core.media.network.NetworkClient
 import com.zflgm.player.core.media.network.PrefetchInputStream
@@ -32,10 +31,6 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
     private var smbConnection: Connection? = null
     private var session: Session? = null
     private var diskShare: DiskShare? = null
-
-    private val leaseLock = Any()
-    private var currentLease: FileLease? = null
-    private val retiredLeases = mutableListOf<FileLease>()
 
     private val shareName: String get() = connection.path.trim('/')
 
@@ -80,9 +75,6 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
                 ?: error("Share '$shareName' is not a disk share")
             share.list("")
 
-            // A fresh session invalidates any handles cached from the previous one.
-            clearLeases()
-
             client = smbClient
             smbConnection = conn
             session = sess
@@ -92,7 +84,6 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
     }
 
     override suspend fun disconnect() = withContext(Dispatchers.IO) {
-        clearLeases()
         runCatching { diskShare?.close() }
         runCatching { session?.close() }
         runCatching { smbConnection?.close() }
@@ -136,37 +127,40 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
     override suspend fun fileSize(path: String): Long = withContext(Dispatchers.IO) {
         runCatching {
             if (!isConnected()) connect().getOrThrow()
-            val lease = acquireLease(path)
+            val file = openReadFile(ensureShare(), path)
             try {
                 // Cached on the open handle, so repeat calls cost no round trips.
-                lease.file.fileInformation.standardInformation.endOfFile
+                file.fileInformation.standardInformation.endOfFile
             } finally {
-                releaseLease(lease)
+                runCatching { file.close() }
             }
         }.getOrDefault(-1L)
     }
 
     override suspend fun openStream(path: String, offset: Long): InputStream = withContext(Dispatchers.IO) {
         if (!isConnected()) connect().getOrThrow()
-        val lease = acquireLease(path)
+        // Every stream owns its own SMB handle. Reusing one handle across seeks let abandoned
+        // prefetch threads read through the same handle as the newly opened stream; closing this
+        // handle on close is also what releases the old reader threads promptly.
+        val file = openReadFile(ensureShare(), path)
         PrefetchInputStream(
             reader = { fileOffset, buffer, destOffset, length ->
-                lease.file.read(buffer, fileOffset, destOffset, length)
+                file.read(buffer, fileOffset, destOffset, length)
             },
             startOffset = offset,
-            onClosed = { releaseLease(lease) },
+            onClosed = { runCatching { file.close() } },
         )
     }
 
     override suspend fun openDirectStream(path: String, offset: Long): InputStream = withContext(Dispatchers.IO) {
         if (!isConnected()) connect().getOrThrow()
-        val lease = acquireLease(path)
+        val file = openReadFile(ensureShare(), path)
         DirectSmbInputStream(
             reader = { fileOffset, buffer, destOffset, length ->
-                lease.file.read(buffer, fileOffset, destOffset, length)
+                file.read(buffer, fileOffset, destOffset, length)
             },
             startOffset = offset,
-            onClosed = { releaseLease(lease) },
+            onClosed = { runCatching { file.close() } },
         )
     }
 
@@ -179,50 +173,7 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
     override suspend fun deleteFile(path: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             if (!isConnected()) connect().getOrThrow()
-            // The server refuses to delete a file this client still holds open, and the player keeps a
-            // lease on exactly the file the user is watching, so the handles go first.
-            clearLeases()
             ensureShare().rm(smbPath(path.trim('/')))
-        }
-    }
-
-    /** Returns the file handle for [path], opening it on first use and keeping it for later seeks. */
-    private fun acquireLease(path: String): FileLease = synchronized(leaseLock) {
-        val existing = currentLease?.takeIf { it.path == path }
-        if (existing != null) {
-            existing.borrows++
-            existing
-        } else {
-            val fresh = FileLease(path, openReadFile(ensureShare(), path))
-            currentLease?.let { old ->
-                if (old.borrows == 0) {
-                    runCatching { old.file.close() }
-                } else {
-                    // A stream is still reading it; close once that stream releases it.
-                    retiredLeases.add(old)
-                }
-            }
-            currentLease = fresh
-            fresh.borrows = 1
-            fresh
-        }
-    }
-
-    private fun releaseLease(lease: FileLease) {
-        synchronized(leaseLock) {
-            lease.borrows--
-            if (lease.borrows == 0 && retiredLeases.remove(lease)) {
-                runCatching { lease.file.close() }
-            }
-        }
-    }
-
-    private fun clearLeases() {
-        synchronized(leaseLock) {
-            runCatching { currentLease?.file?.close() }
-            retiredLeases.forEach { runCatching { it.file.close() } }
-            retiredLeases.clear()
-            currentLease = null
         }
     }
 
@@ -236,10 +187,6 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
     )
 
     private fun smbPath(relative: String): String = relative.replace('/', '\\')
-}
-
-private class FileLease(val path: String, val file: File) {
-    var borrows = 0
 }
 
 

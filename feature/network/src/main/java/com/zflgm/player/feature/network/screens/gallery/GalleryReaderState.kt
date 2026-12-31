@@ -5,12 +5,12 @@ enum class GalleryReadingMode {
     /** LocalViewer-style webtoon layout: images stacked vertically and filled to the screen width. */
     CONTINUOUS_VERTICAL,
 
-    /** One image per screen, swiped horizontally. */
-    HORIZONTAL_PAGER;
+    /** LocalViewer-style sideways strip: images placed edge to edge and scrolled horizontally. */
+    CONTINUOUS_HORIZONTAL;
 
     fun toggled(): GalleryReadingMode = when (this) {
-        CONTINUOUS_VERTICAL -> HORIZONTAL_PAGER
-        HORIZONTAL_PAGER -> CONTINUOUS_VERTICAL
+        CONTINUOUS_VERTICAL -> CONTINUOUS_HORIZONTAL
+        CONTINUOUS_HORIZONTAL -> CONTINUOUS_VERTICAL
     }
 }
 

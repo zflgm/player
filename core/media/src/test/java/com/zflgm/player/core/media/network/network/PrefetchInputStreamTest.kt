@@ -1,10 +1,13 @@
 package com.zflgm.player.core.media.network
 
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrefetchInputStreamTest {
@@ -116,6 +119,32 @@ class PrefetchInputStreamTest {
         stream.close()
 
         assertThrows(IOException::class.java) { stream.read() }
+    }
+
+    @Test
+    fun `closing stops reader threads at the next read boundary`() {
+        val entered = CountDownLatch(2)
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val stream = PrefetchInputStream(
+            reader = { _, buffer, offset, length ->
+                calls.incrementAndGet()
+                entered.countDown()
+                release.await(5, TimeUnit.SECONDS)
+                val n = minOf(length, 1024)
+                java.util.Arrays.fill(buffer, offset, offset + n, 1)
+                n
+            },
+            startOffset = 0,
+        )
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        stream.close()
+        release.countDown()
+        Thread.sleep(300)
+
+        // One in-flight read per reader is allowed to finish; no further 2 MB chunk is started.
+        assertEquals(2, calls.get())
     }
 
     private fun randomAccessReader(source: ByteArray): OffsetReader =

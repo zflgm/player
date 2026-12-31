@@ -3,6 +3,7 @@ package com.zflgm.player.feature.network.screens.gallery
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,8 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,13 +29,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,13 +60,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -76,7 +72,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -87,6 +82,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import com.zflgm.player.core.ui.R
+import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.designsystem.NextIcons
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -100,6 +96,21 @@ fun NetworkGalleryScreen(
     viewModel: NetworkGalleryViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            val message = when (event) {
+                is NetworkGalleryEvent.ImageDeleted ->
+                    context.getString(R.string.reader_image_deleted, event.name)
+
+                is NetworkGalleryEvent.DeleteFailed -> event.reason?.let { reason ->
+                    context.getString(R.string.reader_delete_failed_reason, reason)
+                } ?: context.getString(R.string.reader_delete_failed)
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     NetworkGalleryScreenContent(
         state = state,
@@ -170,9 +181,11 @@ internal fun NetworkGalleryScreenContent(
                 GalleryReader(
                     images = state.images,
                     startIndex = state.startIndex,
+                    isDeleting = state.isDeleting,
                     chromeVisible = chromeVisible,
                     onToggleChrome = { chromeVisible = !chromeVisible },
                     onNavigateUp = { onAction(NetworkGalleryAction.NavigateUp) },
+                    onDeleteImage = { image -> onAction(NetworkGalleryAction.Delete(image)) },
                 )
             }
         }
@@ -192,9 +205,11 @@ internal fun NetworkGalleryScreenContent(
 private fun GalleryReader(
     images: List<NetworkGalleryImage>,
     startIndex: Int,
+    isDeleting: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
     onNavigateUp: () -> Unit,
+    onDeleteImage: (NetworkGalleryImage) -> Unit,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -205,8 +220,11 @@ private fun GalleryReader(
     val screenHeightPx = remember(configuration, density) {
         with(density) { configuration.screenHeightDp.dp.roundToPx() }
     }
-    val continuousDecodeHeightPx = remember(screenWidthPx, screenHeightPx) {
+    val verticalDecodeHeightPx = remember(screenWidthPx, screenHeightPx) {
         maxOf(screenHeightPx, (screenWidthPx * CONTINUOUS_DECODE_HEIGHT_FACTOR).roundToInt())
+    }
+    val horizontalDecodeWidthPx = remember(screenWidthPx, screenHeightPx) {
+        maxOf(screenWidthPx, (screenHeightPx * CONTINUOUS_DECODE_WIDTH_FACTOR).roundToInt())
     }
     val initialIndex = remember(images.size, startIndex) {
         normalizeGalleryIndex(startIndex, images.size)
@@ -214,38 +232,43 @@ private fun GalleryReader(
     var readingMode by rememberSaveable { mutableStateOf(GalleryReadingMode.CONTINUOUS_VERTICAL) }
     var currentIndex by rememberSaveable { mutableIntStateOf(initialIndex) }
     var showGrid by rememberSaveable { mutableStateOf(false) }
-    var zoomedPagerPage by remember { mutableIntStateOf(-1) }
-    val pagerState = rememberPagerState(
-        initialPage = initialIndex,
-        pageCount = { images.size },
-    )
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    var deleteTarget by remember { mutableStateOf<NetworkGalleryImage?>(null) }
+    val verticalListState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    val horizontalListState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val scope = rememberCoroutineScope()
 
-    // The active layout follows the shared current index; switching modes and restoring after a
-    // configuration change both keep the reader on the same image.
+    // The active layout follows the shared current index; switching modes, deleting an image and
+    // restoring after a configuration change all keep the reader on the same place in the set.
     LaunchedEffect(readingMode, images) {
         when (readingMode) {
             GalleryReadingMode.CONTINUOUS_VERTICAL -> {
                 val target = normalizeGalleryIndex(currentIndex, images.size)
-                listState.scrollToItem(target)
-                snapshotFlow { listState.firstVisibleItemIndex }
+                verticalListState.scrollToItem(target)
+                snapshotFlow { verticalListState.firstVisibleItemIndex }
                     .distinctUntilChanged()
                     .collect { page -> currentIndex = normalizeGalleryIndex(page, images.size) }
             }
 
-            GalleryReadingMode.HORIZONTAL_PAGER -> {
+            GalleryReadingMode.CONTINUOUS_HORIZONTAL -> {
                 val target = normalizeGalleryIndex(currentIndex, images.size)
-                pagerState.scrollToPage(target)
-                snapshotFlow { pagerState.currentPage }
+                horizontalListState.scrollToItem(target)
+                snapshotFlow { horizontalListState.firstVisibleItemIndex }
                     .distinctUntilChanged()
                     .collect { page -> currentIndex = normalizeGalleryIndex(page, images.size) }
             }
         }
     }
 
-    LaunchedEffect(readingMode, images, currentIndex, screenWidthPx, continuousDecodeHeightPx) {
-        if (readingMode != GalleryReadingMode.CONTINUOUS_VERTICAL || images.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(
+        readingMode,
+        images,
+        currentIndex,
+        screenWidthPx,
+        screenHeightPx,
+        verticalDecodeHeightPx,
+        horizontalDecodeWidthPx,
+    ) {
+        if (images.isEmpty()) return@LaunchedEffect
         val neighbours = listOf(currentIndex + 1, currentIndex - 1).filter { it in images.indices }
         if (neighbours.isEmpty()) return@LaunchedEffect
         // Let the visible image get the link first; then warm the next one before the previous.
@@ -254,12 +277,21 @@ private fun GalleryReader(
         coroutineScope {
             launch {
                 neighbours.forEach { index ->
-                    val request = continuousImageRequest(
-                        context = context,
-                        image = images[index],
-                        widthPx = screenWidthPx,
-                        heightPx = continuousDecodeHeightPx,
-                    )
+                    val request = if (readingMode == GalleryReadingMode.CONTINUOUS_VERTICAL) {
+                        galleryImageRequest(
+                            context = context,
+                            image = images[index],
+                            widthPx = screenWidthPx,
+                            heightPx = verticalDecodeHeightPx,
+                        )
+                    } else {
+                        galleryImageRequest(
+                            context = context,
+                            image = images[index],
+                            widthPx = horizontalDecodeWidthPx,
+                            heightPx = screenHeightPx,
+                        )
+                    }
                     try {
                         imageLoader.execute(request)
                     } catch (error: CancellationException) {
@@ -272,19 +304,14 @@ private fun GalleryReader(
         }
     }
 
-    LaunchedEffect(pagerState.currentPage, readingMode) {
-        if (zoomedPagerPage != -1 && zoomedPagerPage != pagerState.currentPage) zoomedPagerPage = -1
-    }
-
     fun jumpToImage(index: Int) {
         val target = normalizeGalleryIndex(index, images.size)
         currentIndex = target
         showGrid = false
-        zoomedPagerPage = -1
         scope.launch {
             when (readingMode) {
-                GalleryReadingMode.CONTINUOUS_VERTICAL -> listState.scrollToItem(target)
-                GalleryReadingMode.HORIZONTAL_PAGER -> pagerState.scrollToPage(target)
+                GalleryReadingMode.CONTINUOUS_VERTICAL -> verticalListState.scrollToItem(target)
+                GalleryReadingMode.CONTINUOUS_HORIZONTAL -> horizontalListState.scrollToItem(target)
             }
         }
     }
@@ -293,19 +320,17 @@ private fun GalleryReader(
         when (readingMode) {
             GalleryReadingMode.CONTINUOUS_VERTICAL -> ContinuousGalleryReader(
                 images = images,
-                listState = listState,
+                listState = verticalListState,
                 screenWidthPx = screenWidthPx,
-                decodeHeightPx = continuousDecodeHeightPx,
+                decodeHeightPx = verticalDecodeHeightPx,
                 onToggleChrome = onToggleChrome,
             )
 
-            GalleryReadingMode.HORIZONTAL_PAGER -> PagedGalleryReader(
+            GalleryReadingMode.CONTINUOUS_HORIZONTAL -> HorizontalGalleryReader(
                 images = images,
-                pagerState = pagerState,
-                zoomedPagerPage = zoomedPagerPage,
-                screenWidthPx = screenWidthPx,
+                listState = horizontalListState,
                 screenHeightPx = screenHeightPx,
-                onZoomedPageChange = { page -> zoomedPagerPage = page },
+                decodeWidthPx = horizontalDecodeWidthPx,
                 onToggleChrome = onToggleChrome,
             )
         }
@@ -333,7 +358,6 @@ private fun GalleryReader(
                     }
                     IconButton(
                         onClick = {
-                            zoomedPagerPage = -1
                             readingMode = readingMode.toggled()
                         },
                     ) {
@@ -345,6 +369,16 @@ private fun GalleryReader(
                             },
                             contentDescription = stringResource(R.string.reader_mode_switch),
                             tint = Color.White,
+                        )
+                    }
+                    IconButton(
+                        onClick = { deleteTarget = current },
+                        enabled = !isDeleting,
+                    ) {
+                        Icon(
+                            imageVector = NextIcons.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                            tint = if (isDeleting) Color.White.copy(alpha = 0.38f) else Color.White,
                         )
                     }
                 },
@@ -359,6 +393,17 @@ private fun GalleryReader(
             currentIndex = currentIndex,
             onDismiss = { showGrid = false },
             onJumpToImage = ::jumpToImage,
+        )
+    }
+
+    deleteTarget?.let { image ->
+        DeleteImageDialog(
+            image = image,
+            onDismiss = { deleteTarget = null },
+            onConfirm = {
+                deleteTarget = null
+                onDeleteImage(image)
+            },
         )
     }
 }
@@ -404,7 +449,7 @@ private fun ContinuousGalleryImage(
         mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
     }
     val request = remember(context, image.uri, retryKey, widthPx, heightPx) {
-        continuousImageRequest(context, image, widthPx, heightPx)
+        galleryImageRequest(context, image, widthPx, heightPx)
     }
 
     Box(
@@ -457,39 +502,126 @@ private fun ContinuousGalleryImage(
 }
 
 @Composable
-private fun PagedGalleryReader(
+private fun HorizontalGalleryReader(
     images: List<NetworkGalleryImage>,
-    pagerState: PagerState,
-    zoomedPagerPage: Int,
-    screenWidthPx: Int,
+    listState: LazyListState,
     screenHeightPx: Int,
-    onZoomedPageChange: (Int) -> Unit,
+    decodeWidthPx: Int,
     onToggleChrome: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            beyondViewportPageCount = 1,
-            userScrollEnabled = zoomedPagerPage != pagerState.currentPage,
-        ) { page ->
-            ZoomableGalleryImage(
-                image = images[page],
-                screenWidthPx = screenWidthPx,
-                screenHeightPx = screenHeightPx,
-                onTap = onToggleChrome,
-                onZoomChanged = { zoomed ->
-                    onZoomedPageChange(
-                        when {
-                            zoomed -> page
-                            zoomedPagerPage == page -> -1
-                            else -> zoomedPagerPage
-                        },
-                    )
-                },
+    LazyRow(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { onToggleChrome() })
+            },
+        horizontalArrangement = Arrangement.spacedBy(CONTINUOUS_IMAGE_GAP),
+    ) {
+        items(count = images.size, key = { index -> images[index].path }) { index ->
+            HorizontalGalleryImage(
+                image = images[index],
+                heightPx = screenHeightPx,
+                widthPx = decodeWidthPx,
             )
         }
     }
+}
+
+@Composable
+private fun HorizontalGalleryImage(
+    image: NetworkGalleryImage,
+    heightPx: Int,
+    widthPx: Int,
+) {
+    val context = LocalContext.current
+    var aspectRatio by remember(image.uri) { mutableFloatStateOf(0f) }
+    var retryKey by remember(image.uri) { mutableIntStateOf(0) }
+    var imageState by remember(image.uri) {
+        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+    }
+    val request = remember(context, image.uri, retryKey, widthPx, heightPx) {
+        galleryImageRequest(context, image, widthPx, heightPx)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .then(
+                if (aspectRatio > 0f) {
+                    Modifier.aspectRatio(aspectRatio)
+                } else {
+                    Modifier.width(HORIZONTAL_IMAGE_PLACEHOLDER_WIDTH)
+                },
+            )
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = request,
+            contentDescription = image.name,
+            contentScale = ContentScale.Fit,
+            onState = { state ->
+                imageState = state
+                if (state is AsyncImagePainter.State.Success) {
+                    val intrinsic = state.painter.intrinsicSize
+                    if (intrinsic.width > 0f && intrinsic.height > 0f) {
+                        aspectRatio = intrinsic.width / intrinsic.height
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        when (imageState) {
+            is AsyncImagePainter.State.Empty, is AsyncImagePainter.State.Loading -> {
+                CircularProgressIndicator(color = Color.White)
+            }
+
+            is AsyncImagePainter.State.Error -> {
+                ImageLoadError(
+                    image = image,
+                    onRetry = {
+                        imageState = AsyncImagePainter.State.Empty
+                        retryKey++
+                    },
+                )
+            }
+
+            is AsyncImagePainter.State.Success -> Unit
+        }
+    }
+}
+
+@Composable
+private fun DeleteImageDialog(
+    image: NetworkGalleryImage,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    NextDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.reader_delete_image_title)) },
+        content = {
+            Text(
+                text = stringResource(R.string.reader_delete_image_message, image.name),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(R.string.delete),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -538,103 +670,6 @@ private fun GalleryTopBar(
             }
         }
         actions()
-    }
-}
-
-@Composable
-private fun ZoomableGalleryImage(
-    image: NetworkGalleryImage,
-    screenWidthPx: Int,
-    screenHeightPx: Int,
-    onTap: () -> Unit,
-    onZoomChanged: (Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-    var scale by remember(image.uri) { mutableFloatStateOf(1f) }
-    var offset by remember(image.uri) { mutableStateOf(Offset.Zero) }
-    var containerSize by remember(image.uri) { mutableStateOf(IntSize.Zero) }
-    var retryKey by remember(image.uri) { mutableIntStateOf(0) }
-    var imageState by remember(image.uri) {
-        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
-    }
-
-    val request = remember(image.uri, retryKey, screenWidthPx, screenHeightPx) {
-        ImageRequest.Builder(context)
-            .data(image.uri)
-            .size(screenWidthPx, screenHeightPx)
-            .build()
-    }
-    val transformableState = rememberTransformableState { zoomChange, panChange, _ ->
-        val newScale = (scale * zoomChange).coerceIn(1f, MAX_ZOOM)
-        val maxX = (containerSize.width * (newScale - 1f)) / 2f
-        val maxY = (containerSize.height * (newScale - 1f)) / 2f
-        val newOffset = if (newScale <= 1f) {
-            Offset.Zero
-        } else {
-            Offset(
-                x = (offset.x + panChange.x).coerceIn(-maxX, maxX),
-                y = (offset.y + panChange.y).coerceIn(-maxY, maxY),
-            )
-        }
-        scale = newScale
-        offset = newOffset
-        onZoomChanged(newScale > 1.01f)
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { containerSize = it },
-        contentAlignment = Alignment.Center,
-    ) {
-        AsyncImage(
-            model = request,
-            contentDescription = image.name,
-            contentScale = ContentScale.Fit,
-            onState = { imageState = it },
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(image.uri) {
-                    detectTapGestures(
-                        onTap = { onTap() },
-                        onDoubleTap = {
-                            val newScale = if (scale > 1.01f) 1f else DOUBLE_TAP_ZOOM
-                            scale = newScale
-                            offset = Offset.Zero
-                            onZoomChanged(newScale > 1.01f)
-                        },
-                    )
-                }
-                .transformable(
-                    state = transformableState,
-                    canPan = { scale > 1.01f },
-                    lockRotationOnZoomPan = true,
-                )
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = offset.x
-                    translationY = offset.y
-                },
-        )
-
-        when (imageState) {
-            is AsyncImagePainter.State.Empty, is AsyncImagePainter.State.Loading -> {
-                CircularProgressIndicator(color = Color.White)
-            }
-
-            is AsyncImagePainter.State.Error -> {
-                ImageLoadError(
-                    image = image,
-                    onRetry = {
-                        imageState = AsyncImagePainter.State.Empty
-                        retryKey++
-                    },
-                )
-            }
-
-            is AsyncImagePainter.State.Success -> Unit
-        }
     }
 }
 
@@ -829,7 +864,7 @@ private fun GalleryMessage(
     }
 }
 
-private fun continuousImageRequest(
+private fun galleryImageRequest(
     context: Context,
     image: NetworkGalleryImage,
     widthPx: Int,
@@ -842,7 +877,7 @@ private fun continuousImageRequest(
 private val GalleryReadingMode.labelRes: Int
     get() = when (this) {
         GalleryReadingMode.CONTINUOUS_VERTICAL -> R.string.reader_mode_continuous
-        GalleryReadingMode.HORIZONTAL_PAGER -> R.string.reader_mode_pager
+        GalleryReadingMode.CONTINUOUS_HORIZONTAL -> R.string.reader_mode_horizontal
     }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -851,11 +886,11 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-private const val MAX_ZOOM = 6f
-private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val CONTINUOUS_IMAGE_GAP_DP = 15
 private const val CONTINUOUS_IMAGE_PLACEHOLDER_HEIGHT_DP = 320
+private const val HORIZONTAL_IMAGE_PLACEHOLDER_WIDTH_DP = 320
 private const val CONTINUOUS_DECODE_HEIGHT_FACTOR = 2.2f
+private const val CONTINUOUS_DECODE_WIDTH_FACTOR = 2.2f
 private const val NEIGHBOUR_PREFETCH_DELAY_MS = 350L
 private const val READER_GRID_SHEET_HEIGHT_FRACTION = 0.72f
 private const val READER_GRID_SHEET_WIDTH_FRACTION = 0.9f
@@ -863,6 +898,7 @@ private const val GRID_THUMBNAIL_SIZE_PX = 320
 private const val GRID_CURRENT_BORDER_WIDTH = 2
 private val CONTINUOUS_IMAGE_GAP = CONTINUOUS_IMAGE_GAP_DP.dp
 private val CONTINUOUS_IMAGE_PLACEHOLDER_HEIGHT = CONTINUOUS_IMAGE_PLACEHOLDER_HEIGHT_DP.dp
+private val HORIZONTAL_IMAGE_PLACEHOLDER_WIDTH = HORIZONTAL_IMAGE_PLACEHOLDER_WIDTH_DP.dp
 private val GRID_CURRENT_BORDER = GRID_CURRENT_BORDER_WIDTH.dp
 private val ReaderSheetSurface = Color(0xFF0F141C)
 private val ReaderThumbnailSurface = Color(0xFF1B2230)

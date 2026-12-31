@@ -6,10 +6,10 @@ import org.junit.Test
 class GalleryReaderStateTest {
 
     @Test
-    fun `reader defaults to continuous vertical and toggles to horizontal pager`() {
+    fun `reader defaults to continuous vertical and toggles to continuous horizontal`() {
         assertEquals(GalleryReadingMode.CONTINUOUS_VERTICAL, GalleryReadingMode.CONTINUOUS_VERTICAL.toggled().toggled())
-        assertEquals(GalleryReadingMode.HORIZONTAL_PAGER, GalleryReadingMode.CONTINUOUS_VERTICAL.toggled())
-        assertEquals(GalleryReadingMode.CONTINUOUS_VERTICAL, GalleryReadingMode.HORIZONTAL_PAGER.toggled())
+        assertEquals(GalleryReadingMode.CONTINUOUS_HORIZONTAL, GalleryReadingMode.CONTINUOUS_VERTICAL.toggled())
+        assertEquals(GalleryReadingMode.CONTINUOUS_VERTICAL, GalleryReadingMode.CONTINUOUS_HORIZONTAL.toggled())
     }
 
     @Test
