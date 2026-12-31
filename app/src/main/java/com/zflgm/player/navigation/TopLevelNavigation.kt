@@ -2,12 +2,12 @@ package com.zflgm.player.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -183,16 +183,11 @@ internal fun TopLevelNavState.navigationTransition(initialState: Scene<NavKey>, 
         return fadeIn(tween(200, easing = LinearEasing)) togetherWith fadeOut(tween(200, easing = LinearEasing))
     }
 
-    // Quick Back can select the pop spec while the animated scenes still describe the push.
-    // Keep the direction tied to those scenes so the existing slide can reverse smoothly.
-    val isPop = initialState.previousEntries.any { it.contentKey == targetState.entries.lastOrNull()?.contentKey }
-    return slideInHorizontally(
-        initialOffsetX = { if (isPop) -(it * 0.3f).toInt() else it },
-        animationSpec = tween(durationMillis = 200, easing = LinearEasing),
-    ) togetherWith slideOutHorizontally(
-        targetOffsetX = { if (isPop) it else -(it * 0.3f).toInt() },
-        animationSpec = tween(durationMillis = 200, easing = LinearEasing),
-    )
+    // A full-screen slide on a 3048×2032 tablet moves two whole Compose scenes every frame and
+    // visibly dropped frames even for an empty playlist. Page changes inside a tab are now
+    // immediate; the rail/bottom bar also stop animating so no layout/alpha transition runs
+    // alongside the new screen's first composition.
+    return EnterTransition.None togetherWith ExitTransition.None
 }
 
 @Composable

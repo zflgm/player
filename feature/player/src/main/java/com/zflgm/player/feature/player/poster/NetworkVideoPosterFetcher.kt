@@ -2,6 +2,7 @@ package com.zflgm.player.feature.player.poster
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaDataSource as AndroidMediaDataSource
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -25,6 +26,7 @@ import com.zflgm.player.core.media.network.NetworkVideoPoster
 import io.github.anilbeesetti.nextlib.mediainfo.MediaThumbnailRetriever
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
@@ -176,6 +178,13 @@ internal class NetworkVideoPosterGenerator(
             } finally {
                 runCatching { dataSource.close() }
             }
+            // Some MP4/MOV files keep their moov index at the end of the file, or their first
+            // keyframe sits past the 14 MiB prefix. A random-access MediaDataSource lets the
+            // platform retriever read only the index/tail it needs instead of downloading the
+            // whole video, and still decodes the first sync frame locally.
+            extractWithRemoteRetriever(mediaUri)?.let { frame ->
+                return saveFrame(frame, target)
+            }
             Logger.logInfo(TAG, "No frame could be extracted from $mediaUri")
             return null
         } catch (error: CancellationException) {
@@ -216,6 +225,100 @@ internal class NetworkVideoPosterGenerator(
         }
     } catch (_: Exception) {
         null
+    }
+
+    private fun extractWithRemoteRetriever(mediaUri: String): Bitmap? {
+        val source = RemoteMediaDataSource(Uri.parse(mediaUri), dataSourceFactory)
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(source)
+            retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } catch (_: Exception) {
+            null
+        } finally {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching { retriever.close() }
+            } else {
+                runCatching { retriever.release() }
+            }
+            runCatching { source.close() }
+        }
+    }
+
+    /**
+     * Random-access bridge from the platform [MediaMetadataRetriever] to the player's own
+     * network [MediaDataSource]. The retriever can seek to a trailing MP4 moov atom or a
+     * distant keyframe without downloading the whole file; reopening a stream at an arbitrary
+     * offset is supported by every network client.
+     */
+    private class RemoteMediaDataSource(
+        private val uri: Uri,
+        private val factory: MediaDataSource.Factory,
+    ) : AndroidMediaDataSource() {
+        private var source: MediaDataSource? = null
+        private var sourcePosition = -1L
+        private var totalSize = -1L
+
+        @Synchronized
+        override fun getSize(): Long {
+            if (totalSize >= 0L) return totalSize
+            val probe = factory.createDataSource()
+            return try {
+                val size = probe.open(DataSpec.Builder().setUri(uri).build())
+                totalSize = size
+                size
+            } finally {
+                runCatching { probe.close() }
+            }
+        }
+
+        @Synchronized
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+            if (size == 0) return 0
+            if (totalSize >= 0L && position >= totalSize) return -1
+            try {
+                if (source == null || sourcePosition != position) {
+                    closeSource()
+                    val opened = factory.createDataSource()
+                    opened.open(
+                        DataSpec.Builder()
+                            .setUri(uri)
+                            .setPosition(position)
+                            .build(),
+                    )
+                    source = opened
+                    sourcePosition = position
+                }
+                val wanted = if (totalSize >= 0L) {
+                    minOf(size.toLong(), (totalSize - position).coerceAtLeast(0L)).toInt()
+                } else {
+                    size
+                }
+                if (wanted <= 0) return -1
+                var total = 0
+                while (total < wanted) {
+                    val read = source?.read(buffer, offset + total, wanted - total) ?: -1
+                    if (read <= 0) break
+                    total += read
+                }
+                return if (total == 0) -1 else total
+            } catch (error: Exception) {
+                closeSource()
+                throw IOException("Remote read failed at $position", error)
+            }
+        }
+
+        @Synchronized
+        override fun close() {
+            closeSource()
+        }
+
+        private fun closeSource() {
+            runCatching { source?.close() }
+            source = null
+            sourcePosition = -1L
+        }
     }
 
     private fun saveFrame(frame: Bitmap, target: File): File? {

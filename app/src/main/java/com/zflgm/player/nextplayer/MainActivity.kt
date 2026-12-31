@@ -204,13 +204,9 @@ fun NavigationLayout(
         Scaffold(
             modifier = modifier,
             bottomBar = {
-                // Same duration and easing as the page transition (TopLevelNavState.navigationTransition)
-                // so the bar is fully gone before the incoming page settles over it.
-                AnimatedVisibility(
-                    visible = showNavigation && showBottomBar,
-                    enter = fadeIn(tween(200, easing = LinearEasing)) + slideInVertically(tween(200, easing = LinearEasing)) { it },
-                    exit = fadeOut(tween(200, easing = LinearEasing)) + slideOutVertically(tween(200, easing = LinearEasing)) { it },
-                ) {
+                // Hide immediately on push: animating the bar while the new page composes
+                // competed with the page transition on large tablets.
+                if (showNavigation && showBottomBar) {
                     NextNavigationBar(state = state)
                 }
             },
@@ -227,11 +223,7 @@ fun NavigationLayout(
                 }
             },
         )
-        AnimatedVisibility(
-            visible = showNavRail && showNavigation,
-            enter = fadeIn(tween(200, easing = LinearEasing)) + expandHorizontally(tween(200, easing = LinearEasing), expandFrom = Alignment.Start),
-            exit = fadeOut(tween(200, easing = LinearEasing)) + shrinkHorizontally(tween(200, easing = LinearEasing), shrinkTowards = Alignment.Start),
-        ) {
+        if (showNavRail && showNavigation) {
             NextNavigationRail(
                 state = state,
                 modifier = Modifier.onSizeChanged { railWidth = with(density) { it.width.toDp() } },
