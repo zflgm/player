@@ -69,7 +69,17 @@ android {
         }
 
         getByName("debug") {
-            isDebuggable = true
+            // This is the build installed on the tablet from CI. Keep the ".debug" package and
+            // debug signing key so it updates in place, but run it R8-optimized like release:
+            // unoptimized Compose debug builds make the playlist grid take hundreds of ms per
+            // frame on the tablet and are the main source of perceived UI stutter.
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             applicationIdSuffix = ".debug"
         }
 

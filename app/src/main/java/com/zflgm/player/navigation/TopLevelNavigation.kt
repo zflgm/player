@@ -2,6 +2,8 @@ package com.zflgm.player.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -187,11 +189,23 @@ class TopLevelNavState(
 fun TopLevelNavState.isNavigationBetweenTopLevelDestinations(initialState: Scene<NavKey>, targetState: Scene<NavKey>): Boolean =
     topLevelContentKeys.run { contains(initialState.entries.lastOrNull()?.contentKey) && contains(targetState.entries.lastOrNull()?.contentKey) }
 
+private fun Scene<NavKey>.isPlaylistDetailScene(): Boolean =
+    entries.any { entry ->
+        val key = entry.contentKey
+        key is PlaylistDetailRoute || key.toString().contains("PlaylistDetailRoute")
+    }
+
 internal fun TopLevelNavState.navigationTransition(
     initialState: Scene<NavKey>,
     targetState: Scene<NavKey>,
     forward: Boolean = true,
 ): ContentTransform {
+    // Playlist detail lives inside the tab's fixed content pane. Animating it while its first grid
+    // frame composes (20 covers, Coil requests) freezes the motion halfway and reads as a stutter;
+    // swapping it immediately keeps the rail and bottom bar still and the page snaps in.
+    if (initialState.isPlaylistDetailScene() || targetState.isPlaylistDetailScene()) {
+        return EnterTransition.None togetherWith ExitTransition.None
+    }
     if (isNavigationBetweenTopLevelDestinations(initialState, targetState)) {
         return fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
             fadeOut(tween(140, easing = FastOutLinearInEasing))
