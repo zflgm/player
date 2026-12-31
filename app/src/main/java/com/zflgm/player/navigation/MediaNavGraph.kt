@@ -19,7 +19,6 @@ import com.zflgm.player.settings.navigation.navigateToSettings
 fun EntryProviderScope<NavKey>.mediaNavGraph(
     context: Context,
     backStack: NavBackStack<NavKey>,
-    onOpenNetworkFolder: (connectionId: Long, path: String) -> Unit = { _, _ -> },
 ) {
     mediaPickerEntry(
         onNavigateUp = { backStack.removeLastIfNotRoot() },
@@ -29,7 +28,6 @@ fun EntryProviderScope<NavKey>.mediaNavGraph(
         onSettingsClick = backStack::navigateToSettings,
         onSearchClick = backStack::navigateToSearch,
         onVaultClick = backStack::navigateToVault,
-        onOpenNetworkFolder = onOpenNetworkFolder,
     )
 
     searchEntry(

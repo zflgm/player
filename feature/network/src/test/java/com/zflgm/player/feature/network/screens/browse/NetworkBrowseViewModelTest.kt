@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.data.repository.NetworkConnectionRepository
-import com.zflgm.player.core.data.repository.PinnedFolderRepository
 import com.zflgm.player.core.data.repository.PlaylistRepository
 import com.zflgm.player.core.data.repository.fake.FakeMediaRepository
 import com.zflgm.player.core.data.repository.fake.FakePreferencesRepository
@@ -545,9 +544,6 @@ class NetworkBrowseViewModelTest {
             playlistRepository = playlistRepository,
             directoryScanner = directoryScanner,
             systemService = systemService,
-            pinnedFolderRepository = PinnedFolderRepository(
-                org.robolectric.RuntimeEnvironment.getApplication(),
-            ),
             mediaRepository = mediaRepository,
             preferencesRepository = preferencesRepository,
         )

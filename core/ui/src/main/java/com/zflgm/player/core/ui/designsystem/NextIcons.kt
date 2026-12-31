@@ -8,7 +8,6 @@ import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AppSettingsAlt
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -141,7 +140,6 @@ object NextIcons {
     val Movie = Icons.Outlined.LocalMovies
     val Pip = Icons.Outlined.PictureInPictureAlt
     val Pinch = Icons.Outlined.Pinch
-    val PushPin = Icons.Outlined.PushPin
     val Play = Icons.Outlined.PlayArrow
     val Player = Icons.Outlined.PlayCircle
     val Playlist = Icons.AutoMirrored.Outlined.PlaylistPlay

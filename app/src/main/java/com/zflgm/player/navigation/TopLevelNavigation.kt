@@ -2,12 +2,13 @@ package com.zflgm.player.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -178,16 +179,49 @@ class TopLevelNavState(
 fun TopLevelNavState.isNavigationBetweenTopLevelDestinations(initialState: Scene<NavKey>, targetState: Scene<NavKey>): Boolean =
     topLevelContentKeys.run { contains(initialState.entries.lastOrNull()?.contentKey) && contains(targetState.entries.lastOrNull()?.contentKey) }
 
-internal fun TopLevelNavState.navigationTransition(initialState: Scene<NavKey>, targetState: Scene<NavKey>): ContentTransform {
+internal fun TopLevelNavState.navigationTransition(
+    initialState: Scene<NavKey>,
+    targetState: Scene<NavKey>,
+    forward: Boolean = true,
+): ContentTransform {
     if (isNavigationBetweenTopLevelDestinations(initialState, targetState)) {
-        return fadeIn(tween(200, easing = LinearEasing)) togetherWith fadeOut(tween(200, easing = LinearEasing))
+        return fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+            fadeOut(tween(140, easing = FastOutLinearInEasing))
     }
 
-    // A full-screen slide on a 3048×2032 tablet moves two whole Compose scenes every frame and
-    // visibly dropped frames even for an empty playlist. Page changes inside a tab are now
-    // immediate; the rail/bottom bar also stop animating so no layout/alpha transition runs
-    // alongside the new screen's first composition.
-    return EnterTransition.None togetherWith ExitTransition.None
+    // Secondary pages: keep the transition on the destination only (a gentle fade + tiny scale)
+    // instead of sliding two full-screen 3048×2032 scenes. A hard cut felt abrupt; the old
+    // full-width slide moved both scenes every frame and dropped frames.
+    val enter = if (forward) {
+        fadeIn(
+            animationSpec = tween(
+                durationMillis = 220,
+                delayMillis = 16,
+                easing = LinearOutSlowInEasing,
+            ),
+            initialAlpha = 0.30f,
+        ) + scaleIn(
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+            initialScale = 0.96f,
+        )
+    } else {
+        fadeIn(
+            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            initialAlpha = 0f,
+        )
+    }
+    val exit = if (forward) {
+        fadeOut(
+            animationSpec = tween(durationMillis = 120, easing = LinearOutSlowInEasing),
+            targetAlpha = 0.75f,
+        )
+    } else {
+        fadeOut(
+            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+            targetAlpha = 0f,
+        )
+    }
+    return enter togetherWith exit
 }
 
 @Composable

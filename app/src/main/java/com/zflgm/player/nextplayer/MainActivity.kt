@@ -63,7 +63,6 @@ import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
 import com.zflgm.player.core.ui.components.LocalTopLevelBottomBarVisibleSetter
 import com.zflgm.player.core.ui.components.thenIf
 import com.zflgm.player.core.ui.theme.PlayerTheme
-import com.zflgm.player.feature.network.navigation.navigateToNetworkBrowse
 import com.zflgm.player.navigation.NextNavigationBar
 import com.zflgm.player.navigation.NextNavigationRail
 import com.zflgm.player.navigation.TopLevelDestination
@@ -140,17 +139,7 @@ class MainActivity : FragmentActivity() {
                     val networkStack = navState.backStacks.getValue(TopLevelDestination.NETWORK.route)
 
                     val provider = entryProvider {
-                        mediaNavGraph(
-                            context = this@MainActivity,
-                            backStack = mediaStack,
-                            onOpenNetworkFolder = { connectionId, path ->
-                                while (networkStack.size > 1) {
-                                    networkStack.removeLastOrNull()
-                                }
-                                navState.switchTo(TopLevelDestination.NETWORK.route)
-                                networkStack.navigateToNetworkBrowse(connectionId, path)
-                            },
-                        )
+                        mediaNavGraph(context = this@MainActivity, backStack = mediaStack)
                         playlistNavGraph(context = this@MainActivity, backStack = playlistStack)
                         networkNavGraph(context = this@MainActivity, backStack = networkStack)
                         settingsNavGraph(
@@ -186,9 +175,15 @@ class MainActivity : FragmentActivity() {
                             NavDisplay(
                                 entries = navState.rememberEntries(provider, navigationInsetsDecorator),
                                 onBack = { navState.goBack() },
-                                transitionSpec = { navState.navigationTransition(initialState, targetState) },
-                                popTransitionSpec = { navState.navigationTransition(initialState, targetState) },
-                                predictivePopTransitionSpec = { navState.navigationTransition(initialState, targetState) },
+                                transitionSpec = {
+                                    navState.navigationTransition(initialState, targetState, forward = true)
+                                },
+                                popTransitionSpec = {
+                                    navState.navigationTransition(initialState, targetState, forward = false)
+                                },
+                                predictivePopTransitionSpec = {
+                                    navState.navigationTransition(initialState, targetState, forward = false)
+                                },
                             )
                         }
                     }

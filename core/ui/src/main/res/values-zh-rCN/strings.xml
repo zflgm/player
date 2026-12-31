@@ -546,9 +546,6 @@
     <string name="playlist_filter_all">全部</string>
     <string name="playlist_filter_videos">视频</string>
     <string name="playlist_filter_images">图片</string>
-    <string name="pin_folder_to_home">固定到首页</string>
-    <string name="unpin_folder_from_home">取消固定首页</string>
-    <string name="pinned_folders">首页固定文件夹</string>
     <string name="snapshot_source_missing">快照来源缺失</string>
     <string name="snapshot_connection_missing">快照连接缺失</string>
     <string name="snapshot_connection_gone">快照连接已不存在</string>

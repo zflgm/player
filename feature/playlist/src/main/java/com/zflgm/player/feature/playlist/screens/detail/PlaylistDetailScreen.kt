@@ -726,7 +726,7 @@ private fun PlaylistDetailContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .tvListFocus(contentFocusRequester),
-                    columns = GridCells.Adaptive(minSize = 148.dp),
+                    columns = GridCells.Adaptive(minSize = 200.dp),
                     state = gridState,
                     contentPadding = PaddingValues(
                         start = 10.dp,
@@ -855,7 +855,7 @@ private fun PlaylistVideoCard(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var menuExpanded by rememberSaveable { mutableStateOf(false) }
+    var menuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val cardFocusRequester = remember { FocusRequester() }
     val overflowFocusRequester = remember { FocusRequester() }

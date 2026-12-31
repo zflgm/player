@@ -574,7 +574,4 @@
     <string name="playlist_filter_all">All</string>
     <string name="playlist_filter_videos">Videos</string>
     <string name="playlist_filter_images">Images</string>
-    <string name="pin_folder_to_home">Pin to home</string>
-    <string name="unpin_folder_from_home">Unpin from home</string>
-    <string name="pinned_folders">Pinned NAS folders</string>
 </resources>
