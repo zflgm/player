@@ -582,4 +582,10 @@
     <string name="picker_new_playlist">新建</string>
     <string name="picker_import_m3u">导入 M3U</string>
     <string name="import_m3u_title">导入 M3U 播放列表</string>
+    <!-- 网络浏览页多选加入播放列表 -->
+    <string name="browse_select_items">多选</string>
+    <string name="browse_selected_count">已选 %1$d 项</string>
+    <string name="browse_add_subtitle">已选 %1$d 项 · 选一个已有列表，或者现场新建</string>
+    <string name="browse_existing_playlists">已有播放列表</string>
+    <string name="browse_add_failed">添加到播放列表失败，请重试。</string>
 </resources>

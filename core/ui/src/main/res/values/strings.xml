@@ -601,4 +601,10 @@
     <string name="picker_new_playlist">New playlist</string>
     <string name="picker_import_m3u">Import M3U</string>
     <string name="import_m3u_title">Import M3U playlist</string>
+    <!-- Network browse multi-select add (scheme A) -->
+    <string name="browse_select_items">Select</string>
+    <string name="browse_selected_count">%1$d selected</string>
+    <string name="browse_add_subtitle">%1$d selected · pick an existing playlist or create one</string>
+    <string name="browse_existing_playlists">Existing playlists</string>
+    <string name="browse_add_failed">Couldn\'t add to playlist. Try again.</string>
 </resources>

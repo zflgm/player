@@ -49,6 +49,9 @@ data class NetworkBrowseUiState(
     val isLoading: Boolean = true,
     val error: NetworkBrowseError? = null,
     val snapshot: NetworkSnapshotState? = null,
+    val isSelectionMode: Boolean = false,
+    val selectedPaths: Set<String> = emptySet(),
+    val addToPlaylist: BrowseAddToPlaylistState? = null,
 )
 
 /** Which media kinds the folder grid should show. Folders stay visible in every filter. */
@@ -122,6 +125,16 @@ sealed interface NetworkSnapshotState {
 
 /** An existing network playlist the scanned videos can be added to. */
 data class NetworkPlaylistTarget(val id: Long, val name: String, val itemCount: Int)
+
+/** Picker shown after multi-selecting files in the browser: add to an existing list or create a new one. */
+data class BrowseAddToPlaylistState(
+    val targets: List<NetworkPlaylistTarget> = emptyList(),
+    /** Null means a brand-new playlist is being created. */
+    val selectedTargetId: Long? = null,
+    val newPlaylistName: String = "",
+    val nameError: Boolean = false,
+    val isSaving: Boolean = false,
+)
 
 data class NetworkBrowseHostKeyMismatch(
     val trustedFingerprint: String,
@@ -214,8 +227,18 @@ class NetworkBrowseViewModel(
                 .collect { targets ->
                     networkTargets.value = targets
                     stateInternal.update {
-                        val ask = it.snapshot as? NetworkSnapshotState.Ask ?: return@update it
-                        it.copy(snapshot = ask.copy(targets = targets))
+                        val ask = it.snapshot as? NetworkSnapshotState.Ask
+                        it.copy(
+                            snapshot = ask?.copy(targets = targets),
+                            addToPlaylist = it.addToPlaylist?.let { add ->
+                                val targetStillExists = add.selectedTargetId == null ||
+                                    targets.any { target -> target.id == add.selectedTargetId }
+                                add.copy(
+                                    targets = targets,
+                                    selectedTargetId = add.selectedTargetId.takeIf { targetStillExists },
+                                )
+                            },
+                        )
                     }
                 }
         }
@@ -278,12 +301,14 @@ class NetworkBrowseViewModel(
                             it.isDirectory || isNetworkVideoFile(it.name) || isNetworkImageFile(it.name)
                         }
                         .sortedWith(networkBrowseFileComparator)
+                    val availablePaths = visible.mapTo(mutableSetOf()) { file -> file.path }
                     stateInternal.update {
                         it.copy(
                             title = title(conn),
                             files = visible,
                             connection = conn,
                             isLoading = false,
+                            selectedPaths = it.selectedPaths.filterTo(mutableSetOf()) { path -> path in availablePaths },
                         )
                     }
                 },
@@ -311,6 +336,16 @@ class NetworkBrowseViewModel(
             is NetworkBrowseAction.SetFilter -> stateInternal.update { it.copy(filter = action.filter) }
             is NetworkBrowseAction.OpenImage -> openImage(action.file)
 
+            is NetworkBrowseAction.ToggleSelectionMode -> toggleSelectionMode()
+            is NetworkBrowseAction.ToggleFileSelection -> toggleFileSelection(action.file)
+            is NetworkBrowseAction.SelectAllFiles -> selectAllFiles()
+            is NetworkBrowseAction.ClearSelection -> stateInternal.update { it.copy(selectedPaths = emptySet()) }
+            is NetworkBrowseAction.ExitSelectionMode -> exitSelectionMode()
+            is NetworkBrowseAction.ShowAddToPlaylist -> showAddToPlaylist()
+            is NetworkBrowseAction.DismissAddToPlaylist -> dismissAddToPlaylist()
+            is NetworkBrowseAction.SelectAddTarget -> selectAddTarget(action.playlistId)
+            is NetworkBrowseAction.UpdateNewPlaylistName -> updateNewPlaylistName(action.name)
+            is NetworkBrowseAction.ConfirmAddToPlaylist -> confirmAddToPlaylist()
             is NetworkBrowseAction.ShowSnapshotDialog -> showSnapshotDialog()
             is NetworkBrowseAction.DismissSnapshotDialog -> dismissSnapshotDialog()
             is NetworkBrowseAction.ToggleSubfolders -> toggleSubfolders()
@@ -460,6 +495,128 @@ class NetworkBrowseViewModel(
         }
     }
 
+    private fun toggleSelectionMode() {
+        stateInternal.update {
+            if (it.isSelectionMode) {
+                it.copy(isSelectionMode = false, selectedPaths = emptySet())
+            } else {
+                it.copy(isSelectionMode = true)
+            }
+        }
+    }
+
+    private fun exitSelectionMode() {
+        stateInternal.update { it.copy(isSelectionMode = false, selectedPaths = emptySet()) }
+    }
+
+    private fun toggleFileSelection(file: NetworkFile) {
+        val state = stateInternal.value
+        if (!state.isSelectionMode || file.isDirectory || state.files.none { it.path == file.path }) return
+        stateInternal.update {
+            val updated = if (file.path in it.selectedPaths) {
+                it.selectedPaths - file.path
+            } else {
+                it.selectedPaths + file.path
+            }
+            it.copy(selectedPaths = updated)
+        }
+    }
+
+    private fun selectAllFiles() {
+        val state = stateInternal.value
+        if (!state.isSelectionMode) return
+        val visiblePaths = filterNetworkFiles(state.files, state.filter)
+            .filterNot { it.isDirectory }
+            .mapTo(mutableSetOf()) { it.path }
+        stateInternal.update {
+            if (visiblePaths.isNotEmpty() && it.selectedPaths.containsAll(visiblePaths)) {
+                it.copy(selectedPaths = it.selectedPaths - visiblePaths)
+            } else {
+                it.copy(selectedPaths = it.selectedPaths + visiblePaths)
+            }
+        }
+    }
+
+    private fun showAddToPlaylist() {
+        if (stateInternal.value.selectedPaths.isEmpty()) return
+        stateInternal.update {
+            it.copy(addToPlaylist = BrowseAddToPlaylistState(targets = networkTargets.value))
+        }
+    }
+
+    private fun dismissAddToPlaylist() {
+        if (stateInternal.value.addToPlaylist?.isSaving == true) return
+        stateInternal.update { it.copy(addToPlaylist = null) }
+    }
+
+    private fun selectAddTarget(playlistId: Long?) {
+        stateInternal.update {
+            val add = it.addToPlaylist ?: return@update it
+            if (add.isSaving) return@update it
+            it.copy(addToPlaylist = add.copy(selectedTargetId = playlistId, nameError = false))
+        }
+    }
+
+    private fun updateNewPlaylistName(name: String) {
+        stateInternal.update {
+            val add = it.addToPlaylist ?: return@update it
+            if (add.isSaving) return@update it
+            it.copy(addToPlaylist = add.copy(newPlaylistName = name, nameError = false))
+        }
+    }
+
+    private fun confirmAddToPlaylist() {
+        val state = stateInternal.value
+        val add = state.addToPlaylist ?: return
+        if (add.isSaving) return
+        val conn = connection.value ?: return
+        val selectedFiles = state.files.filter { !it.isDirectory && it.path in state.selectedPaths }
+        if (selectedFiles.isEmpty()) return
+        val uris = selectedFiles.map { file -> NetworkUri.build(conn, file.path).toString() }
+        val name = add.newPlaylistName.trim()
+        if (add.selectedTargetId == null && name.isEmpty()) {
+            stateInternal.update {
+                it.copy(addToPlaylist = it.addToPlaylist?.copy(nameError = true))
+            }
+            return
+        }
+        val targetId = add.selectedTargetId
+        stateInternal.update {
+            it.copy(addToPlaylist = it.addToPlaylist?.copy(isSaving = true, nameError = false))
+        }
+        viewModelScope.launch {
+            val result = runCatching {
+                if (targetId == null) {
+                    playlistRepository.create(name, uris) to uris.size
+                } else {
+                    targetId to playlistRepository.addVideos(targetId, uris)
+                }
+            }
+            result.fold(
+                onSuccess = { (_, added) ->
+                    stateInternal.update {
+                        it.copy(addToPlaylist = null, isSelectionMode = false, selectedPaths = emptySet())
+                    }
+                    val message = when {
+                        targetId == null -> systemService.getString(R.string.snapshot_created).format(added)
+                        added == 0 -> systemService.getString(R.string.already_in_playlist)
+                        else -> systemService.getString(R.string.snapshot_items_added).format(added)
+                    }
+                    systemService.showToast(message, Toast.LENGTH_SHORT)
+                },
+                onFailure = {
+                    stateInternal.update {
+                        it.copy(addToPlaylist = it.addToPlaylist?.copy(isSaving = false))
+                    }
+                    systemService.showToast(
+                        systemService.getString(R.string.browse_add_failed),
+                        Toast.LENGTH_SHORT,
+                    )
+                },
+            )
+        }
+    }
+
     private fun retry() {
         if (currentPath == null || client?.isConnected() != true) connectAndLoad() else loadCurrent()
     }
@@ -493,6 +650,19 @@ sealed interface NetworkBrowseAction {
     data object PlayAll : NetworkBrowseAction
     data class SetFilter(val filter: NetworkBrowseFilter) : NetworkBrowseAction
     data class OpenImage(val file: NetworkFile) : NetworkBrowseAction
+
+    data object ToggleSelectionMode : NetworkBrowseAction
+    data class ToggleFileSelection(val file: NetworkFile) : NetworkBrowseAction
+    data object SelectAllFiles : NetworkBrowseAction
+    data object ClearSelection : NetworkBrowseAction
+    data object ExitSelectionMode : NetworkBrowseAction
+    data object ShowAddToPlaylist : NetworkBrowseAction
+    data object DismissAddToPlaylist : NetworkBrowseAction
+
+    /** Null playlistId means create a new playlist from the selected files. */
+    data class SelectAddTarget(val playlistId: Long?) : NetworkBrowseAction
+    data class UpdateNewPlaylistName(val name: String) : NetworkBrowseAction
+    data object ConfirmAddToPlaylist : NetworkBrowseAction
 
     data object ShowSnapshotDialog : NetworkBrowseAction
     data object DismissSnapshotDialog : NetworkBrowseAction

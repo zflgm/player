@@ -511,6 +511,84 @@ class NetworkBrowseViewModelTest {
             assertEquals(listOf("string-${R.string.snapshot_scan_empty}"), systemService.toasts)
         }
 
+    @Test
+    fun `multi-selected files can be added to an existing playlist in one go`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val conn = connection()
+            val video = NetworkFile("clip.mp4", "Series/clip.mp4", false)
+            val image = NetworkFile("cover.jpg", "Series/cover.jpg", false)
+            val folder = NetworkFile("Sub", "Series/Sub", true)
+            val playlists = FakePlaylistRepository()
+            playlists.playlists.value = listOf(
+                PlaylistSummary(id = 9, name = "Series", type = PlaylistType.NETWORK, itemCount = 3, lastRefreshedAt = null),
+                PlaylistSummary(id = 10, name = "Local list", type = PlaylistType.LOCAL, itemCount = 5, lastRefreshedAt = null),
+            )
+            val viewModel = viewModel(
+                conn = conn,
+                path = "/Series",
+                files = listOf(folder, video, image),
+                playlistRepository = playlists,
+            )
+            advanceUntilIdle()
+
+            // Selecting before entering selection mode is ignored.
+            viewModel.onAction(NetworkBrowseAction.ToggleFileSelection(video))
+            assertTrue(viewModel.state.value.selectedPaths.isEmpty())
+
+            viewModel.onAction(NetworkBrowseAction.ToggleSelectionMode)
+            viewModel.onAction(NetworkBrowseAction.ToggleFileSelection(folder))
+            viewModel.onAction(NetworkBrowseAction.ToggleFileSelection(video))
+            viewModel.onAction(NetworkBrowseAction.ToggleFileSelection(image))
+            assertEquals(setOf(video.path, image.path), viewModel.state.value.selectedPaths)
+
+            viewModel.onAction(NetworkBrowseAction.ShowAddToPlaylist)
+            val add = viewModel.state.value.addToPlaylist
+            assertTrue(add != null)
+            assertNull(add?.selectedTargetId)
+            assertEquals(listOf(9L, 10L), add?.targets?.map { it.id })
+
+            viewModel.onAction(NetworkBrowseAction.SelectAddTarget(10))
+            viewModel.onAction(NetworkBrowseAction.ConfirmAddToPlaylist)
+            advanceUntilIdle()
+
+            val expected = listOf(video, image).map { NetworkUri.build(conn, it.path).toString() }
+            assertEquals(listOf(10L to expected), playlists.additions)
+            assertNull(viewModel.state.value.addToPlaylist)
+            assertFalse(viewModel.state.value.isSelectionMode)
+            assertTrue(viewModel.state.value.selectedPaths.isEmpty())
+        }
+
+    @Test
+    fun `creating a playlist from selected files requires a name first`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val conn = connection()
+            val video = NetworkFile("clip.mp4", "Series/clip.mp4", false)
+            val playlists = FakePlaylistRepository()
+            val viewModel = viewModel(
+                conn = conn,
+                path = "/Series",
+                files = listOf(video),
+                playlistRepository = playlists,
+            )
+            advanceUntilIdle()
+
+            viewModel.onAction(NetworkBrowseAction.ToggleSelectionMode)
+            viewModel.onAction(NetworkBrowseAction.ToggleFileSelection(video))
+            viewModel.onAction(NetworkBrowseAction.ShowAddToPlaylist)
+            viewModel.onAction(NetworkBrowseAction.ConfirmAddToPlaylist)
+            assertTrue(viewModel.state.value.addToPlaylist?.nameError == true)
+            assertTrue(playlists.creations.isEmpty())
+
+            viewModel.onAction(NetworkBrowseAction.UpdateNewPlaylistName("  Weekend  "))
+            viewModel.onAction(NetworkBrowseAction.ConfirmAddToPlaylist)
+            advanceUntilIdle()
+
+            val expected = listOf(NetworkUri.build(conn, video.path).toString())
+            assertEquals(listOf("Weekend" to expected), playlists.created)
+            assertNull(viewModel.state.value.addToPlaylist)
+            assertFalse(viewModel.state.value.isSelectionMode)
+        }
+
     private fun viewModel(
         connectResult: Result<Unit> = Result.success(Unit),
         conn: NetworkConnection = connection(),
@@ -620,6 +698,7 @@ private class FakePlaylistRepository : PlaylistRepository {
     val nextId = 42L
     val playlists = MutableStateFlow<List<PlaylistSummary>>(emptyList())
     val creations = mutableListOf<Pair<String, String>>()
+    val created = mutableListOf<Pair<String, List<String>>>()
     val appends = mutableListOf<Pair<Long, List<String>>>()
     val additions = mutableListOf<Pair<Long, List<String>>>()
     val deletions = mutableListOf<Long>()
@@ -654,7 +733,10 @@ private class FakePlaylistRepository : PlaylistRepository {
             )
         }
 
-    override suspend fun create(name: String, videoUris: List<String>): Long = error("Not used")
+    override suspend fun create(name: String, videoUris: List<String>): Long {
+        created += name to videoUris
+        return nextId
+    }
 
     override suspend fun createM3U(type: PlaylistType, source: String, playlist: M3UPlaylist): Long = error("Not used")
 

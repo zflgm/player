@@ -1,5 +1,6 @@
 package com.zflgm.player.feature.network.screens.browse
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
@@ -31,11 +33,15 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -90,24 +97,60 @@ internal fun NetworkBrowseScreenContent(
     val canSnapshot = state.files.any {
         it.isDirectory || isNetworkVideoFile(it.name) || isNetworkImageFile(it.name)
     }
+    val hasMedia = state.files.any { !it.isDirectory }
     val visibleFiles = remember(state.files, state.filter) {
         filterNetworkFiles(state.files, state.filter)
+    }
+    val visibleMediaPaths = remember(visibleFiles) { visibleFiles.filterNot { it.isDirectory }.map { it.path } }
+    val allVisibleSelected = visibleMediaPaths.isNotEmpty() && visibleMediaPaths.all { it in state.selectedPaths }
+
+    BackHandler(enabled = state.isSelectionMode) {
+        onAction(NetworkBrowseAction.ExitSelectionMode)
     }
 
     Scaffold(
         topBar = {
             NextTopAppBar(
-                title = state.title,
+                title = if (state.isSelectionMode) {
+                    stringResource(R.string.browse_selected_count, state.selectedPaths.size)
+                } else {
+                    state.title
+                },
                 navigationIcon = {
-                    FilledTonalIconButton(onClick = { onAction(NetworkBrowseAction.NavigateUp) }, modifier = Modifier.tvFocusRing()) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            if (state.isSelectionMode) {
+                                onAction(NetworkBrowseAction.ExitSelectionMode)
+                            } else {
+                                onAction(NetworkBrowseAction.NavigateUp)
+                            }
+                        },
+                        modifier = Modifier.tvFocusRing(),
+                    ) {
                         Icon(
-                            imageVector = NextIcons.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_up),
+                            imageVector = if (state.isSelectionMode) NextIcons.Close else NextIcons.ArrowBack,
+                            contentDescription = stringResource(
+                                if (state.isSelectionMode) R.string.cancel else R.string.navigate_up,
+                            ),
                         )
                     }
                 },
                 actions = {
-                    if (!state.isLoading && state.error == null) {
+                    if (state.isSelectionMode) {
+                        if (hasMedia) {
+                            FilledTonalIconButton(
+                                onClick = { onAction(NetworkBrowseAction.SelectAllFiles) },
+                                modifier = Modifier.tvFocusRing(),
+                            ) {
+                                Icon(
+                                    imageVector = if (allVisibleSelected) NextIcons.DeselectAll else NextIcons.SelectAll,
+                                    contentDescription = stringResource(
+                                        if (allVisibleSelected) R.string.deselect_all else R.string.select_all,
+                                    ),
+                                )
+                            }
+                        }
+                    } else if (!state.isLoading && state.error == null) {
                         if (hasVideos) {
                             FilledTonalIconButton(
                                 onClick = { onAction(NetworkBrowseAction.PlayAll) },
@@ -124,6 +167,17 @@ internal fun NetworkBrowseScreenContent(
                                 Icon(
                                     NextIcons.PlaylistAdd,
                                     contentDescription = stringResource(R.string.create_playlist_from_folder),
+                                )
+                            }
+                        }
+                        if (hasMedia) {
+                            FilledTonalIconButton(
+                                onClick = { onAction(NetworkBrowseAction.ToggleSelectionMode) },
+                                modifier = Modifier.tvFocusRing(),
+                            ) {
+                                Icon(
+                                    imageVector = NextIcons.CheckBox,
+                                    contentDescription = stringResource(R.string.browse_select_items),
                                 )
                             }
                         }
@@ -196,13 +250,18 @@ internal fun NetworkBrowseScreenContent(
             }
 
             else -> {
+                val selectedCount = state.selectedPaths.size
+                val selectedVideoCount = state.files.count {
+                    !it.isDirectory && it.path in state.selectedPaths && isNetworkVideoFile(it.name)
+                }
                 val containerModifier = Modifier
                     .fillMaxSize()
                     .padding(scaffoldPadding.copy(bottom = 0.dp))
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(MaterialTheme.colorScheme.background)
 
-                Column(modifier = containerModifier) {
+                Box(modifier = containerModifier) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     if (state.files.any { !it.isDirectory }) {
                         NetworkMediaFilterRow(
                             filter = state.filter,
@@ -229,7 +288,7 @@ internal fun NetworkBrowseScreenContent(
                                     start = 10.dp,
                                     end = 10.dp,
                                     top = 8.dp,
-                                    bottom = scaffoldPadding.calculateBottomPadding() + 16.dp,
+                                    bottom = scaffoldPadding.calculateBottomPadding() + if (selectedCount > 0) 96.dp else 16.dp,
                                 ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -247,8 +306,13 @@ internal fun NetworkBrowseScreenContent(
                                         isRecentlyPlayed = isRecentlyPlayed,
                                         playedPercentage = state.playbackHistory[file.path]?.playedPercentage
                                             ?.takeIf { state.preferences.showPlayedProgress && isNetworkVideoFile(file.name) },
+                                        selectionMode = state.isSelectionMode,
+                                        selected = file.path in state.selectedPaths,
                                         onClick = {
                                             when {
+                                                state.isSelectionMode && !file.isDirectory ->
+                                                    onAction(NetworkBrowseAction.ToggleFileSelection(file))
+
                                                 file.isDirectory -> onAction(NetworkBrowseAction.OpenFolder(file))
                                                 isNetworkImageFile(file.name) -> onAction(NetworkBrowseAction.OpenImage(file))
                                                 else -> onAction(NetworkBrowseAction.PlayVideo(file))
@@ -260,6 +324,18 @@ internal fun NetworkBrowseScreenContent(
                         }
                     }
                 }
+                if (state.addToPlaylist == null && state.isSelectionMode && selectedCount > 0) {
+                    BrowseSelectionBar(
+                        selectedCount = selectedCount,
+                        videoCount = selectedVideoCount,
+                        imageCount = selectedCount - selectedVideoCount,
+                        onAdd = { onAction(NetworkBrowseAction.ShowAddToPlaylist) },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = scaffoldPadding.calculateBottomPadding() + 18.dp),
+                    )
+                }
+                }
             }
         }
     }
@@ -267,6 +343,20 @@ internal fun NetworkBrowseScreenContent(
     state.snapshot?.let { snapshot ->
         SnapshotPlaylistDialog(
             snapshot = snapshot,
+            onAction = onAction,
+        )
+    }
+
+    state.addToPlaylist?.let { add ->
+        val selectedCount = state.selectedPaths.size
+        val selectedVideos = state.files.count {
+            !it.isDirectory && it.path in state.selectedPaths && isNetworkVideoFile(it.name)
+        }
+        BrowseAddToPlaylistSheet(
+            add = add,
+            selectedCount = selectedCount,
+            videoCount = selectedVideos,
+            imageCount = selectedCount - selectedVideos,
             onAction = onAction,
         )
     }
@@ -308,6 +398,8 @@ private fun NetworkMediaGridItem(
     connection: NetworkConnection?,
     isRecentlyPlayed: Boolean,
     playedPercentage: Float?,
+    selectionMode: Boolean,
+    selected: Boolean,
     onClick: () -> Unit,
 ) {
     val thumbnailShape = RoundedCornerShape(12.dp)
@@ -392,6 +484,41 @@ private fun NetworkMediaGridItem(
                     drawStopIndicator = {},
                 )
             }
+            if (selectionMode && !file.isDirectory) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f))
+                            .border(2.dp, MaterialTheme.colorScheme.primary, thumbnailShape),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.Black.copy(alpha = 0.5f)
+                            },
+                        )
+                        .border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(
+                            imageVector = NextIcons.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
         }
         Text(
             text = file.name,
@@ -399,12 +526,208 @@ private fun NetworkMediaGridItem(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodySmall,
-            color = if (isRecentlyPlayed) {
+            color = if (isRecentlyPlayed || (selectionMode && selected)) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
         )
+    }
+}
+
+@Composable
+private fun BrowseSelectionBar(
+    selectedCount: Int,
+    videoCount: Int,
+    imageCount: Int,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 22.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    text = stringResource(R.string.picker_selected_summary, selectedCount),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = stringResource(R.string.picker_selected_breakdown, videoCount, imageCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Button(onClick = onAdd, shape = RoundedCornerShape(22.dp)) {
+                Text(stringResource(R.string.add_to_playlist))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BrowseAddToPlaylistSheet(
+    add: BrowseAddToPlaylistState,
+    selectedCount: Int,
+    videoCount: Int,
+    imageCount: Int,
+    onAction: (NetworkBrowseAction) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = { onAction(NetworkBrowseAction.DismissAddToPlaylist) },
+        sheetState = sheetState,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !add.isSaving),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.add_to_playlist),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = stringResource(R.string.browse_add_subtitle, selectedCount) +
+                    " · " + stringResource(R.string.picker_selected_breakdown, videoCount, imageCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            BrowsePlaylistTargetRow(
+                selected = add.selectedTargetId == null,
+                title = stringResource(R.string.create_new_playlist),
+                subtitle = null,
+                enabled = !add.isSaving,
+                onClick = { onAction(NetworkBrowseAction.SelectAddTarget(null)) },
+            )
+            if (add.selectedTargetId == null) {
+                NextOutlinedTextField(
+                    value = add.newPlaylistName,
+                    onValueChange = { onAction(NetworkBrowseAction.UpdateNewPlaylistName(it)) },
+                    label = { Text(stringResource(R.string.playlist_name)) },
+                    placeholder = { Text(stringResource(R.string.picker_name_hint)) },
+                    enabled = !add.isSaving,
+                    isError = add.nameError,
+                    supportingText = {
+                        if (add.nameError) {
+                            Text(stringResource(R.string.picker_name_required))
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (add.targets.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.browse_existing_playlists),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(add.targets, key = { target -> target.id }) { target ->
+                        BrowsePlaylistTargetRow(
+                            selected = add.selectedTargetId == target.id,
+                            title = target.name,
+                            subtitle = pluralStringResource(
+                                R.plurals.playlist_video_count,
+                                target.itemCount,
+                                target.itemCount,
+                            ),
+                            enabled = !add.isSaving,
+                            onClick = { onAction(NetworkBrowseAction.SelectAddTarget(target.id)) },
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    enabled = !add.isSaving,
+                    onClick = { onAction(NetworkBrowseAction.DismissAddToPlaylist) },
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+                Spacer(Modifier.size(8.dp))
+                Button(
+                    enabled = !add.isSaving,
+                    onClick = { onAction(NetworkBrowseAction.ConfirmAddToPlaylist) },
+                ) {
+                    if (add.isSaving) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    val label = if (add.selectedTargetId == null) {
+                        stringResource(R.string.picker_create_confirm, selectedCount)
+                    } else {
+                        val targetName = add.targets.firstOrNull { it.id == add.selectedTargetId }?.name.orEmpty()
+                        stringResource(R.string.picker_add_confirm, targetName, selectedCount)
+                    }
+                    Text(label)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowsePlaylistTargetRow(
+    selected: Boolean,
+    title: String,
+    subtitle: String?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Column(
+            modifier = Modifier.padding(start = 8.dp).weight(1f),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
