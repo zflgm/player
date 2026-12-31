@@ -123,76 +123,6 @@ class PlaylistDetailViewModelTest {
     }
 
     @Test
-    fun networkAddSheetListsVideoFilesAlongsideFolders() = runTest(dispatcher) {
-        val connection = snapshotConnection()
-        val client = FakeNetworkClient(
-            filesByPath = mapOf(
-                "" to listOf(
-                    NetworkFile("Series", "Series", isDirectory = true),
-                    NetworkFile("Clip.mp4", "Clip.mp4", isDirectory = false),
-                    NetworkFile("notes.txt", "notes.txt", isDirectory = false),
-                ),
-            ),
-        )
-        val viewModel = viewModel(connection = connection, client = client)
-        runCurrent()
-
-        viewModel.onAction(PlaylistDetailUiAction.OnShowAddSheet)
-        viewModel.onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK))
-        viewModel.onAction(PlaylistDetailUiAction.OnOpenAddConnection(connection))
-        advanceUntilIdle()
-
-        val browse = viewModel.state.value.addBrowse ?: error("Browse state missing")
-        assertEquals(listOf("Series"), browse.folders.map { it.name })
-        assertEquals(listOf("Clip.mp4"), browse.files.map { it.name })
-    }
-
-    @Test
-    fun addSheetOpensOnLocalTabAndAllowsSwitchingEitherWay() = runTest(dispatcher) {
-        val viewModel = viewModel(connection = snapshotConnection())
-        runCurrent()
-
-        viewModel.onAction(PlaylistDetailUiAction.OnShowAddSheet)
-        assertEquals(AddSheetTab.LOCAL, viewModel.state.value.addTab)
-
-        viewModel.onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK))
-        assertEquals(AddSheetTab.NETWORK, viewModel.state.value.addTab)
-
-        viewModel.onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.LOCAL))
-        assertEquals(AddSheetTab.LOCAL, viewModel.state.value.addTab)
-
-        viewModel.onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK))
-        viewModel.onAction(PlaylistDetailUiAction.OnDismissAddSheet)
-        viewModel.onAction(PlaylistDetailUiAction.OnShowAddSheet)
-        assertEquals(AddSheetTab.LOCAL, viewModel.state.value.addTab)
-    }
-
-    @Test
-    fun addSheetSkipsVideosAlreadyInThePlaylist() = runTest(dispatcher) {
-        val existing = "content://media/external/video/1"
-        val fresh = "content://media/external/video/2"
-        repository.playlist.value = PlaylistRecord(
-            id = 7,
-            name = "Local list",
-            type = PlaylistType.LOCAL,
-            source = null,
-            items = listOf(PlaylistItemRecord(position = 0, uri = existing)),
-            lastRefreshedAt = null,
-        )
-        mediaRepository.videos += listOf(libraryVideo(existing), libraryVideo(fresh))
-        val viewModel = viewModel()
-        runCurrent()
-
-        viewModel.onAction(PlaylistDetailUiAction.OnShowAddSheet)
-        viewModel.onAction(PlaylistDetailUiAction.OnToggleAddVideo(existing))
-        viewModel.onAction(PlaylistDetailUiAction.OnToggleAddVideo(fresh))
-        viewModel.onAction(PlaylistDetailUiAction.OnConfirmAddLocal)
-        advanceUntilIdle()
-
-        assertEquals(listOf(fresh), repository.videoAdds.single().second)
-    }
-
-    @Test
     fun undoRestoresDeletedRowsAndTheirOrder() = runTest(dispatcher) {
         val connection = snapshotConnection()
         val first = "smb://nas/Media/Series/A.mp4?cid=3"
@@ -547,7 +477,6 @@ class PlaylistDetailViewModelTest {
     ) = PlaylistDetailViewModel(
         observePlaylist = ObservePlaylistUseCase(repository, mediaRepository),
         playlistRepository = repository,
-        mediaRepository = mediaRepository,
         m3uParser = M3UParser(context, Dispatchers.Unconfined),
         networkConnectionRepository = FakeNetworkConnectionRepository(listOfNotNull(connection)),
         clientFactory = NetworkClientFactory { client },

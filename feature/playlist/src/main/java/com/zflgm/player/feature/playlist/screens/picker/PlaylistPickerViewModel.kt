@@ -22,9 +22,11 @@ import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.base.ActionState
 import com.zflgm.player.core.ui.base.MviViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.InjectedParam
@@ -63,7 +65,9 @@ class PlaylistPickerViewModel(
     override val state: StateFlow<PlaylistPickerUiState> = stateInternal.asStateFlow()
 
     private var browseClient: NetworkClient? = null
-    private var browseJob: kotlinx.coroutines.Job? = null
+    private var browseJob: Job? = null
+    private var folderCheckJob: Job? = null
+    private val folderCompleteCache = mutableMapOf<String, Boolean>()
 
     init {
         if (input.playlistId != null) {
@@ -100,9 +104,6 @@ class PlaylistPickerViewModel(
                     closeBrowseClient()
                     output.navigateUp()
                 }
-            }
-            is PlaylistPickerUiAction.OnNameChange -> stateInternal.update {
-                it.copy(playlistName = action.name, nameError = false)
             }
             is PlaylistPickerUiAction.OnTabChange -> stateInternal.update {
                 it.copy(tab = action.tab)
@@ -142,8 +143,10 @@ class PlaylistPickerViewModel(
     private fun openConnection(connection: NetworkConnection) {
         closeBrowseClient()
         browseJob?.cancel()
+        folderCheckJob?.cancel()
         stateInternal.update {
             it.copy(
+                playlistName = if (it.playlistId == null) connection.name else it.playlistName,
                 browse = PickerBrowseState(
                     connectionId = connection.id,
                     connectionName = connection.name,
@@ -171,8 +174,13 @@ class PlaylistPickerViewModel(
         val browse = state.value.browse ?: return
         val client = browseClient ?: return
         browseJob?.cancel()
+        folderCheckJob?.cancel()
+        val folderName = folder.name.trim().ifBlank {
+            folder.path.trimEnd('/').substringAfterLast('/')
+        }
         stateInternal.update {
             it.copy(
+                playlistName = if (it.playlistId == null) folderName else it.playlistName,
                 browse = browse.copy(
                     pathStack = browse.pathStack + folder.path,
                     folders = emptyList(),
@@ -190,15 +198,32 @@ class PlaylistPickerViewModel(
         if (browse.pathStack.size <= 1) {
             closeBrowseClient()
             browseJob?.cancel()
-            stateInternal.update { it.copy(browse = null) }
+            folderCheckJob?.cancel()
+            stateInternal.update {
+                it.copy(
+                    playlistName = if (it.playlistId == null && it.selection.isEmpty()) {
+                        ""
+                    } else {
+                        it.playlistName
+                    },
+                    browse = null,
+                )
+            }
             return
         }
         val client = browseClient ?: return
         browseJob?.cancel()
+        folderCheckJob?.cancel()
+        val nextPathStack = browse.pathStack.dropLast(1)
+        val previousFolderName = nextPathStack.lastOrNull().orEmpty()
+            .trimEnd('/')
+            .substringAfterLast('/')
+            .ifBlank { browse.connectionName }
         stateInternal.update {
             it.copy(
+                playlistName = if (it.playlistId == null) previousFolderName else it.playlistName,
                 browse = browse.copy(
-                    pathStack = browse.pathStack.dropLast(1),
+                    pathStack = nextPathStack,
                     folders = emptyList(),
                     files = emptyList(),
                     isLoading = true,
@@ -215,28 +240,50 @@ class PlaylistPickerViewModel(
         val path = browse.pathStack.lastOrNull() ?: return
         client.listFiles(path).fold(
             onSuccess = { files ->
+                val folders = files.filter { it.isDirectory }
+                    .sortedBy { it.name.lowercase() }
+                val mediaFiles = files.filter { file ->
+                    !file.isDirectory &&
+                        (isNetworkVideoFile(file.name) || isNetworkImageFile(file.name))
+                }
+                    .sortedBy { it.name.lowercase() }
+                    .map { file ->
+                        PickerNetworkFile(
+                            file = file,
+                            uri = NetworkUri.build(connection, file.path).toString(),
+                            isImage = isNetworkImageFile(file.name),
+                        )
+                    }
                 stateInternal.update { state ->
+                    val current = state.browse ?: return@update state
+                    val completed = current.knownCompleteFolders.toMutableSet()
+                    // A folder with no subfolders whose every media file is already in the
+                    // playlist is complete too; remember it for this picker session so going back
+                    // up to its parent can show the same "Already added" badge.
+                    if (folders.isEmpty() && mediaFiles.isNotEmpty() &&
+                        mediaFiles.all { it.uri in state.existingUris }
+                    ) {
+                        completed += path
+                        folderCompleteCache["${connection.id}:$path"] = true
+                    }
+                    val addedFolders = folders
+                        .filter { folder ->
+                            val key = "${connection.id}:${folder.path}"
+                            folder.path in completed || folderCompleteCache[key] == true
+                        }
+                        .mapTo(mutableSetOf()) { it.path }
                     state.copy(
-                        browse = state.browse?.copy(
-                            folders = files.filter { it.isDirectory }
-                                .sortedBy { it.name.lowercase() },
-                            files = files.filter { file ->
-                                !file.isDirectory &&
-                                    (isNetworkVideoFile(file.name) || isNetworkImageFile(file.name))
-                            }
-                                .sortedBy { it.name.lowercase() }
-                                .map { file ->
-                                    PickerNetworkFile(
-                                        file = file,
-                                        uri = NetworkUri.build(connection, file.path).toString(),
-                                        isImage = isNetworkImageFile(file.name),
-                                    )
-                                },
+                        browse = current.copy(
+                            folders = folders,
+                            files = mediaFiles,
+                            alreadyAddedFolders = addedFolders,
+                            knownCompleteFolders = completed,
                             isLoading = false,
                             error = null,
                         ),
                     )
                 }
+                startFolderChecks(client, connection, path, folders, state.value.existingUris)
             },
             onFailure = { error ->
                 stateInternal.update { state ->
@@ -275,6 +322,7 @@ class PlaylistPickerViewModel(
                 if (uris.isEmpty()) {
                     toast(systemService.getString(R.string.picker_folder_empty))
                 } else {
+                    val source = NetworkUri.snapshotSource(connection, folderPath, recursive)
                     stateInternal.update { state ->
                         val selection = linkedSetOf<String>().apply {
                             addAll(state.selection)
@@ -282,13 +330,27 @@ class PlaylistPickerViewModel(
                         }
                         // The source is only remembered if every scanned item is still selected at
                         // confirm time, so a later refresh can never resurrect a removed item.
-                        val batches = state.pendingFolders + PickerFolderBatch(
-                            uris = newUris,
-                            source = NetworkUri.snapshotSource(connection, folderPath, recursive),
+                        val batches = if (newUris.isEmpty()) {
+                            state.pendingFolders
+                        } else {
+                            state.pendingFolders + PickerFolderBatch(uris = newUris, source = source)
+                        }
+                        state.copy(
+                            selection = selection,
+                            pendingFolders = batches,
+                            browse = state.browse?.copy(
+                                knownCompleteFolders = state.browse.knownCompleteFolders + folderPath,
+                                alreadyAddedFolders = state.browse.alreadyAddedFolders + folderPath,
+                            ),
                         )
-                        state.copy(selection = selection, pendingFolders = batches)
                     }
                     if (newUris.isEmpty()) {
+                        // All scanned items are already in this playlist, so the folder as a whole
+                        // is linked too; remember it so parent folders show "Already added".
+                        folderCompleteCache["${connection.id}:$folderPath"] = true
+                        state.value.playlistId?.let { playlistId ->
+                            playlistRepository.addNetworkSource(playlistId, source)
+                        }
                         toast(systemService.getString(R.string.already_in_playlist))
                     } else {
                         toast(systemService.getString(R.string.picker_folder_added).format(newUris.size))
@@ -316,10 +378,8 @@ class PlaylistPickerViewModel(
         if (state.isSaving || state.actionState.isRunning) return
         val uris = state.selection.filterNot { it in state.existingUris }
         if (state.playlistId == null) {
-            val name = state.playlistName.trim()
-            if (name.isEmpty()) {
-                stateInternal.update { it.copy(nameError = true) }
-                return
+            val name = state.playlistName.trim().ifEmpty {
+                systemService.getString(R.string.picker_default_name)
             }
             if (uris.isEmpty()) {
                 toast(systemService.getString(R.string.picker_nothing_selected))
@@ -335,9 +395,7 @@ class PlaylistPickerViewModel(
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (error: Throwable) {
-                    stateInternal.update {
-                        it.copy(nameError = false, errorRes = R.string.picker_create_failed)
-                    }
+                    toast(systemService.getString(R.string.picker_create_failed))
                 } finally {
                     stateInternal.update { it.copy(isSaving = false) }
                 }
@@ -387,6 +445,88 @@ class PlaylistPickerViewModel(
             }
     }
 
+    /**
+     * A folder card is marked "Already added" only when every media file under it is already in
+     * the playlist (recursive check, stopping at the first missing item). Folders with no
+     * playlist items underneath are skipped without touching the network. Results are cached for
+     * this picker session.
+     */
+    private fun startFolderChecks(
+        client: NetworkClient,
+        connection: NetworkConnection,
+        listingPath: String,
+        folders: List<NetworkFile>,
+        existingUris: Set<String>,
+    ) {
+        folderCheckJob?.cancel()
+        val pending = folders.filter { folder ->
+            "${connection.id}:${folder.path}" !in folderCompleteCache
+        }
+        if (pending.isEmpty()) return
+        val existing = existingUris.toSet()
+        folderCheckJob = viewModelScope.launch {
+            for (folder in pending) {
+                val key = "${connection.id}:${folder.path}"
+                val hasPlaylistItem = existing.any { uri ->
+                    uriIsInsideFolder(uri, connection.id, folder.path)
+                }
+                val complete = hasPlaylistItem &&
+                    checkFolderComplete(client, connection, folder.path, existing)
+                folderCompleteCache[key] = complete
+                if (complete) {
+                    stateInternal.update { state ->
+                        val browse = state.browse ?: return@update state
+                        if (browse.pathStack.lastOrNull().orEmpty() != listingPath) {
+                            return@update state
+                        }
+                        state.copy(
+                            browse = browse.copy(
+                                alreadyAddedFolders = browse.alreadyAddedFolders + folder.path,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun checkFolderComplete(
+        client: NetworkClient,
+        connection: NetworkConnection,
+        folderPath: String,
+        existingUris: Set<String>,
+    ): Boolean {
+        var hasMedia = false
+        return try {
+            val missing = directoryScanner.scanMedia(client, folderPath, recursive = true)
+                .firstOrNull { event ->
+                    when (event) {
+                        is MediaScanEvent.Media -> {
+                            hasMedia = true
+                            NetworkUri.build(connection, event.file.path).toString() !in existingUris
+                        }
+
+                        is MediaScanEvent.FolderUnreadable -> true
+                        else -> false
+                    }
+                }
+            hasMedia && missing == null
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun uriIsInsideFolder(uriString: String, connectionId: Long, folderPath: String): Boolean {
+        val uri = Uri.parse(uriString) ?: return false
+        if (NetworkUri.connectionIdOf(uri) != connectionId) return false
+        val folderSegments = folderPath.split('/').filter(String::isNotEmpty)
+        val fileSegments = uri.pathSegments.filter(String::isNotEmpty)
+        return fileSegments.size > folderSegments.size &&
+            fileSegments.subList(0, folderSegments.size) == folderSegments
+    }
+
     private fun closeBrowseClient() {
         browseClient = null
         // Pooled clients keep their connection; the pool owns the lifetime.
@@ -398,6 +538,7 @@ class PlaylistPickerViewModel(
 
     override fun onCleared() {
         browseJob?.cancel()
+        folderCheckJob?.cancel()
         closeBrowseClient()
     }
 }
@@ -428,6 +569,10 @@ data class PickerBrowseState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val isAddingFolder: Boolean = false,
+    /** Folder paths in the current listing that are fully present in the playlist. */
+    val alreadyAddedFolders: Set<String> = emptySet(),
+    /** Folder paths seen complete in this picker session (used when navigating back up). */
+    val knownCompleteFolders: Set<String> = emptySet(),
 )
 
 data class PlaylistPickerUiState(
@@ -440,15 +585,12 @@ data class PlaylistPickerUiState(
     val connections: List<NetworkConnection> = emptyList(),
     val browse: PickerBrowseState? = null,
     val pendingFolders: List<PickerFolderBatch> = emptyList(),
-    val nameError: Boolean = false,
-    val errorRes: Int? = null,
     val isSaving: Boolean = false,
     val actionState: ActionState = ActionState.Idle,
 )
 
 sealed interface PlaylistPickerUiAction {
     data object OnNavigateUp : PlaylistPickerUiAction
-    data class OnNameChange(val name: String) : PlaylistPickerUiAction
     data class OnTabChange(val tab: PickerTab) : PlaylistPickerUiAction
     data class OnToggleLocalVideo(val uri: String) : PlaylistPickerUiAction
     data object OnClearSelection : PlaylistPickerUiAction

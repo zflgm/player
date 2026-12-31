@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="sidebar_library_section">媒体库</string>
+    <string name="home_subtitle">继续观看与最近添加的内容</string>
+    <string name="playlists_subtitle">你整理的片单和合集</string>
+    <string name="network_subtitle">已连接的 NAS 与共享文件夹</string>
+    <string name="settings_subtitle">播放器偏好与数据管理</string>
+    <string name="settings_group_appearance">外观与媒体</string>
+    <string name="settings_group_playback">播放体验</string>
+    <string name="settings_group_data">数据与隐私</string>
+    <string name="settings_group_more">更多</string>
     <string name="about_name">关于</string>
     <string name="menu">菜单</string>
     <string name="player_name">播放器</string>
@@ -352,6 +361,13 @@
     <string name="retry">重试</string>
     <string name="failed_to_load_folder">无法加载此位置</string>
     <string name="empty_folder">此文件夹为空</string>
+    <string name="reader_mode_continuous">连续竖向</string>
+    <string name="reader_mode_pager">横向翻页</string>
+    <string name="reader_mode_switch">切换阅读模式</string>
+    <string name="reader_image_grid">图片网格</string>
+    <string name="reader_all_images">全部图片</string>
+    <string name="reader_close">关闭</string>
+    <string name="reader_page_counter">%1$d / %2$d</string>
     <string name="no_connections_description">添加 SMB、FTP、SFTP 或 WebDAV 连接以浏览和播放来自个人网络的视频</string>
     <string name="no_connections_title">尚无连接</string>
     <string name="connection_failed">无法连接。请检查详情并重试。</string>
@@ -564,6 +580,8 @@
     <string name="picker_tab_local">本机视频</string>
     <string name="picker_tab_network">NAS 文件夹</string>
     <string name="picker_name_hint">例如：周末片单</string>
+    <string name="picker_default_name">我的片单</string>
+    <string name="picker_create_named">创建「%1$s」(%2$d)</string>
     <string name="picker_create_confirm">创建并添加 (%1$d)</string>
     <string name="picker_add_confirm">添加到「%1$s」(%2$d)</string>
     <string name="picker_nothing_selected">还没选素材 · 可在顶部切换来源</string>
@@ -577,6 +595,7 @@
     <string name="picker_network_empty">还没有保存网络连接。</string>
     <string name="picker_network_connections">选择连接</string>
     <string name="picker_add_this_folder">添加整个文件夹</string>
+    <string name="picker_recursive_short">含子文件夹</string>
     <string name="picker_folder_added">已从该文件夹加入 %1$d 项到待选列表</string>
     <string name="picker_folder_empty">这个文件夹里没有找到视频或图片。</string>
     <string name="picker_new_playlist">新建</string>

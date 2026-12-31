@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -21,10 +22,10 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,7 +60,8 @@ import com.zflgm.player.core.ui.base.DataState
 import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.components.NextOutlinedTextField
-import com.zflgm.player.core.ui.components.NextTopAppBar
+import com.zflgm.player.core.ui.components.NextPageHeader
+import com.zflgm.player.core.ui.components.NextToolbarIconButton
 import com.zflgm.player.core.ui.components.tvFocusRing
 import com.zflgm.player.core.ui.components.tvListFocus
 import com.zflgm.player.core.ui.designsystem.NextIcons
@@ -95,23 +97,25 @@ internal fun PlaylistListScreenContent(
     val navigationBottomPadding = LocalNavigationBottomPadding.current
 
     Scaffold(
-        topBar = {
-            NextTopAppBar(
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { scaffoldPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(scaffoldPadding.copy(bottom = 0.dp)),
+        ) {
+            NextPageHeader(
                 title = stringResource(R.string.playlists),
-                fontWeight = FontWeight.Bold,
+                subtitle = stringResource(R.string.playlists_subtitle),
                 actions = {
                     if ((state.playlistsDataState as? DataState.Success)?.value?.size?.let { it > 1 } == true) {
                         var sortMenuExpanded by rememberSaveable { mutableStateOf(false) }
                         Box {
-                            IconButton(
+                            NextToolbarIconButton(
+                                icon = NextIcons.Sort,
+                                contentDescription = stringResource(R.string.sort_playlist),
                                 onClick = { sortMenuExpanded = true },
-                                modifier = Modifier.tvFocusRing(),
-                            ) {
-                                Icon(
-                                    imageVector = NextIcons.Sort,
-                                    contentDescription = stringResource(R.string.sort_playlist),
-                                )
-                            }
+                            )
                             DropdownMenu(
                                 expanded = sortMenuExpanded,
                                 onDismissRequest = { sortMenuExpanded = false },
@@ -138,12 +142,12 @@ internal fun PlaylistListScreenContent(
                             }
                         }
                     }
-                    FilledTonalButton(
+                    Button(
                         onClick = { onAction(PlaylistUiAction.OnCreatePickerClick) },
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         modifier = Modifier
-                            .padding(start = 4.dp)
-                            .tvFocusRing(shape = RoundedCornerShape(20.dp)),
+                            .height(40.dp)
+                            .tvFocusRing(shape = RoundedCornerShape(12.dp)),
                     ) {
                         Icon(
                             imageVector = NextIcons.Add,
@@ -155,15 +159,11 @@ internal fun PlaylistListScreenContent(
                     }
                     var importMenuExpanded by rememberSaveable { mutableStateOf(false) }
                     Box {
-                        IconButton(
+                        NextToolbarIconButton(
+                            icon = NextIcons.MoreVert,
+                            contentDescription = stringResource(R.string.more),
                             onClick = { importMenuExpanded = true },
-                            modifier = Modifier.tvFocusRing(),
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.MoreVert,
-                                contentDescription = stringResource(R.string.more),
-                            )
-                        }
+                        )
                         DropdownMenu(
                             expanded = importMenuExpanded,
                             onDismissRequest = { importMenuExpanded = false },
@@ -183,28 +183,14 @@ internal fun PlaylistListScreenContent(
                             )
                         }
                     }
-                    IconButton(
-                        onClick = { onAction(PlaylistUiAction.OnSettingsClick) },
-                        modifier = Modifier.tvFocusRing(),
-                    ) {
-                        Icon(
-                            imageVector = NextIcons.Settings,
-                            contentDescription = stringResource(R.string.settings),
-                        )
-                    }
                 },
             )
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-    ) { scaffoldPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(scaffoldPadding.copy(bottom = 0.dp))
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(MaterialTheme.colorScheme.background),
-        ) {
-            when (state.playlistsDataState) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                when (state.playlistsDataState) {
                 is DataState.Loading -> {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
@@ -238,13 +224,14 @@ internal fun PlaylistListScreenContent(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .tvListFocus(),
-                            columns = GridCells.Adaptive(minSize = 168.dp),
+                            columns = GridCells.Adaptive(minSize = 220.dp),
                             state = gridState,
-                            contentPadding = PaddingValues(10.dp).copy(
-                                bottom = scaffoldPadding.calculateBottomPadding() + navigationBottomPadding,
+                            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 4.dp).copy(
+                                bottom = scaffoldPadding.calculateBottomPadding() +
+                                    navigationBottomPadding + 40.dp,
                             ),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             itemsIndexed(
                                 items = displayedPlaylists,
@@ -285,6 +272,7 @@ internal fun PlaylistListScreenContent(
                     }
                 }
             }
+        }
         }
     }
 

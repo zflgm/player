@@ -1,34 +1,47 @@
 package com.zflgm.player.settings
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zflgm.player.core.media.services.MediaOperationsService
 import com.zflgm.player.core.ui.R
-import com.zflgm.player.core.ui.components.ClickablePreferenceItem
 import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
-import com.zflgm.player.core.ui.components.NextTopAppBar
+import com.zflgm.player.core.ui.components.NextPageHeader
+import com.zflgm.player.core.ui.components.NextToolbarIconButton
 import com.zflgm.player.core.ui.components.rememberRestorableFocusState
 import com.zflgm.player.core.ui.components.restorableFocusGroup
 import com.zflgm.player.core.ui.components.restorableFocusItem
 import com.zflgm.player.core.ui.components.tvFocusDown
+import com.zflgm.player.core.ui.components.tvFocusRing
 import com.zflgm.player.core.ui.designsystem.NextIcons
 
 data class SettingsOutput(
@@ -54,7 +67,6 @@ fun SettingsScreen(output: SettingsOutput) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsScreenContent(
     canNavigateUp: () -> Boolean,
@@ -65,59 +77,188 @@ private fun SettingsScreenContent(
             row.setting != Setting.TRASH || MediaOperationsService.supportsTrash()
         }
     }
+    val settingGroups = remember(settingRows) {
+        val available = settingRows.toSet()
+        listOf(
+            SettingGroup(
+                titleResId = R.string.settings_group_appearance,
+                rows = listOf(SettingRow.APPEARANCE, SettingRow.MEDIA_LIBRARY),
+            ),
+            SettingGroup(
+                titleResId = R.string.settings_group_playback,
+                rows = listOf(
+                    SettingRow.PLAYER,
+                    SettingRow.GESTURES,
+                    SettingRow.AUDIO,
+                    SettingRow.SUBTITLE,
+                ),
+            ),
+            SettingGroup(
+                titleResId = R.string.settings_group_data,
+                rows = listOf(
+                    SettingRow.GENERAL,
+                    SettingRow.VAULT,
+                    SettingRow.TRASH,
+                    SettingRow.HISTORY,
+                ),
+            ),
+            SettingGroup(
+                titleResId = R.string.settings_group_more,
+                rows = listOf(SettingRow.ABOUT),
+            ),
+        ).map { group -> group.copy(rows = group.rows.filter { it in available }) }
+            .filter { it.rows.isNotEmpty() }
+    }
     val focusState = rememberRestorableFocusState()
     val navigationBottomPadding = LocalNavigationBottomPadding.current
+    val gridState = rememberLazyGridState()
 
     Scaffold(
-        topBar = {
-            NextTopAppBar(
-                title = stringResource(id = R.string.settings),
-                navigationIcon = {
-                    if (canNavigateUp()) {
-                        FilledTonalIconButton(
-                            onClick = { onAction(SettingsAction.NavigateUp) },
-                            modifier = Modifier.tvFocusDown(focusState.requester),
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.ArrowBack,
-                                contentDescription = stringResource(id = R.string.navigate_up),
-                            )
-                        }
-                    }
-                },
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                // Insets go before verticalScroll so the viewport is clipped above the bottom bar:
-                // while the bar fades out during a push, the row under it must not show through.
                 .padding(innerPadding)
-                .padding(bottom = navigationBottomPadding)
-                .verticalScroll(state = rememberScrollState())
-                .restorableFocusGroup(focusState)
-                .padding(horizontal = 16.dp)
-                .padding(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                .padding(bottom = navigationBottomPadding),
         ) {
-            settingRows.forEachIndexed { index, row ->
-                key(row) {
-                    ClickablePreferenceItem(
-                        modifier = Modifier.restorableFocusItem(focusState, row.name),
-                        title = stringResource(id = row.titleResId),
-                        description = stringResource(id = row.descriptionResId),
-                        icon = row.icon,
-                        onClick = { onAction(SettingsAction.OpenSetting(row.setting)) },
-                        isFirstItem = index == 0,
-                        isLastItem = index == settingRows.lastIndex,
-                    )
+            NextPageHeader(
+                title = stringResource(id = R.string.settings),
+                subtitle = stringResource(id = R.string.settings_subtitle),
+                navigationIcon = {
+                    if (canNavigateUp()) {
+                        NextToolbarIconButton(
+                            icon = NextIcons.ArrowBack,
+                            contentDescription = stringResource(id = R.string.navigate_up),
+                            onClick = { onAction(SettingsAction.NavigateUp) },
+                            modifier = Modifier.tvFocusDown(focusState.requester),
+                        )
+                    }
+                },
+            )
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 380.dp),
+                state = gridState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .restorableFocusGroup(focusState),
+                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                settingGroups.forEach { group ->
+                    item(key = group.titleResId) {
+                        key(group.titleResId) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(id = group.titleResId),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 4.dp),
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        group.rows.forEach { row ->
+                                            key(row) {
+                                                SettingCardRow(
+                                                    row = row,
+                                                    modifier = Modifier.restorableFocusItem(
+                                                        focusState,
+                                                        row.name,
+                                                    ),
+                                                    onClick = {
+                                                        onAction(SettingsAction.OpenSetting(row.setting))
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun SettingCardRow(
+    row: SettingRow,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .tvFocusRing(shape = RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = row.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(id = row.titleResId),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(id = row.descriptionResId),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = NextIcons.ArrowForward,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+private data class SettingGroup(
+    val titleResId: Int,
+    val rows: List<SettingRow>,
+)
 
 enum class Setting {
     APPEARANCE,

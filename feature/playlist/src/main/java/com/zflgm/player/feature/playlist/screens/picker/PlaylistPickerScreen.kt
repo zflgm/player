@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,19 +19,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -61,7 +62,6 @@ import com.zflgm.player.core.model.Video
 import com.zflgm.player.core.model.playlistMediaKind
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
-import com.zflgm.player.core.ui.components.NextOutlinedTextField
 import com.zflgm.player.core.ui.components.NextTopAppBar
 import com.zflgm.player.core.ui.components.tvFocusRing
 import com.zflgm.player.core.ui.designsystem.NextIcons
@@ -107,7 +107,13 @@ internal fun PlaylistPickerScreenContent(
                 },
                 navigationIcon = {
                     FilledTonalIconButton(
-                        onClick = { onAction(PlaylistPickerUiAction.OnNavigateUp) },
+                        onClick = {
+                            if (state.browse != null) {
+                                onAction(PlaylistPickerUiAction.OnBrowseUp)
+                            } else {
+                                onAction(PlaylistPickerUiAction.OnNavigateUp)
+                            }
+                        },
                         enabled = !state.isSaving,
                         modifier = Modifier.tvFocusRing(),
                     ) {
@@ -133,52 +139,10 @@ internal fun PlaylistPickerScreenContent(
                 .fillMaxSize()
                 .padding(scaffoldPadding),
         ) {
-            if (isCreate) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.picker_subtitle_create),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(24.dp))
-                    NextOutlinedTextField(
-                        value = state.playlistName,
-                        onValueChange = { onAction(PlaylistPickerUiAction.OnNameChange(it)) },
-                        label = { Text(stringResource(R.string.playlist_name)) },
-                        placeholder = { Text(stringResource(R.string.picker_name_hint)) },
-                        enabled = !state.isSaving,
-                        isError = state.nameError || state.errorRes != null,
-                        supportingText = {
-                            when {
-                                state.nameError -> Text(stringResource(R.string.picker_name_required))
-                                state.errorRes != null -> Text(stringResource(state.errorRes))
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier
-                            .width(380.dp)
-                            .tvFocusRing(),
-                    )
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.picker_subtitle_add),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-            }
-
             PickerTabSwitcher(
                 state = state,
                 onAction = onAction,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 8.dp),
             )
 
             Box(
@@ -350,84 +314,7 @@ private fun NetworkFolderPicker(
         return
     }
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 8.dp, end = 16.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { onAction(PlaylistPickerUiAction.OnBrowseUp) }) {
-                Icon(
-                    imageVector = NextIcons.ArrowBack,
-                    contentDescription = stringResource(R.string.navigate_up),
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = browse.pathStack.lastOrNull()
-                        ?.trimEnd('/')
-                        ?.substringAfterLast('/')
-                        ?.takeIf(String::isNotBlank)
-                        ?: browse.connectionName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val folderPath = browse.pathStack.lastOrNull().orEmpty().trimEnd('/')
-                Text(
-                    text = if (folderPath.isBlank()) browse.connectionName else "${browse.connectionName} / $folderPath",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Row(
-                modifier = Modifier.padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = browse.recursive,
-                    onCheckedChange = { onAction(PlaylistPickerUiAction.OnToggleRecursive) },
-                )
-                Text(
-                    text = stringResource(R.string.add_this_folder_recursive),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(12.dp))
-                OutlinedButton(
-                    onClick = { onAction(PlaylistPickerUiAction.OnAddCurrentFolder) },
-                    enabled = !browse.isLoading && !browse.isAddingFolder && !state.isSaving,
-                    modifier = Modifier.tvFocusRing(shape = RoundedCornerShape(20.dp)),
-                ) {
-                    if (browse.isAddingFolder) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    } else {
-                        Icon(
-                            imageVector = NextIcons.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(stringResource(R.string.picker_add_this_folder))
-                }
-            }
-        }
+        PickerPathBar(browse = browse, onAction = onAction)
         when {
             browse.isLoading -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -462,6 +349,7 @@ private fun NetworkFolderPicker(
                         gridItems(browse.folders, key = { "dir:${it.path}" }) { folder ->
                             PickerFolderCard(
                                 name = folder.name,
+                                alreadyAdded = folder.path in browse.alreadyAddedFolders,
                                 onClick = { onAction(PlaylistPickerUiAction.OnOpenFolder(folder)) },
                             )
                         }
@@ -485,6 +373,111 @@ private fun NetworkFolderPicker(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerPathBar(
+    browse: PickerBrowseState,
+    onAction: (PlaylistPickerUiAction) -> Unit,
+) {
+    val folderPath = browse.pathStack.lastOrNull().orEmpty().trimEnd('/')
+    val segments = remember(folderPath) {
+        folderPath.split('/').filter(String::isNotBlank)
+    }
+    val atRoot = segments.isEmpty()
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = NextIcons.Folder,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = browse.connectionName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (atRoot) FontWeight.Bold else FontWeight.Medium,
+                    color = if (atRoot) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                )
+                segments.forEachIndexed { index, segment ->
+                    Text(
+                        text = "  ›  ",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                    )
+                    val isLast = index == segments.lastIndex
+                    Text(
+                        text = segment,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isLast) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isLast) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = { onAction(PlaylistPickerUiAction.OnToggleRecursive) },
+                shape = RoundedCornerShape(50),
+                color = if (browse.recursive) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+                contentColor = if (browse.recursive) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.tvFocusRing(shape = RoundedCornerShape(50)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (browse.recursive) {
+                        Icon(
+                            imageVector = NextIcons.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        text = stringResource(R.string.picker_recursive_short),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -584,36 +577,62 @@ private fun ConnectionRow(
 @Composable
 private fun PickerFolderCard(
     name: String,
+    alreadyAdded: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(
+    val shape = RoundedCornerShape(14.dp)
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier
             .fillMaxWidth()
-            .tvFocusRing(shape = RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .tvFocusRing(shape = shape)
+            .alpha(if (alreadyAdded) 0.55f else 1f),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 10f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = NextIcons.Folder,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(48.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = NextIcons.Folder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (alreadyAdded) {
+                    Text(
+                        text = stringResource(R.string.already_added),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            if (!alreadyAdded) {
+                Icon(
+                    imageVector = NextIcons.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
-        Text(
-            text = name,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-        )
     }
 }
 
@@ -768,6 +787,8 @@ private fun PickerBottomBar(
 ) {
     val isCreate = state.playlistId == null
     val selected = state.selection
+    val browse = state.browse
+    val inNetworkFolder = state.tab == PickerTab.NETWORK && browse != null
     val breakdown = remember(selected) {
         var images = 0
         var videos = 0
@@ -776,7 +797,12 @@ private fun PickerBottomBar(
         }
         videos to images
     }
+    val createName = state.playlistName.trim().ifBlank {
+        stringResource(R.string.picker_default_name)
+    }
     val confirmEnabled = !state.isSaving && selected.isNotEmpty()
+    val folderActionEnabled = inNetworkFolder && browse != null &&
+        !browse.isLoading && !browse.isAddingFolder && browse.error == null && !state.isSaving
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -791,39 +817,39 @@ private fun PickerBottomBar(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                if (selected.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.picker_nothing_selected),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (selected.isEmpty()) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.picker_selected_summary, selected.size),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(
-                                R.string.picker_selected_breakdown,
-                                breakdown.first,
-                                breakdown.second,
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                    MaterialTheme.colorScheme.primaryContainer
+                },
+            ) {
+                Text(
+                    text = stringResource(R.string.picker_selected_summary, selected.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected.isEmpty()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
             }
+            if (selected.isNotEmpty()) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = stringResource(
+                        R.string.picker_selected_breakdown,
+                        breakdown.first,
+                        breakdown.second,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.weight(1f))
             if (selected.isNotEmpty()) {
                 TextButton(
                     onClick = { onAction(PlaylistPickerUiAction.OnClearSelection) },
@@ -831,7 +857,31 @@ private fun PickerBottomBar(
                 ) {
                     Text(stringResource(R.string.picker_clear_selection))
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            if (inNetworkFolder && browse != null) {
+                OutlinedButton(
+                    onClick = { onAction(PlaylistPickerUiAction.OnAddCurrentFolder) },
+                    enabled = folderActionEnabled,
+                    modifier = Modifier.tvFocusRing(shape = RoundedCornerShape(22.dp)),
+                ) {
+                    if (browse.isAddingFolder) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    } else {
+                        Icon(
+                            imageVector = NextIcons.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(stringResource(R.string.picker_add_this_folder))
+                }
+                Spacer(Modifier.width(10.dp))
             }
             Button(
                 onClick = { onAction(PlaylistPickerUiAction.OnConfirm) },
@@ -855,7 +905,7 @@ private fun PickerBottomBar(
                 }
                 Text(
                     text = if (isCreate) {
-                        stringResource(R.string.picker_create_confirm, selected.size)
+                        stringResource(R.string.picker_create_named, createName, selected.size)
                     } else {
                         stringResource(
                             R.string.picker_add_confirm,
@@ -863,6 +913,9 @@ private fun PickerBottomBar(
                             selected.size,
                         )
                     },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 280.dp),
                 )
             }
         }

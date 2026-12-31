@@ -5,8 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,9 +38,7 @@ import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -61,6 +60,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -100,7 +100,8 @@ import com.zflgm.player.core.ui.components.CancelButton
 import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.components.NextOutlinedTextField
-import com.zflgm.player.core.ui.components.NextTopAppBar
+import com.zflgm.player.core.ui.components.NextPageHeader
+import com.zflgm.player.core.ui.components.NextToolbarIconButton
 import com.zflgm.player.core.ui.components.rememberRestorableFocusState
 import com.zflgm.player.core.ui.components.thenIf
 import com.zflgm.player.core.ui.components.tvFocusRing
@@ -184,112 +185,24 @@ internal fun MediaPickerScreenContent(
     val selectedItemsSize = selectionManager.selectionItems.size
     val totalItemsSize = (state.mediaDataState as? DataState.Success)?.value?.run { folders.size + videos.size } ?: 0
 
+    val isWideLayout = LocalConfiguration.current.screenWidthDp >= 600
+    val folderName = state.folderName
+    val pageTitle = when {
+        selectionManager.isInSelectionMode -> stringResource(
+            R.string.m_n_selected,
+            selectedItemsSize,
+            totalItemsSize,
+        )
+        folderName != null -> folderName
+        else -> stringResource(R.string.home)
+    }
+    val pageSubtitle = if (!selectionManager.isInSelectionMode && folderName == null) {
+        stringResource(R.string.home_subtitle)
+    } else {
+        null
+    }
+
     Scaffold(
-        topBar = {
-            NextTopAppBar(
-                title = {
-                    val titleText = (state.folderName ?: stringResource(R.string.app_name))
-                        .takeIf { !selectionManager.isInSelectionMode } ?: ""
-                    Text(
-                        text = titleText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Bold.takeIf { state.folderName == null },
-                    )
-                },
-                navigationIcon = {
-                    if (selectionManager.isInSelectionMode) {
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
-                                .clickable { selectionManager.exitSelectionMode() }
-                                .padding(8.dp)
-                                .padding(end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.Close,
-                                contentDescription = stringResource(id = R.string.navigate_up),
-                            )
-                            Text(
-                                text = stringResource(R.string.m_n_selected, selectedItemsSize, totalItemsSize),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-                    } else if (state.folderName != null) {
-                        FilledTonalIconButton(
-                            onClick = { onAction(MediaPickerAction.OnNavigateUpClick) },
-                            modifier = topBarDownModifier.tvFocusRing(isTv),
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.ArrowBack,
-                                contentDescription = stringResource(id = R.string.navigate_up),
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    if (selectionManager.isInSelectionMode) {
-                        FilledTonalIconButton(
-                            onClick = {
-                                if (selectedItemsSize != totalItemsSize) {
-                                    (state.mediaDataState as? DataState.Success)?.value?.let { folder ->
-                                        folder.folders.forEach { selectionManager.selectFolder(it) }
-                                        folder.videos.forEach { selectionManager.selectVideo(it) }
-                                    }
-                                } else {
-                                    selectionManager.clearSelection()
-                                }
-                            },
-                            modifier = topBarDownModifier.tvFocusRing(isTv),
-                        ) {
-                            Icon(
-                                imageVector = if (selectedItemsSize != totalItemsSize) {
-                                    NextIcons.SelectAll
-                                } else {
-                                    NextIcons.DeselectAll
-                                },
-                                contentDescription = if (selectedItemsSize != totalItemsSize) {
-                                    stringResource(R.string.select_all)
-                                } else {
-                                    stringResource(R.string.deselect_all)
-                                },
-                            )
-                        }
-                    } else {
-                        IconButton(
-                            onClick = { onAction(MediaPickerAction.OnSearchClick) },
-                            modifier = topBarDownModifier.tvFocusRing(isTv),
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.Search,
-                                contentDescription = stringResource(id = R.string.search),
-                            )
-                        }
-                        IconButton(
-                            onClick = { showQuickSettingsDialog = true },
-                            modifier = topBarDownModifier.tvFocusRing(isTv),
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.DashBoard,
-                                contentDescription = stringResource(id = R.string.menu),
-                            )
-                        }
-                        IconButton(
-                            onClick = { onAction(MediaPickerAction.OnSettingsClick) },
-                            modifier = topBarDownModifier.tvFocusRing(isTv),
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.Settings,
-                                contentDescription = stringResource(id = R.string.settings),
-                            )
-                        }
-                    }
-                },
-            )
-        },
         bottomBar = {
             SelectionActionsSheet(
                 show = selectionManager.isInSelectionMode && selectionManager.selectionItems.isNotEmpty(),
@@ -337,64 +250,168 @@ internal fun MediaPickerScreenContent(
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.background,
     ) { scaffoldPadding ->
-        Box(
-            Modifier
+        Column(
+            modifier = Modifier
                 .fillMaxSize()
-                .padding(scaffoldPadding.copy(bottom = 0.dp))
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(MaterialTheme.colorScheme.background),
+                .padding(scaffoldPadding.copy(bottom = 0.dp)),
         ) {
-            if (!permissionState.status.isGranted) {
-                PermissionMissingView(
-                    isGranted = permissionState.status.isGranted,
-                    showRationale = permissionState.status.shouldShowRationale,
-                    permission = permissionState.permission,
-                    launchPermissionRequest = { permissionState.launchPermissionRequest() },
-                ) {}
-                return@Scaffold
-            }
-            when (state.mediaDataState) {
-                is DataState.Error -> {
-                }
-
-                is DataState.Loading -> {
-                    CenterCircularProgressBar()
-                }
-
-                is DataState.Success -> {
-                    val successContent: @Composable () -> Unit = {
-                        val updatedScaffoldPadding = scaffoldPadding.copy(
-                            top = 0.dp,
-                            start = 0.dp,
-                            bottom = scaffoldPadding.calculateBottomPadding() + navigationBottomPadding,
+            NextPageHeader(
+                title = pageTitle,
+                subtitle = pageSubtitle,
+                navigationIcon = {
+                    if (selectionManager.isInSelectionMode) {
+                        NextToolbarIconButton(
+                            icon = NextIcons.Close,
+                            contentDescription = stringResource(R.string.navigate_up),
+                            onClick = { selectionManager.exitSelectionMode() },
+                            modifier = topBarDownModifier,
                         )
-                        val mediaHolder = state.mediaDataState.value
-                        if (mediaHolder == null || mediaHolder.folders.isEmpty() && mediaHolder.videos.isEmpty()) {
-                            NoVideosFound(contentPadding = updatedScaffoldPadding)
+                    } else if (folderName != null) {
+                        NextToolbarIconButton(
+                            icon = NextIcons.ArrowBack,
+                            contentDescription = stringResource(R.string.navigate_up),
+                            onClick = { onAction(MediaPickerAction.OnNavigateUpClick) },
+                            modifier = topBarDownModifier,
+                        )
+                    }
+                },
+                actions = {
+                    if (selectionManager.isInSelectionMode) {
+                        NextToolbarIconButton(
+                            icon = if (selectedItemsSize != totalItemsSize) {
+                                NextIcons.SelectAll
+                            } else {
+                                NextIcons.DeselectAll
+                            },
+                            contentDescription = if (selectedItemsSize != totalItemsSize) {
+                                stringResource(R.string.select_all)
+                            } else {
+                                stringResource(R.string.deselect_all)
+                            },
+                            onClick = {
+                                if (selectedItemsSize != totalItemsSize) {
+                                    (state.mediaDataState as? DataState.Success)?.value?.let { folder ->
+                                        folder.folders.forEach { selectionManager.selectFolder(it) }
+                                        folder.videos.forEach { selectionManager.selectVideo(it) }
+                                    }
+                                } else {
+                                    selectionManager.clearSelection()
+                                }
+                            },
+                            modifier = topBarDownModifier,
+                        )
+                    } else {
+                        if (isWideLayout) {
+                            Surface(
+                                onClick = { onAction(MediaPickerAction.OnSearchClick) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                ),
+                                modifier = Modifier
+                                    .width(280.dp)
+                                    .height(40.dp)
+                                    .tvFocusRing(isTv),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = NextIcons.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.search_videos_and_folders),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         } else {
-                            MediaView(
-                                recentlyPlayedVideo = state.recentlyPlayedVideo,
-                                recentlyPlayedFolder = state.recentlyPlayedFolder,
-                                mediaHolder = mediaHolder,
-                                preferences = state.preferences,
-                                onFolderClick = { onAction(MediaPickerAction.OnFolderClick(it)) },
-                                onVideoClick = { onAction(MediaPickerAction.OnPlayVideo(it)) },
-                                selectionManager = selectionManager,
-                                lazyGridState = lazyGridState,
-                                focusState = focusState,
-                                contentPadding = updatedScaffoldPadding,
+                            NextToolbarIconButton(
+                                icon = NextIcons.Search,
+                                contentDescription = stringResource(R.string.search),
+                                onClick = { onAction(MediaPickerAction.OnSearchClick) },
+                                modifier = topBarDownModifier,
                             )
                         }
+                        NextToolbarIconButton(
+                            icon = NextIcons.DashBoard,
+                            contentDescription = stringResource(R.string.quick_settings),
+                            onClick = { showQuickSettingsDialog = true },
+                            modifier = topBarDownModifier,
+                        )
                     }
-                    if (isTv) {
-                        successContent()
-                    } else {
-                        PullToRefreshBox(
-                            isRefreshing = state.refreshing,
-                            onRefresh = { onAction(MediaPickerAction.Refresh) },
-                        ) { successContent() }
+                },
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                if (!permissionState.status.isGranted) {
+                    PermissionMissingView(
+                        isGranted = permissionState.status.isGranted,
+                        showRationale = permissionState.status.shouldShowRationale,
+                        permission = permissionState.permission,
+                        launchPermissionRequest = { permissionState.launchPermissionRequest() },
+                    ) {}
+                } else {
+                    when (state.mediaDataState) {
+                        is DataState.Error -> {
+                        }
+
+                        is DataState.Loading -> {
+                            CenterCircularProgressBar()
+                        }
+
+                        is DataState.Success -> {
+                            val successContent: @Composable () -> Unit = {
+                                val updatedScaffoldPadding = scaffoldPadding.copy(
+                                    top = 0.dp,
+                                    start = 0.dp,
+                                    bottom = scaffoldPadding.calculateBottomPadding() + navigationBottomPadding + 16.dp,
+                                )
+                                val mediaHolder = state.mediaDataState.value
+                                if (mediaHolder == null || mediaHolder.folders.isEmpty() && mediaHolder.videos.isEmpty()) {
+                                    NoVideosFound(contentPadding = updatedScaffoldPadding)
+                                } else {
+                                    MediaView(
+                                        recentlyPlayedVideo = state.recentlyPlayedVideo,
+                                        recentlyPlayedFolder = state.recentlyPlayedFolder,
+                                        mediaHolder = mediaHolder,
+                                        preferences = state.preferences,
+                                        onFolderClick = { onAction(MediaPickerAction.OnFolderClick(it)) },
+                                        onVideoClick = { onAction(MediaPickerAction.OnPlayVideo(it)) },
+                                        selectionManager = selectionManager,
+                                        lazyGridState = lazyGridState,
+                                        focusState = focusState,
+                                        contentPadding = updatedScaffoldPadding,
+                                    )
+                                }
+                            }
+                            if (isTv) {
+                                successContent()
+                            } else {
+                                PullToRefreshBox(
+                                    isRefreshing = state.refreshing,
+                                    onRefresh = { onAction(MediaPickerAction.Refresh) },
+                                ) { successContent() }
+                            }
+                        }
                     }
                 }
             }

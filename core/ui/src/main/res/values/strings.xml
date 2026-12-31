@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="sidebar_library_section">Library</string>
+    <string name="home_subtitle">Continue watching and recently added</string>
+    <string name="playlists_subtitle">Your playlists and collections</string>
+    <string name="network_subtitle">Connected NAS devices and shared folders</string>
+    <string name="settings_subtitle">Player preferences and data</string>
+    <string name="settings_group_appearance">Appearance &amp; media</string>
+    <string name="settings_group_playback">Playback</string>
+    <string name="settings_group_data">Data &amp; privacy</string>
+    <string name="settings_group_more">More</string>
     <string name="app_name" translatable="false">Player</string>
     <string name="about_description">Version, support, credits</string>
     <string name="about_name">About</string>
@@ -412,6 +421,13 @@
     <string name="no_connections_title">No connections yet</string>
     <string name="no_connections_description">Add an SMB, FTP, SFTP or WebDAV connection to browse and play videos from your network.</string>
     <string name="empty_folder">This folder is empty</string>
+    <string name="reader_mode_continuous">Continuous scroll</string>
+    <string name="reader_mode_pager">Horizontal pages</string>
+    <string name="reader_mode_switch">Switch reading mode</string>
+    <string name="reader_image_grid">Image grid</string>
+    <string name="reader_all_images">All images</string>
+    <string name="reader_close">Close</string>
+    <string name="reader_page_counter">%1$d / %2$d</string>
     <string name="failed_to_load_folder">Couldn\'t load this location</string>
     <string name="retry">Retry</string>
     <string name="edit">Edit</string>
@@ -583,6 +599,8 @@
     <string name="picker_tab_local">Local videos</string>
     <string name="picker_tab_network">NAS folders</string>
     <string name="picker_name_hint">For example: Weekend picks</string>
+    <string name="picker_default_name">My playlist</string>
+    <string name="picker_create_named">Create “%1$s” (%2$d)</string>
     <string name="picker_create_confirm">Create and add (%1$d)</string>
     <string name="picker_add_confirm">Add to “%1$s” (%2$d)</string>
     <string name="picker_nothing_selected">Nothing selected yet · switch sources above to pick</string>
@@ -596,6 +614,7 @@
     <string name="picker_network_empty">No saved network connections.</string>
     <string name="picker_network_connections">Choose a connection</string>
     <string name="picker_add_this_folder">Add this folder</string>
+    <string name="picker_recursive_short">Subfolders</string>
     <string name="picker_folder_added">Added %1$d items from this folder to the selection</string>
     <string name="picker_folder_empty">No videos or photos found in this folder.</string>
     <string name="picker_new_playlist">New playlist</string>

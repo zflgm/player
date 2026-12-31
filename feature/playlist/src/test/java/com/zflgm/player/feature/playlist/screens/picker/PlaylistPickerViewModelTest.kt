@@ -5,11 +5,16 @@ import com.zflgm.player.core.domain.ObservePlaylistUseCase
 import com.zflgm.player.core.media.network.DefaultNetworkDirectoryScanner
 import com.zflgm.player.core.media.network.NetworkClientFactory
 import com.zflgm.player.core.media.network.NetworkConnectionResolver
+import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
+import com.zflgm.player.core.model.NetworkConnection
+import com.zflgm.player.core.model.NetworkFile
+import com.zflgm.player.core.model.NetworkProtocol
 import com.zflgm.player.core.model.PlaylistItemRecord
 import com.zflgm.player.core.model.PlaylistRecord
 import com.zflgm.player.core.model.PlaylistType
 import com.zflgm.player.core.model.Video
+import com.zflgm.player.core.ui.R
 import com.zflgm.player.feature.playlist.FakeNetworkClient
 import com.zflgm.player.feature.playlist.FakeNetworkConnectionRepository
 import com.zflgm.player.feature.playlist.FakePlaylistRepository
@@ -24,7 +29,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -55,7 +59,7 @@ class PlaylistPickerViewModelTest {
     }
 
     @Test
-    fun createRequiresANameThenCreatesWithEverythingSelected() = runTest(dispatcher) {
+    fun createUsesDefaultNameWhenOnlyLocalVideosAreSelected() = runTest(dispatcher) {
         val first = "file:///video/first.mp4"
         val second = "file:///video/second.mp4"
         mediaRepository.videos += listOf(libraryVideo(first), libraryVideo(second))
@@ -69,16 +73,46 @@ class PlaylistPickerViewModelTest {
         viewModel.onAction(PlaylistPickerUiAction.OnConfirm)
         advanceUntilIdle()
 
-        assertTrue(viewModel.state.value.nameError)
-        assertTrue(repository.createCalls.isEmpty())
-        assertEquals(null, createdId)
+        val defaultName = systemService.getString(R.string.picker_default_name)
+        assertEquals(listOf(defaultName to listOf(first, second)), repository.createCalls)
+        assertEquals(repository.createdId, createdId)
+    }
 
-        viewModel.onAction(PlaylistPickerUiAction.OnNameChange("  Weekend picks  "))
-        assertFalse(viewModel.state.value.nameError)
+    @Test
+    fun openingANetworkFolderUsesItsNameForTheNewPlaylist() = runTest(dispatcher) {
+        val connection = networkConnection()
+        val client = FakeNetworkClient(
+            mapOf(
+                "" to listOf(NetworkFile("Series", "Series", isDirectory = true)),
+                "Series" to listOf(
+                    NetworkFile("Episode.mp4", "Series/Episode.mp4", isDirectory = false),
+                ),
+            ),
+        )
+        var createdId: Long? = null
+        val viewModel = viewModel(
+            onCreated = { createdId = it },
+            connection = connection,
+            client = client,
+        )
+        runCurrent()
+
+        viewModel.onAction(PlaylistPickerUiAction.OnOpenConnection(connection))
+        advanceUntilIdle()
+        viewModel.onAction(
+            PlaylistPickerUiAction.OnOpenFolder(
+                NetworkFile("Series", "Series", isDirectory = true),
+            ),
+        )
+        advanceUntilIdle()
+
+        assertEquals("Series", viewModel.state.value.playlistName)
+        val episodeUri = NetworkUri.build(connection, "Series/Episode.mp4").toString()
+        viewModel.onAction(PlaylistPickerUiAction.OnToggleNetworkFile(episodeUri))
         viewModel.onAction(PlaylistPickerUiAction.OnConfirm)
         advanceUntilIdle()
 
-        assertEquals(listOf("Weekend picks" to listOf(first, second)), repository.createCalls)
+        assertEquals(listOf("Series" to listOf(episodeUri)), repository.createCalls)
         assertEquals(repository.createdId, createdId)
     }
 
@@ -127,21 +161,166 @@ class PlaylistPickerViewModelTest {
         assertTrue(viewModel.state.value.pendingFolders.isEmpty())
     }
 
+
+    @Test
+    fun folderWithEveryFileAlreadyInPlaylistShowsAsAlreadyAdded() = runTest(dispatcher) {
+        val connection = networkConnection()
+        repository.playlist.value = PlaylistRecord(
+            id = 7,
+            name = "Series",
+            type = PlaylistType.NETWORK,
+            source = null,
+            items = listOf(
+                PlaylistItemRecord(
+                    position = 0,
+                    uri = NetworkUri.build(connection, "Series/Episode.mp4").toString(),
+                    title = "Episode",
+                ),
+                PlaylistItemRecord(
+                    position = 1,
+                    uri = NetworkUri.build(connection, "Series/Extra.mp4").toString(),
+                    title = "Extra",
+                ),
+            ),
+            lastRefreshedAt = null,
+        )
+        val client = FakeNetworkClient(
+            mapOf(
+                "" to listOf(NetworkFile("Series", "Series", isDirectory = true)),
+                "Series" to listOf(
+                    NetworkFile("Episode.mp4", "Series/Episode.mp4", isDirectory = false),
+                    NetworkFile("Extra.mp4", "Series/Extra.mp4", isDirectory = false),
+                ),
+            ),
+        )
+        val viewModel = viewModel(
+            playlistId = 7,
+            playlistName = "Series",
+            connection = connection,
+            client = client,
+        )
+        runCurrent()
+
+        viewModel.onAction(PlaylistPickerUiAction.OnOpenConnection(connection))
+        advanceUntilIdle()
+
+        assertEquals(setOf("Series"), viewModel.state.value.browse?.alreadyAddedFolders)
+    }
+
+    @Test
+    fun broadRecursiveSourceDoesNotMarkAFolderWithMissingFiles() = runTest(dispatcher) {
+        val connection = networkConnection()
+        repository.playlist.value = PlaylistRecord(
+            id = 7,
+            name = "Series",
+            type = PlaylistType.NETWORK,
+            source = null,
+            items = listOf(
+                PlaylistItemRecord(
+                    position = 0,
+                    uri = NetworkUri.build(connection, "Series/Episode.mp4").toString(),
+                    title = "Episode",
+                ),
+            ),
+            lastRefreshedAt = null,
+        )
+        repository.networkSources[7] = mutableListOf(
+            NetworkUri.snapshotSource(connection, "", recursive = true),
+        )
+        val client = FakeNetworkClient(
+            mapOf(
+                "" to listOf(NetworkFile("Series", "Series", isDirectory = true)),
+                "Series" to listOf(
+                    NetworkFile("Episode.mp4", "Series/Episode.mp4", isDirectory = false),
+                    NetworkFile("Missing.mp4", "Series/Missing.mp4", isDirectory = false),
+                ),
+            ),
+        )
+        val viewModel = viewModel(
+            playlistId = 7,
+            playlistName = "Series",
+            connection = connection,
+            client = client,
+        )
+        runCurrent()
+
+        viewModel.onAction(PlaylistPickerUiAction.OnOpenConnection(connection))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.browse?.alreadyAddedFolders.orEmpty().isEmpty())
+    }
+
+    @Test
+    fun folderWhoseFilesAreAllAlreadyAddedIsMarkedWhenGoingBackUp() = runTest(dispatcher) {
+        val connection = networkConnection()
+        repository.playlist.value = PlaylistRecord(
+            id = 7,
+            name = "Series",
+            type = PlaylistType.NETWORK,
+            source = null,
+            items = listOf(
+                PlaylistItemRecord(
+                    position = 0,
+                    uri = NetworkUri.build(connection, "Series/Episode.mp4").toString(),
+                    title = "Episode",
+                ),
+            ),
+            lastRefreshedAt = null,
+        )
+        val client = FakeNetworkClient(
+            mapOf(
+                "" to listOf(NetworkFile("Series", "Series", isDirectory = true)),
+                "Series" to listOf(
+                    NetworkFile("Episode.mp4", "Series/Episode.mp4", isDirectory = false),
+                ),
+            ),
+        )
+        val viewModel = viewModel(
+            playlistId = 7,
+            playlistName = "Series",
+            connection = connection,
+            client = client,
+        )
+        runCurrent()
+
+        viewModel.onAction(PlaylistPickerUiAction.OnOpenConnection(connection))
+        advanceUntilIdle()
+        viewModel.onAction(
+            PlaylistPickerUiAction.OnOpenFolder(
+                NetworkFile("Series", "Series", isDirectory = true),
+            ),
+        )
+        advanceUntilIdle()
+        viewModel.onAction(PlaylistPickerUiAction.OnBrowseUp)
+        advanceUntilIdle()
+
+        assertEquals(setOf("Series"), viewModel.state.value.browse?.alreadyAddedFolders)
+    }
+
+    private fun networkConnection() = NetworkConnection(
+        id = 3,
+        name = "NAS",
+        protocol = NetworkProtocol.SMB,
+        host = "nas",
+        path = "Media",
+    )
+
     private fun viewModel(
         playlistId: Long? = null,
         playlistName: String? = null,
         onCreated: (Long) -> Unit = {},
         onAdded: () -> Unit = {},
+        connection: NetworkConnection? = null,
+        client: FakeNetworkClient = FakeNetworkClient(emptyMap()),
     ): PlaylistPickerViewModel {
-        val client = FakeNetworkClient(emptyMap())
         val clientFactory = NetworkClientFactory { client }
         return PlaylistPickerViewModel(
             observePlaylist = ObservePlaylistUseCase(repository, mediaRepository),
             playlistRepository = repository,
             mediaRepository = mediaRepository,
-            networkConnectionRepository = FakeNetworkConnectionRepository(emptyList()),
+            networkConnectionRepository = FakeNetworkConnectionRepository(listOfNotNull(connection)),
             networkSessions = NetworkSessions(
-                resolver = NetworkConnectionResolver { null },
+                resolver = NetworkConnectionResolver { connection },
                 clientFactory = clientFactory,
             ),
             directoryScanner = DefaultNetworkDirectoryScanner(),

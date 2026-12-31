@@ -54,7 +54,7 @@ class AppModule {
                 add(
                     NetworkVideoPosterFetcher.Factory(
                         context = context,
-                        dataSourceFactory = nextDataSourceFactory,
+                        networkSessions = networkSessions,
                     ),
                 )
                 add(

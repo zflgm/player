@@ -376,20 +376,6 @@ internal fun PlaylistDetailScreenContent(
                                             onAction(PlaylistDetailUiAction.ExportM3U)
                                         },
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.add_to_playlist)) },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = NextIcons.PlaylistAdd,
-                                                contentDescription = null,
-                                            )
-                                        },
-                                        enabled = !state.updateActionState.isRunning,
-                                        onClick = {
-                                            moreExpanded = false
-                                            onAction(PlaylistDetailUiAction.OnShowAddSheet)
-                                        },
-                                    )
                                 }
                                 if (state.canRefresh) {
                                     DropdownMenuItem(
@@ -417,7 +403,7 @@ internal fun PlaylistDetailScreenContent(
                             }
                         }
                         FilledTonalButton(
-                            onClick = { onAction(PlaylistDetailUiAction.OnShowAddSheet) },
+                            onClick = { onAction(PlaylistDetailUiAction.OnOpenAddPicker) },
                             enabled = playlist != null && !state.updateActionState.isRunning,
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             modifier = Modifier
@@ -736,7 +722,7 @@ private fun PlaylistDetailContent(
                 PlaylistEmptyState(
                     modifier = Modifier.fillMaxSize(),
                     showAddButton = playlist?.isOrderEditable == true,
-                    onAddClick = { onAction(PlaylistDetailUiAction.OnShowAddSheet) },
+                    onAddClick = { onAction(PlaylistDetailUiAction.OnOpenAddPicker) },
                 )
             } else if (visibleItems.isEmpty()) {
                 PlaylistSearchEmptyState(Modifier.fillMaxSize())
@@ -919,10 +905,13 @@ private fun PlaylistVideoCard(
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .then(if (selected) Modifier.border(2.dp, coverColor, coverShape) else Modifier),
         ) {
+            // A card whose poster is still being produced (or whose codec neither retriever can
+            // decode) must not look like a dead black rectangle: keep a readable media-type icon
+            // under the image so the cover area stays legible until Coil paints over it.
             Icon(
                 imageVector = if (isImage) NextIcons.Image else NextIcons.Video,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.surfaceContainerHighest,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxSize(0.42f),

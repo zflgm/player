@@ -158,6 +158,18 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
         )
     }
 
+    override suspend fun openDirectStream(path: String, offset: Long): InputStream = withContext(Dispatchers.IO) {
+        if (!isConnected()) connect().getOrThrow()
+        val lease = acquireLease(path)
+        DirectSmbInputStream(
+            reader = { fileOffset, buffer, destOffset, length ->
+                lease.file.read(buffer, fileOffset, destOffset, length)
+            },
+            startOffset = offset,
+            onClosed = { releaseLease(lease) },
+        )
+    }
+
     private fun ensureShare(): DiskShare {
         diskShare?.let { return it }
         val sess = session ?: error("Not connected")
@@ -228,4 +240,38 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
 
 private class FileLease(val path: String, val file: File) {
     var borrows = 0
+}
+
+
+/** Minimal stream over an already-open SMB2 file handle: no read-ahead threads, no 6 MB buffer. */
+private class DirectSmbInputStream(
+    private val reader: (fileOffset: Long, buffer: ByteArray, destOffset: Int, length: Int) -> Int,
+    startOffset: Long,
+    private val onClosed: () -> Unit,
+) : InputStream() {
+    private var position = startOffset
+    private var closed = false
+
+    override fun read(): Int {
+        val one = ByteArray(1)
+        val n = reader(position, one, 0, 1)
+        if (n <= 0) return -1
+        position += 1
+        return one[0].toInt() and 0xFF
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (len == 0) return 0
+        if (closed) throw java.io.IOException("Stream closed")
+        val n = reader(position, b, off, len)
+        if (n <= 0) return -1
+        position += n
+        return n
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        onClosed()
+    }
 }

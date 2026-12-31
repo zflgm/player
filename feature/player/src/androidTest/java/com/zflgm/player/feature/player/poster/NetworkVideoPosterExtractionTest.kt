@@ -4,7 +4,6 @@ import android.graphics.BitmapFactory
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -33,10 +32,7 @@ class NetworkVideoPosterExtractionTest {
             sample.outputStream().use(input::copyTo)
         }
         try {
-            val generator = NetworkVideoPosterGenerator(
-                context = context,
-                dataSourceFactory = DefaultDataSource.Factory(context),
-            )
+            val generator = NetworkVideoPosterGenerator(context = context)
 
             val poster = generator.posterFor(sample.toUri().toString())
 
@@ -63,10 +59,7 @@ class NetworkVideoPosterExtractionTest {
         val partial = File(context.cacheDir, "poster_sample_partial.mp4")
         partial.outputStream().use { it.write(full, 0, (full.size * 3) / 4) }
         try {
-            val generator = NetworkVideoPosterGenerator(
-                context = context,
-                dataSourceFactory = DefaultDataSource.Factory(context),
-            )
+            val generator = NetworkVideoPosterGenerator(context = context)
 
             val poster = generator.posterFor(partial.toUri().toString())
 

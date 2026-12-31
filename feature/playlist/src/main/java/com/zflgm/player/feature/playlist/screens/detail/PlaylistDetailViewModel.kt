@@ -6,17 +6,13 @@ import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
 import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.data.playlist.M3UParser
-import com.zflgm.player.core.data.repository.MediaRepository
 import com.zflgm.player.core.data.repository.NetworkConnectionRepository
 import com.zflgm.player.core.data.repository.PlaylistRepository
 import com.zflgm.player.core.domain.ObservePlaylistUseCase
-import com.zflgm.player.core.media.network.NetworkClient
 import com.zflgm.player.core.media.network.NetworkClientFactory
 import com.zflgm.player.core.media.network.NetworkDirectoryScanner
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.MediaScanEvent
-import com.zflgm.player.core.media.network.isNetworkImageFile
-import com.zflgm.player.core.media.network.isNetworkVideoFile
 import com.zflgm.player.core.model.M3UPlaylist
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
@@ -26,7 +22,6 @@ import com.zflgm.player.core.model.PlaylistItemSortMode
 import com.zflgm.player.core.model.PlaylistMediaKind
 import com.zflgm.player.core.model.PlaylistType
 import com.zflgm.player.core.model.playlistMediaKind
-import com.zflgm.player.core.model.Video
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.base.ActionState
 import com.zflgm.player.core.ui.base.DataState
@@ -45,7 +40,6 @@ import org.koin.core.annotation.KoinViewModel
 class PlaylistDetailViewModel(
     observePlaylist: ObservePlaylistUseCase,
     private val playlistRepository: PlaylistRepository,
-    private val mediaRepository: MediaRepository,
     private val m3uParser: M3UParser,
     private val networkConnectionRepository: NetworkConnectionRepository,
     private val clientFactory: NetworkClientFactory,
@@ -72,7 +66,6 @@ class PlaylistDetailViewModel(
     override val state: StateFlow<PlaylistDetailUiState> = stateInternal.asStateFlow()
 
     private var refreshJob: Job? = null
-    private var addClient: NetworkClient? = null
 
     // Rows were just added under an automatic order; the next emission re-applies it, because the
     // repository only knows the order it was told, not the one the mode implies.
@@ -87,37 +80,12 @@ class PlaylistDetailViewModel(
                         canRefresh = playlist.canRefresh(),
                         selectedGroup = currentState.selectedGroup
                             ?.takeIf { group -> playlist?.items?.any { it.groupTitle == group } == true },
-                        existingUris = playlist?.items?.mapTo(mutableSetOf()) { it.uri }.orEmpty(),
                     )
                 }
                 if (reapplyOrderOnNextEmission && playlist != null) {
                     reapplyOrderOnNextEmission = false
                     reapplyAutomaticOrder(playlist)
                 }
-            }
-        }
-        // Add-sheet sources: the local library grouped into folders, and saved connections.
-        viewModelScope.launch {
-            mediaRepository.observeVideos().collect { videos ->
-                stateInternal.update {
-                    it.copy(
-                        addFolders = videos.groupBy { video -> video.parentPath }
-                            .map { (parentPath, folderVideos) ->
-                                AddFolderEntry(
-                                    name = parentPath.trimEnd('/').substringAfterLast('/').ifBlank { parentPath },
-                                    path = parentPath,
-                                    videoUris = folderVideos.map { video -> video.uriString },
-                                )
-                            }
-                            .sortedBy { folder -> folder.name.lowercase() },
-                        addLocalVideos = videos.sortedBy { video -> video.displayName.lowercase() },
-                    )
-                }
-            }
-        }
-        viewModelScope.launch {
-            networkConnectionRepository.getConnections().collect { connections ->
-                stateInternal.update { it.copy(addConnections = connections) }
             }
         }
         viewModelScope.launch {
@@ -158,37 +126,12 @@ class PlaylistDetailViewModel(
             }
             is PlaylistDetailUiAction.RemoveVideo -> removeVideo(action.videoUri)
             is PlaylistDetailUiAction.ReplaceOrder -> replaceOrder(action.orderedUris)
-            is PlaylistDetailUiAction.OnShowAddSheet -> {
-                // The detail screen no longer renders the old bottom sheet; adding media now goes
-                // through the shared media-first picker. The legacy sheet state is kept in sync so
-                // existing view-model tests keep covering the old helpers until they are removed.
-                stateInternal.update {
-                    it.copy(showAddSheet = true, addTab = AddSheetTab.LOCAL, addSelection = emptySet())
-                }
+            is PlaylistDetailUiAction.OnOpenAddPicker -> {
                 output.openAddPicker(
                     input.playlistId,
                     currentPlaylist()?.name.orEmpty(),
                 )
             }
-            is PlaylistDetailUiAction.OnDismissAddSheet -> {
-                closeAddClient()
-                stateInternal.update {
-                    it.copy(showAddSheet = false, addSelection = emptySet(), addBrowse = null)
-                }
-            }
-            is PlaylistDetailUiAction.OnAddTabChange -> stateInternal.update {
-                it.copy(addTab = action.tab)
-            }
-            is PlaylistDetailUiAction.OnToggleAddFolder -> toggleAddFolder(action.folder)
-            is PlaylistDetailUiAction.OnToggleAddVideo -> toggleAddVideo(action.uri)
-            is PlaylistDetailUiAction.OnConfirmAddLocal -> confirmAddLocal()
-            is PlaylistDetailUiAction.OnOpenAddConnection -> openAddConnection(action.connection)
-            is PlaylistDetailUiAction.OnAddBrowseUp -> addBrowseUp()
-            is PlaylistDetailUiAction.OnAddBrowseInto -> addBrowseInto(action.folder)
-            is PlaylistDetailUiAction.OnAddCurrentFolder -> addNetworkFolder()
-            is PlaylistDetailUiAction.OnToggleAddRecursive -> toggleAddRecursive()
-            is PlaylistDetailUiAction.OnToggleAddNetworkFile -> toggleAddNetworkFile(action.file)
-            is PlaylistDetailUiAction.OnConfirmAddNetworkFiles -> confirmAddNetworkFiles()
             is PlaylistDetailUiAction.OnToggleManageMode -> toggleManageMode()
             is PlaylistDetailUiAction.OnToggleReorderMode -> toggleReorderMode()
             is PlaylistDetailUiAction.OnToggleSelectedItem -> toggleSelectedItem(action.uri)
@@ -629,273 +572,6 @@ class PlaylistDetailViewModel(
     private fun currentPlaylist(): Playlist? =
         (state.value.playlistDataState as? DataState.Success)?.value
 
-    // ----- add sheet: local library -----
-
-    private fun toggleAddFolder(folder: AddFolderEntry) {
-        stateInternal.update { state ->
-            val selectable = folder.videoUris.filterNot { it in state.existingUris }
-            val allSelected = selectable.isNotEmpty() && selectable.all { it in state.addSelection }
-            val selection = if (allSelected) {
-                state.addSelection - selectable.toSet()
-            } else {
-                state.addSelection + selectable
-            }
-            state.copy(addSelection = selection)
-        }
-    }
-
-    private fun toggleAddVideo(uri: String) {
-        stateInternal.update { state ->
-            if (uri in state.existingUris) return@update state
-            state.copy(
-                addSelection = if (uri in state.addSelection) state.addSelection - uri else state.addSelection + uri,
-            )
-        }
-    }
-
-    private fun confirmAddLocal() {
-        val uris = state.value.addSelection.filterNot { it in state.value.existingUris }
-        if (uris.isEmpty()) {
-            showToast(systemService.getString(R.string.already_in_playlist))
-            return
-        }
-        var added = 0
-        updatePlaylist(
-            block = {
-                added = playlistRepository.addVideos(input.playlistId, uris)
-                reapplyOrderOnNextEmission = true
-            },
-            onSuccess = {
-                closeAddClient()
-                stateInternal.update {
-                    it.copy(showAddSheet = false, addSelection = emptySet(), addBrowse = null)
-                }
-                showAddedItemsToast(added, uris.size)
-            },
-        )
-    }
-
-    /** Report rows actually inserted, not rows requested — duplicates are ignored by the DAO. */
-    private fun showAddedItemsToast(added: Int, requested: Int) {
-        val message = when {
-            added == 0 -> systemService.getString(R.string.already_in_playlist)
-            added < requested -> systemService.getString(R.string.add_items_with_duplicates)
-                .format(added, requested - added)
-            else -> systemService.getString(R.string.add_items_succeeded).format(added)
-        }
-        showToast(message)
-    }
-
-    // ----- add sheet: network folders -----
-
-    private fun openAddConnection(connection: NetworkConnection) {
-        closeAddClient()
-        stateInternal.update {
-            it.copy(
-                addBrowse = AddBrowseState(
-                    connectionId = connection.id,
-                    connectionName = connection.name,
-                    pathStack = listOf(""),
-                    folders = emptyList(),
-                    files = emptyList(),
-                    isLoading = true,
-                ),
-            )
-        }
-        viewModelScope.launch {
-            try {
-                addClient = networkSessions.browseClient(connection)
-                addBrowseLoad(requireNotNull(addClient))
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Throwable) {
-                stateInternal.update {
-                    it.copy(addBrowse = it.addBrowse?.copy(isLoading = false, error = error.message))
-                }
-            }
-        }
-    }
-
-    private fun addBrowseInto(folder: NetworkFile) {
-        val browse = state.value.addBrowse ?: return
-        val client = addClient ?: return
-        stateInternal.update {
-            it.copy(
-                addBrowse = browse.copy(
-                    pathStack = browse.pathStack + folder.path,
-                    folders = emptyList(),
-                    files = emptyList(),
-                    selectedFiles = emptySet(),
-                    isLoading = true,
-                    error = null,
-                ),
-            )
-        }
-        viewModelScope.launch { addBrowseLoad(client) }
-    }
-
-    private fun addBrowseUp() {
-        val browse = state.value.addBrowse ?: return
-        if (browse.pathStack.size <= 1) {
-            // At the connection root, one level up is the connection list itself.
-            closeAddClient()
-            stateInternal.update { it.copy(addBrowse = null) }
-            return
-        }
-        val client = addClient ?: return
-        stateInternal.update {
-            it.copy(
-                addBrowse = browse.copy(
-                    pathStack = browse.pathStack.dropLast(1),
-                    folders = emptyList(),
-                    isLoading = true,
-                    error = null,
-                ),
-            )
-        }
-        viewModelScope.launch { addBrowseLoad(client) }
-    }
-
-    private suspend fun addBrowseLoad(client: NetworkClient) {
-        val path = state.value.addBrowse?.pathStack?.lastOrNull() ?: return
-        client.listFiles(path).fold(
-            onSuccess = { files ->
-                stateInternal.update {
-                    it.copy(
-                        addBrowse = it.addBrowse?.copy(
-                            folders = files.filter { file -> file.isDirectory }
-                                .sortedBy { file -> file.name.lowercase() },
-                            files = files.filter { file ->
-                                !file.isDirectory &&
-                                    (isNetworkVideoFile(file.name) || isNetworkImageFile(file.name))
-                            }
-                                .sortedBy { file -> file.name.lowercase() },
-                            isLoading = false,
-                        ),
-                    )
-                }
-            },
-            onFailure = { error ->
-                stateInternal.update {
-                    it.copy(addBrowse = it.addBrowse?.copy(isLoading = false, error = error.message))
-                }
-            },
-        )
-    }
-
-    private fun addNetworkFolder() {
-        val browse = state.value.addBrowse ?: return
-        val client = addClient ?: return
-        val connection = state.value.addConnections.firstOrNull { it.id == browse.connectionId } ?: return
-        val folderPath = browse.pathStack.lastOrNull() ?: return
-        if (state.value.updateActionState.isRunning || state.value.isAddingItems) return
-        viewModelScope.launch {
-            stateInternal.update { it.copy(isAddingItems = true) }
-            try {
-                val uris = mutableListOf<String>()
-                var unreadable = 0
-                directoryScanner
-                    .scanMedia(client, folderPath, recursive = state.value.addBrowse?.recursive ?: true)
-                    .collect { event ->
-                        when (event) {
-                            is MediaScanEvent.Media ->
-                                uris += NetworkUri.build(connection, event.file.path).toString()
-
-                            is MediaScanEvent.FolderUnreadable -> unreadable++
-                        }
-                    }
-                if (uris.isEmpty()) {
-                    showToast(systemService.getString(R.string.snapshot_scan_empty))
-                } else {
-                    val newUris = uris.filterNot { it in state.value.existingUris }
-                    val added = if (newUris.isEmpty()) {
-                        0
-                    } else {
-                        playlistRepository.addVideos(input.playlistId, newUris)
-                    }
-                    // Remember the folder, otherwise this list has nothing to re-scan later.
-                    playlistRepository.addNetworkSource(
-                        playlistId = input.playlistId,
-                        source = NetworkUri.snapshotSource(
-                            connection,
-                            folderPath,
-                            recursive = state.value.addBrowse?.recursive ?: true,
-                        ),
-                    )
-                    reapplyOrderOnNextEmission = true
-                    closeAddClient()
-                    stateInternal.update {
-                        it.copy(showAddSheet = false, addSelection = emptySet(), addBrowse = null)
-                    }
-                    showAddedItemsToast(added, newUris.size)
-                }
-                if (unreadable > 0) {
-                    showToast(systemService.getString(R.string.snapshot_scan_partial).format(unreadable))
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Throwable) {
-                showToast(systemService.getString(R.string.playlist_update_failed))
-            } finally {
-                stateInternal.update { it.copy(isAddingItems = false) }
-            }
-        }
-    }
-
-    private fun closeAddClient() {
-        addClient = null
-        // The pooled client stays connected; the pool owns its lifetime.
-    }
-
-    private fun toggleAddRecursive() {
-        stateInternal.update {
-            it.copy(addBrowse = it.addBrowse?.copy(recursive = !it.addBrowse.recursive))
-        }
-    }
-
-    private fun toggleAddNetworkFile(file: NetworkFile) {
-        stateInternal.update { state ->
-            val browse = state.addBrowse ?: return@update state
-            val selected = if (file.path in browse.selectedFiles) {
-                browse.selectedFiles - file.path
-            } else {
-                browse.selectedFiles + file.path
-            }
-            state.copy(addBrowse = browse.copy(selectedFiles = selected))
-        }
-    }
-
-    /** Adds the checked files of the current folder only, without a recursive scan. */
-    private fun confirmAddNetworkFiles() {
-        val browse = state.value.addBrowse ?: return
-        val connection = state.value.addConnections.firstOrNull { it.id == browse.connectionId } ?: return
-        if (browse.selectedFiles.isEmpty() || state.value.isAddingItems) return
-        val uris = browse.files
-            .filter { it.path in browse.selectedFiles }
-            .map { NetworkUri.build(connection, it.path).toString() }
-            .filterNot { it in state.value.existingUris }
-        if (uris.isEmpty()) {
-            showToast(systemService.getString(R.string.already_in_playlist))
-            return
-        }
-        viewModelScope.launch {
-            stateInternal.update { it.copy(isAddingItems = true) }
-            try {
-                val added = playlistRepository.addVideos(input.playlistId, uris)
-                reapplyOrderOnNextEmission = true
-                showAddedItemsToast(added, uris.size)
-                closeAddClient()
-                stateInternal.update {
-                    it.copy(showAddSheet = false, addSelection = emptySet(), addBrowse = null)
-                }
-            } catch (error: Throwable) {
-                showToast(systemService.getString(R.string.playlist_update_failed))
-            } finally {
-                stateInternal.update { it.copy(isAddingItems = false) }
-            }
-        }
-    }
-
     /** Whether this uri lives inside the folder [folderUri] (both NetworkUri strings). */
     private fun String.isUnderFolderUri(folderUri: String): Boolean {
         val base = folderUri.substringBefore('?').trimEnd('/')
@@ -915,50 +591,20 @@ data class PlaylistDetailUiState(
     val isSearching: Boolean = false,
     val searchQuery: String = "",
     val showRemoveDialogFor: PlaylistItem? = null,
-    val showAddSheet: Boolean = false,
-    val addTab: AddSheetTab = AddSheetTab.LOCAL,
-    val addFolders: List<AddFolderEntry> = emptyList(),
-    val addLocalVideos: List<Video> = emptyList(),
-    val addSelection: Set<String> = emptySet(),
-    val addConnections: List<NetworkConnection> = emptyList(),
-    val addBrowse: AddBrowseState? = null,
-    val isAddingItems: Boolean = false,
     val isManaging: Boolean = false,
     val isReordering: Boolean = false,
     val selectedUris: Set<String> = emptySet(),
     val selectedGroup: String? = null,
-    val existingUris: Set<String> = emptySet(),
     val undo: PlaylistUndo? = null,
     val copyTargets: List<com.zflgm.player.core.model.PlaylistSummary> = emptyList(),
     /** True when a refresh has something to re-scan: a linked source, or network items. */
     val canRefresh: Boolean = false,
 )
 
-enum class AddSheetTab { LOCAL, NETWORK }
-
 sealed interface PlaylistUndo {
     data class Removed(val orderedUris: List<String>, val removedUris: List<String>) : PlaylistUndo
     data class Reordered(val previousOrder: List<String>) : PlaylistUndo
 }
-
-data class AddFolderEntry(
-    val name: String,
-    val path: String,
-    val videoUris: List<String>,
-)
-
-data class AddBrowseState(
-    val connectionId: Long,
-    val connectionName: String,
-    /** Stack of client paths, innermost last; the top level is the connection's root. */
-    val pathStack: List<String>,
-    val folders: List<NetworkFile> = emptyList(),
-    val files: List<NetworkFile> = emptyList(),
-    val selectedFiles: Set<String> = emptySet(),
-    val recursive: Boolean = true,
-    val isLoading: Boolean = false,
-    val error: String? = null,
-)
 
 sealed interface PlaylistDetailUiAction {
     data object OnNavigateUpClick : PlaylistDetailUiAction
@@ -973,19 +619,7 @@ sealed interface PlaylistDetailUiAction {
     data object DismissRemoveDialog : PlaylistDetailUiAction
     data class RemoveVideo(val videoUri: String) : PlaylistDetailUiAction
     data class ReplaceOrder(val orderedUris: List<String>) : PlaylistDetailUiAction
-    data object OnShowAddSheet : PlaylistDetailUiAction
-    data object OnDismissAddSheet : PlaylistDetailUiAction
-    data class OnAddTabChange(val tab: AddSheetTab) : PlaylistDetailUiAction
-    data class OnToggleAddFolder(val folder: AddFolderEntry) : PlaylistDetailUiAction
-    data class OnToggleAddVideo(val uri: String) : PlaylistDetailUiAction
-    data object OnConfirmAddLocal : PlaylistDetailUiAction
-    data class OnOpenAddConnection(val connection: NetworkConnection) : PlaylistDetailUiAction
-    data object OnAddBrowseUp : PlaylistDetailUiAction
-    data class OnAddBrowseInto(val folder: NetworkFile) : PlaylistDetailUiAction
-    data object OnAddCurrentFolder : PlaylistDetailUiAction
-    data object OnToggleAddRecursive : PlaylistDetailUiAction
-    data class OnToggleAddNetworkFile(val file: NetworkFile) : PlaylistDetailUiAction
-    data object OnConfirmAddNetworkFiles : PlaylistDetailUiAction
+    data object OnOpenAddPicker : PlaylistDetailUiAction
     data object OnToggleManageMode : PlaylistDetailUiAction
     data object OnToggleReorderMode : PlaylistDetailUiAction
     data class OnToggleSelectedItem(val uri: String) : PlaylistDetailUiAction

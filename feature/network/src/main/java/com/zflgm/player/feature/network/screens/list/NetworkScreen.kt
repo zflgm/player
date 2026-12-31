@@ -1,5 +1,6 @@
 package com.zflgm.player.feature.network.screens.list
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,9 +30,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,8 +59,8 @@ import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.components.NextOutlinedTextField
-import com.zflgm.player.core.ui.components.NextSegmentedListItem
-import com.zflgm.player.core.ui.components.NextTopAppBar
+import com.zflgm.player.core.ui.components.NextPageHeader
+import com.zflgm.player.core.ui.components.NextToolbarIconButton
 import com.zflgm.player.core.ui.components.tvFocusRing
 import com.zflgm.player.core.ui.components.tvListFocus
 import com.zflgm.player.core.ui.designsystem.NextIcons
@@ -92,49 +94,48 @@ internal fun NetworkScreenContent(
     val navigationBottomPadding = LocalNavigationBottomPadding.current
 
     Scaffold(
-        topBar = {
-            NextTopAppBar(
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { scaffoldPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(scaffoldPadding.copy(bottom = 0.dp)),
+        ) {
+            NextPageHeader(
                 title = stringResource(R.string.network),
-                fontWeight = FontWeight.Bold,
+                subtitle = stringResource(R.string.network_subtitle),
                 actions = {
-                    IconButton(onClick = { onAction(NetworkAction.StartScan) }, modifier = Modifier.tvFocusRing()) {
-                        Icon(
-                            imageVector = NextIcons.Radar,
-                            contentDescription = stringResource(R.string.scan_for_devices),
-                        )
-                    }
-                    IconButton(onClick = { onAction(NetworkAction.AddConnection) }, modifier = Modifier.tvFocusRing()) {
+                    NextToolbarIconButton(
+                        icon = NextIcons.Radar,
+                        contentDescription = stringResource(R.string.scan_for_devices),
+                        onClick = { onAction(NetworkAction.StartScan) },
+                    )
+                    Button(
+                        onClick = { onAction(NetworkAction.AddConnection) },
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .tvFocusRing(shape = RoundedCornerShape(12.dp)),
+                    ) {
                         Icon(
                             imageVector = NextIcons.Add,
-                            contentDescription = stringResource(R.string.add_connection),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
                         )
-                    }
-                    IconButton(onClick = { onAction(NetworkAction.OpenSettings) }, modifier = Modifier.tvFocusRing()) {
-                        Icon(
-                            imageVector = NextIcons.Settings,
-                            contentDescription = stringResource(R.string.settings),
-                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.add_connection))
                     }
                 },
             )
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-    ) { scaffoldPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(scaffoldPadding.copy(bottom = 0.dp))
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(MaterialTheme.colorScheme.background),
-        ) {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .tvListFocus(),
-                contentPadding = PaddingValues(8.dp).copy(
-                    bottom = scaffoldPadding.calculateBottomPadding() + navigationBottomPadding,
+                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 4.dp).copy(
+                    bottom = scaffoldPadding.calculateBottomPadding() + navigationBottomPadding + 40.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
                     NetworkStreamCard(
@@ -152,11 +153,9 @@ internal fun NetworkScreenContent(
                     itemsIndexed(
                         items = state.connections,
                         key = { _, connection -> connection.id },
-                    ) { index, connection ->
+                    ) { _, connection ->
                         ConnectionItem(
                             connection = connection,
-                            isFirstItem = index == 0,
-                            isLastItem = index == state.connections.lastIndex,
                             onClick = { onAction(NetworkAction.OpenConnection(connection.id)) },
                             onEdit = { onAction(NetworkAction.EditConnection(connection.id)) },
                             onDelete = { connectionToDelete = connection },
@@ -398,95 +397,114 @@ private fun NetworkStreamCard(
     onOpenStream: () -> Unit,
     enabled: Boolean,
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+        ),
     ) {
-        Text(
-            text = stringResource(R.string.network_stream),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = stringResource(R.string.enter_a_network_url),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        NextOutlinedTextField(
-            value = url,
-            onValueChange = onUrlChange,
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(stringResource(R.string.example_url)) },
-            singleLine = true,
-        )
-        Button(
-            onClick = onOpenStream,
-            enabled = enabled,
-            modifier = Modifier.align(Alignment.End),
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.open_network_stream))
+            Text(
+                text = stringResource(R.string.network_stream),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.enter_a_network_url),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NextOutlinedTextField(
+                value = url,
+                onValueChange = onUrlChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.example_url)) },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+            )
+            Button(
+                onClick = onOpenStream,
+                enabled = enabled,
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .height(40.dp),
+            ) {
+                Text(stringResource(R.string.open_network_stream))
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ConnectionItem(
     connection: NetworkConnection,
-    isFirstItem: Boolean,
-    isLastItem: Boolean,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
 
-    NextSegmentedListItem(
-        contentPadding = PaddingValues(8.dp),
-        isFirstItem = isFirstItem,
-        isLastItem = isLastItem,
+    Surface(
         onClick = onClick,
-        leadingContent = {
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Box(
                 modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .size(48.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)),
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = connection.protocol.icon(),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
-        },
-        content = {
-            Text(
-                text = connection.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            Text(
-                text = "${connection.protocol.name} · ${connection.host}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingContent = {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = connection.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${connection.protocol.name} · ${connection.host}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(NextIcons.ExtraSettings, contentDescription = null)
+                    Icon(
+                        imageVector = NextIcons.MoreVert,
+                        contentDescription = stringResource(R.string.more),
+                    )
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(
@@ -507,8 +525,8 @@ private fun ConnectionItem(
                     )
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable

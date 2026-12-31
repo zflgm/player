@@ -29,6 +29,14 @@ interface NetworkClient {
     suspend fun openStream(path: String, offset: Long = 0L): InputStream
 
     /**
+     * Opens a plain read stream at [offset] without speculative read-ahead. Helper reads such as
+     * video poster headers/frames only need a few hundred kilobytes; the default [openStream]
+     * pipelines megabytes ahead and spawns reader threads, which is wasteful for tiny range reads.
+     * Protocols that cannot random-access may keep the default (fall back to [openStream]).
+     */
+    suspend fun openDirectStream(path: String, offset: Long = 0L): InputStream = openStream(path, offset)
+
+    /**
      * Permanently deletes the file at [path]. Directories are not supported: a folder is a container
      * the user built up, and deleting one by accident takes a whole season with it.
      *
