@@ -5,11 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.data.repository.NetworkConnectionRepository
+import com.zflgm.player.core.data.repository.PlaylistRepository
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.media.network.isNetworkImageFile
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
+import com.zflgm.player.core.model.PlaylistMediaKind
+import com.zflgm.player.core.model.playlistMediaKind
+import com.zflgm.player.core.model.playlistUriDisplayName
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.feature.network.screens.browse.compareNatural
 import kotlinx.coroutines.CancellationException
@@ -68,14 +72,17 @@ class NetworkGalleryViewModel(
     @InjectedParam private val input: Input,
     @InjectedParam internal var output: Output,
     private val repository: NetworkConnectionRepository,
+    private val playlistRepository: PlaylistRepository,
     private val networkSessions: NetworkSessions,
     private val systemService: SystemService,
 ) : ViewModel() {
 
     data class Input(
-        val connectionId: Long,
-        val folderPath: String,
-        val startPath: String,
+        val connectionId: Long? = null,
+        val folderPath: String = "",
+        val startPath: String = "",
+        val playlistId: Long? = null,
+        val startUri: String? = null,
     )
 
     data class Output(
@@ -84,7 +91,7 @@ class NetworkGalleryViewModel(
 
     private val stateInternal = MutableStateFlow(
         NetworkGalleryUiState(
-            title = input.folderPath.trimEnd('/').substringAfterLast('/'),
+            title = if (input.playlistId != null) "" else input.folderPath.trimEnd('/').substringAfterLast('/'),
         ),
     )
     val state: StateFlow<NetworkGalleryUiState> = stateInternal.asStateFlow()
@@ -104,7 +111,13 @@ class NetworkGalleryViewModel(
         stateInternal.value = stateInternal.value.copy(isLoading = true, error = null)
         viewModelScope.launch {
             try {
-                val connection = repository.getConnection(input.connectionId)
+                val playlistId = input.playlistId
+                if (playlistId != null) {
+                    loadPlaylistGallery(playlistId)
+                    return@launch
+                }
+                val connectionId = input.connectionId
+                val connection = connectionId?.let { repository.getConnection(it) }
                 if (connection == null) {
                     stateInternal.value = stateInternal.value.copy(
                         isLoading = false,
@@ -131,6 +144,36 @@ class NetworkGalleryViewModel(
                 )
             }
         }
+    }
+
+    private suspend fun loadPlaylistGallery(playlistId: Long) {
+        val playlist = playlistRepository.getPlaylist(playlistId)
+        if (playlist == null) {
+            stateInternal.value = stateInternal.value.copy(
+                isLoading = false,
+                error = systemService.getString(R.string.connection_not_found),
+            )
+            return
+        }
+        val images = playlist.items
+            .asSequence()
+            .filter { playlistMediaKind(it.uri) == PlaylistMediaKind.IMAGE }
+            .map { item ->
+                NetworkGalleryImage(
+                    path = item.uri,
+                    name = playlistUriDisplayName(item.uri)
+                        ?: item.uri.substringBefore('?').substringAfterLast('/'),
+                    uri = Uri.parse(item.uri),
+                )
+            }
+            .toList()
+        val startIndex = images.indexOfFirst { it.path == input.startUri }.takeIf { it >= 0 } ?: 0
+        stateInternal.value = NetworkGalleryUiState(
+            title = playlist.name,
+            images = images,
+            startIndex = startIndex,
+            isLoading = false,
+        )
     }
 }
 

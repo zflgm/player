@@ -14,7 +14,8 @@ import com.zflgm.player.core.media.network.NetworkClient
 import com.zflgm.player.core.media.network.NetworkClientFactory
 import com.zflgm.player.core.media.network.NetworkDirectoryScanner
 import com.zflgm.player.core.media.network.NetworkUri
-import com.zflgm.player.core.media.network.ScanEvent
+import com.zflgm.player.core.media.network.MediaScanEvent
+import com.zflgm.player.core.media.network.isNetworkImageFile
 import com.zflgm.player.core.media.network.isNetworkVideoFile
 import com.zflgm.player.core.model.M3UPlaylist
 import com.zflgm.player.core.model.NetworkConnection
@@ -22,7 +23,9 @@ import com.zflgm.player.core.model.NetworkFile
 import com.zflgm.player.core.model.Playlist
 import com.zflgm.player.core.model.PlaylistItem
 import com.zflgm.player.core.model.PlaylistItemSortMode
+import com.zflgm.player.core.model.PlaylistMediaKind
 import com.zflgm.player.core.model.PlaylistType
+import com.zflgm.player.core.model.playlistMediaKind
 import com.zflgm.player.core.model.Video
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.base.ActionState
@@ -60,6 +63,7 @@ class PlaylistDetailViewModel(
     data class Output(
         val navigateUp: () -> Unit,
         val playPlaylist: (playlistId: Long, startUri: Uri) -> Unit,
+        val openPlaylistGallery: (playlistId: Long, startUri: String) -> Unit = { _, _ -> },
         val exportPlaylist: (name: String, m3u: String) -> Unit = { _, _ -> },
     )
 
@@ -176,6 +180,7 @@ class PlaylistDetailViewModel(
             is PlaylistDetailUiAction.OnToggleAddNetworkFile -> toggleAddNetworkFile(action.file)
             is PlaylistDetailUiAction.OnConfirmAddNetworkFiles -> confirmAddNetworkFiles()
             is PlaylistDetailUiAction.OnToggleManageMode -> toggleManageMode()
+            is PlaylistDetailUiAction.OnToggleReorderMode -> toggleReorderMode()
             is PlaylistDetailUiAction.OnToggleSelectedItem -> toggleSelectedItem(action.uri)
             is PlaylistDetailUiAction.OnDeleteSelected -> deleteSelected()
             is PlaylistDetailUiAction.OnCopySelectedTo -> copySelectedTo(action.playlistId)
@@ -186,6 +191,10 @@ class PlaylistDetailViewModel(
     }
 
     private fun play(startUri: Uri) {
+        if (playlistMediaKind(startUri.toString()) == PlaylistMediaKind.IMAGE) {
+            output.openPlaylistGallery(input.playlistId, startUri.toString())
+            return
+        }
         markVideoPlayed(startUri.toString())
         output.playPlaylist(input.playlistId, startUri)
     }
@@ -289,13 +298,13 @@ class PlaylistDetailViewModel(
                 for (source in connectionSources) {
                     val rootPath = NetworkUri.filePathOf(source, connection.protocol)
                     directoryScanner
-                        .scan(client, rootPath, NetworkUri.isRecursiveSnapshot(source))
+                        .scanMedia(client, rootPath, NetworkUri.isRecursiveSnapshot(source))
                         .collect { event ->
                             when (event) {
-                                is ScanEvent.Video ->
+                                is MediaScanEvent.Media ->
                                     discovered += NetworkUri.build(connection, event.file.path).toString()
 
-                                is ScanEvent.FolderUnreadable ->
+                                is MediaScanEvent.FolderUnreadable ->
                                     unreadableFolders += NetworkUri.build(connection, event.path).toString()
                             }
                         }
@@ -381,17 +390,17 @@ class PlaylistDetailViewModel(
                 client.connect().getOrThrow()
                 val discovered = mutableListOf<String>()
                 directoryScanner
-                    .scan(
+                    .scanMedia(
                         client = client,
                         rootPath = NetworkUri.filePathOf(sourceUri, connection.protocol),
                         recursive = NetworkUri.isRecursiveSnapshot(sourceUri),
                     )
                     .collect { event ->
                         when (event) {
-                            is ScanEvent.Video ->
+                            is MediaScanEvent.Media ->
                                 discovered += NetworkUri.build(connection, event.file.path).toString()
 
-                            is ScanEvent.FolderUnreadable -> unreadable++
+                            is MediaScanEvent.FolderUnreadable -> unreadable++
                         }
                     }
                 if (discovered.isNotEmpty()) {
@@ -445,7 +454,13 @@ class PlaylistDetailViewModel(
 
     private fun toggleManageMode() {
         stateInternal.update {
-            it.copy(isManaging = !it.isManaging, selectedUris = emptySet())
+            it.copy(isManaging = !it.isManaging, isReordering = false, selectedUris = emptySet())
+        }
+    }
+
+    private fun toggleReorderMode() {
+        stateInternal.update {
+            it.copy(isReordering = !it.isReordering, isManaging = false, selectedUris = emptySet())
         }
     }
 
@@ -740,7 +755,10 @@ class PlaylistDetailViewModel(
                         addBrowse = it.addBrowse?.copy(
                             folders = files.filter { file -> file.isDirectory }
                                 .sortedBy { file -> file.name.lowercase() },
-                            files = files.filter { file -> !file.isDirectory && isNetworkVideoFile(file.name) }
+                            files = files.filter { file ->
+                                !file.isDirectory &&
+                                    (isNetworkVideoFile(file.name) || isNetworkImageFile(file.name))
+                            }
                                 .sortedBy { file -> file.name.lowercase() },
                             isLoading = false,
                         ),
@@ -767,13 +785,13 @@ class PlaylistDetailViewModel(
                 val uris = mutableListOf<String>()
                 var unreadable = 0
                 directoryScanner
-                    .scan(client, folderPath, recursive = state.value.addBrowse?.recursive ?: true)
+                    .scanMedia(client, folderPath, recursive = state.value.addBrowse?.recursive ?: true)
                     .collect { event ->
                         when (event) {
-                            is ScanEvent.Video ->
+                            is MediaScanEvent.Media ->
                                 uris += NetworkUri.build(connection, event.file.path).toString()
 
-                            is ScanEvent.FolderUnreadable -> unreadable++
+                            is MediaScanEvent.FolderUnreadable -> unreadable++
                         }
                     }
                 if (uris.isEmpty()) {
@@ -896,6 +914,7 @@ data class PlaylistDetailUiState(
     val addBrowse: AddBrowseState? = null,
     val isAddingItems: Boolean = false,
     val isManaging: Boolean = false,
+    val isReordering: Boolean = false,
     val selectedUris: Set<String> = emptySet(),
     val selectedGroup: String? = null,
     val existingUris: Set<String> = emptySet(),
@@ -958,6 +977,7 @@ sealed interface PlaylistDetailUiAction {
     data class OnToggleAddNetworkFile(val file: NetworkFile) : PlaylistDetailUiAction
     data object OnConfirmAddNetworkFiles : PlaylistDetailUiAction
     data object OnToggleManageMode : PlaylistDetailUiAction
+    data object OnToggleReorderMode : PlaylistDetailUiAction
     data class OnToggleSelectedItem(val uri: String) : PlaylistDetailUiAction
     data object OnDeleteSelected : PlaylistDetailUiAction
     data class OnCopySelectedTo(val playlistId: Long) : PlaylistDetailUiAction

@@ -5,15 +5,14 @@ import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.request.CachePolicy
-import coil3.request.crossfade
 import coil3.util.DebugLogger
-import com.zflgm.player.BuildConfig
 import com.zflgm.player.core.common.di.DispatchersModule
 import com.zflgm.player.core.data.DataModule
 import com.zflgm.player.core.data.repository.PreferencesRepository
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.media.network.datasource.NextDataSourceFactory
 import com.zflgm.player.core.media.network.image.NetworkImageFetcher
+import com.zflgm.player.core.media.network.image.NetworkImageRepository
 import com.zflgm.player.core.model.ThumbnailGenerationStrategy
 import com.zflgm.player.feature.network.NetworkModule
 import com.zflgm.player.feature.player.PlayerModule
@@ -41,11 +40,15 @@ class AppModule {
         nextDataSourceFactory: NextDataSourceFactory,
         networkSessions: NetworkSessions,
     ): ImageLoader {
+        val imageRepository = NetworkImageRepository(
+            directory = context.cacheDir.resolve("network_image_thumbs"),
+            sessions = networkSessions,
+        )
         val builder = ImageLoader.Builder(context)
             .components {
                 add(
                     NetworkImageFetcher.Factory(
-                        sessions = networkSessions,
+                        repository = imageRepository,
                     ),
                 )
                 add(
@@ -78,7 +81,6 @@ class AppModule {
                     .maxSizeBytes(512L * 1024 * 1024)
                     .build(),
             )
-            .crossfade(true)
         if (BuildConfig.DEBUG) {
             builder.logger(DebugLogger())
         }

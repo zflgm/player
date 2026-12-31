@@ -28,6 +28,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +66,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.zflgm.player.core.common.extensions.isTelevision
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.NetworkVideoPoster
@@ -74,6 +74,8 @@ import com.zflgm.player.core.model.Playlist
 import com.zflgm.player.core.model.PlaylistItem
 import com.zflgm.player.core.model.PlaylistItemSortMode
 import com.zflgm.player.core.model.PlaylistType
+import com.zflgm.player.core.model.isImage
+import com.zflgm.player.core.model.isVideo
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.base.DataState
 import com.zflgm.player.core.ui.components.NextDialog
@@ -112,7 +114,16 @@ internal fun PlaylistDetailScreenContent(
 ) {
     val isTv = LocalContext.current.isTelevision
     val playlist = (state.playlistDataState as? DataState.Success)?.value
-    val videoUris = playlist?.items.orEmpty().map { it.uri.toUri() }
+    val playlistItems = playlist?.items.orEmpty()
+    val videoUris = remember(playlistItems) {
+        playlistItems.filter { it.isVideo }.map { it.uri.toUri() }
+    }
+    val groups = remember(playlistItems) {
+        playlistItems
+            .mapNotNull { it.groupTitle?.takeIf(String::isNotBlank) }
+            .distinct()
+            .sorted()
+    }
     val playbackStartUri = playlist?.lastPlayedItem
         ?.uri
         ?.toUri()
@@ -198,11 +209,6 @@ internal fun PlaylistDetailScreenContent(
                 },
                 actions = {
                     if (!state.isSearching) {
-                        val groups = playlist?.items
-                            ?.mapNotNull { it.groupTitle?.takeIf(String::isNotBlank) }
-                            ?.distinct()
-                            ?.sorted()
-                            .orEmpty()
                         if (groups.size > 1 && playlist != null) {
                             Box {
                                 IconButton(
@@ -329,20 +335,33 @@ internal fun PlaylistDetailScreenContent(
                                 expanded = moreExpanded,
                                 onDismissRequest = { moreExpanded = false },
                             ) {
-                                if (playlist?.isOrderEditable == true) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.playlist_manage)) },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = NextIcons.DeleteSweep,
-                                                contentDescription = null,
-                                            )
-                                        },
-                                        onClick = {
-                                            moreExpanded = false
-                                            onAction(PlaylistDetailUiAction.OnToggleManageMode)
-                                        },
+                        if (playlist != null && playlist.isOrderEditable) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reorder_playlist)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.Reorder,
+                                        contentDescription = null,
                                     )
+                                },
+                                onClick = {
+                                    moreExpanded = false
+                                    onAction(PlaylistDetailUiAction.OnToggleReorderMode)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.playlist_manage)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.DeleteSweep,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    moreExpanded = false
+                                    onAction(PlaylistDetailUiAction.OnToggleManageMode)
+                                },
+                            )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.playlist_export)) },
                                         leadingIcon = {
@@ -437,7 +456,6 @@ internal fun PlaylistDetailScreenContent(
         val containerModifier = Modifier
             .fillMaxSize()
             .padding(scaffoldPadding.copy(bottom = 0.dp))
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(MaterialTheme.colorScheme.background)
 
         when (state.playlistDataState) {
@@ -459,6 +477,7 @@ internal fun PlaylistDetailScreenContent(
                             isTv = isTv,
                             searchQuery = state.searchQuery,
                             isManaging = state.isManaging,
+                            isReordering = state.isReordering,
                             selectedUris = state.selectedUris,
                             copyTargets = state.copyTargets,
                             selectedGroup = state.selectedGroup,
@@ -506,6 +525,7 @@ private fun PlaylistDetailContent(
     isTv: Boolean,
     searchQuery: String,
     isManaging: Boolean,
+    isReordering: Boolean,
     selectedUris: Set<String>,
     copyTargets: List<com.zflgm.player.core.model.PlaylistSummary>,
     selectedGroup: String?,
@@ -518,11 +538,25 @@ private fun PlaylistDetailContent(
 ) {
     var displayedItems by remember { mutableStateOf(playlist.items) }
     var isDragging by remember { mutableStateOf(false) }
+    var mediaFilter by rememberSaveable { mutableStateOf(PlaylistMediaFilter.ALL) }
     val gridState = rememberLazyGridState()
     val hapticFeedback = LocalHapticFeedback.current
-    val visibleItems = remember(displayedItems, searchQuery, selectedGroup) {
+    val hasVideos = remember(displayedItems) { displayedItems.any { it.isVideo } }
+    val hasImages = remember(displayedItems) { displayedItems.any { it.isImage } }
+    LaunchedEffect(hasVideos, hasImages) {
+        if (mediaFilter == PlaylistMediaFilter.VIDEO && !hasVideos) mediaFilter = PlaylistMediaFilter.ALL
+        if (mediaFilter == PlaylistMediaFilter.IMAGE && !hasImages) mediaFilter = PlaylistMediaFilter.ALL
+    }
+    val visibleItems = remember(displayedItems, searchQuery, selectedGroup, mediaFilter) {
         val query = searchQuery.trim()
         displayedItems
+            .filter { item ->
+                when (mediaFilter) {
+                    PlaylistMediaFilter.ALL -> true
+                    PlaylistMediaFilter.VIDEO -> item.isVideo
+                    PlaylistMediaFilter.IMAGE -> item.isImage
+                }
+            }
             .filter { item -> selectedGroup == null || item.groupTitle == selectedGroup }
             .filter { item ->
                 query.isEmpty() ||
@@ -532,13 +566,16 @@ private fun PlaylistDetailContent(
     }
 
     // Dragging rewrites the stored order, so it is only offered when the visible rows *are* the
-    // whole list and this list owns its order.
+    // whole list and this list owns its order. Keeping it behind an explicit mode avoids adding a
+    // long-press drag handler to every card for normal browsing.
     val canReorder = !isTv &&
         playlist.isOrderEditable &&
         searchQuery.isBlank() &&
         visibleItems.size > 1 &&
         !isManaging &&
-        selectedGroup == null
+        selectedGroup == null &&
+        mediaFilter == PlaylistMediaFilter.ALL
+    val dragEnabled = isReordering && canReorder
 
     LaunchedEffect(playlist.items) {
         if (!isDragging) displayedItems = playlist.items
@@ -581,6 +618,24 @@ private fun PlaylistDetailContent(
                 )
                 TextButton(onClick = { onAction(PlaylistDetailUiAction.OnUndo) }) {
                     Text(stringResource(R.string.undo))
+                }
+            }
+        }
+        if (isReordering) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.reorder_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { onAction(PlaylistDetailUiAction.OnToggleReorderMode) }) {
+                    Text(stringResource(R.string.done))
                 }
             }
         }
@@ -629,6 +684,33 @@ private fun PlaylistDetailContent(
                 }
             }
         }
+        if (hasVideos && hasImages) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlaylistMediaFilter.entries.forEach { filter ->
+                    FilterChip(
+                        selected = mediaFilter == filter,
+                        onClick = { mediaFilter = filter },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (filter) {
+                                        PlaylistMediaFilter.ALL -> R.string.playlist_filter_all
+                                        PlaylistMediaFilter.VIDEO -> R.string.playlist_filter_videos
+                                        PlaylistMediaFilter.IMAGE -> R.string.playlist_filter_images
+                                    },
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+        }
         Box(modifier = Modifier.weight(1f)) {
             if (displayedItems.isEmpty()) {
                 PlaylistEmptyState(
@@ -658,54 +740,65 @@ private fun PlaylistDetailContent(
                     itemsIndexed(
                         items = visibleItems,
                         key = { _, item -> item.uri },
+                        contentType = { _, _ -> "playlist_media_card" },
                     ) { _, item ->
-                        val onPlay = {
-                            onAction(PlaylistDetailUiAction.OnPlay(item.uri.toUri()))
-                        }
-                        // Long-press picks a cover up, tap still plays it: no separate reorder
-                        // mode, exactly like the list of playlists itself.
-                        ReorderableItem(
-                            state = reorderState,
-                            key = item.uri,
-                        ) {
+                        val cardContent: @Composable (Modifier) -> Unit = { cardModifier ->
                             PlaylistVideoCard(
                                 item = item,
                                 isTv = isTv,
                                 isEditable = playlist.isOrderEditable,
                                 actionsEnabled = actionsEnabled,
-                                modifier = Modifier.draggableHandle(
-                                    enabled = canReorder && actionsEnabled,
-                                    dragGestureDetector = DragGestureDetector.LongPress,
-                                    onDragStarted = {
-                                        isDragging = true
-                                        hapticFeedback.performHapticFeedback(
-                                            HapticFeedbackType.GestureThresholdActivate,
-                                        )
-                                    },
-                                    onDragStopped = {
-                                        isDragging = false
-                                        onAction(
-                                            PlaylistDetailUiAction.ReplaceOrder(
-                                                displayedItems.map { it.uri },
-                                            ),
-                                        )
-                                        hapticFeedback.performHapticFeedback(
-                                            HapticFeedbackType.GestureEnd,
-                                        )
-                                    },
-                                ),
+                                modifier = cardModifier,
                                 selected = item.uri in selectedUris,
                                 onClick = {
-                                    if (isManaging) {
-                                        onAction(PlaylistDetailUiAction.OnToggleSelectedItem(item.uri))
-                                    } else {
-                                        onPlay()
+                                    when {
+                                        isReordering -> Unit
+                                        isManaging ->
+                                            onAction(
+                                                PlaylistDetailUiAction.OnToggleSelectedItem(item.uri),
+                                            )
+
+                                        else -> onAction(
+                                            PlaylistDetailUiAction.OnPlay(item.uri.toUri()),
+                                        )
                                     }
                                 },
                                 onRemove = {
                                     onAction(PlaylistDetailUiAction.ShowRemoveDialogFor(item))
                                 },
                             )
+                        }
+                        if (dragEnabled) {
+                            ReorderableItem(
+                                state = reorderState,
+                                key = item.uri,
+                            ) {
+                                cardContent(
+                                    Modifier.draggableHandle(
+                                        enabled = actionsEnabled,
+                                        dragGestureDetector = DragGestureDetector.LongPress,
+                                        onDragStarted = {
+                                            isDragging = true
+                                            hapticFeedback.performHapticFeedback(
+                                                HapticFeedbackType.GestureThresholdActivate,
+                                            )
+                                        },
+                                        onDragStopped = {
+                                            isDragging = false
+                                            onAction(
+                                                PlaylistDetailUiAction.ReplaceOrder(
+                                                    displayedItems.map { it.uri },
+                                                ),
+                                            )
+                                            hapticFeedback.performHapticFeedback(
+                                                HapticFeedbackType.GestureEnd,
+                                            )
+                                        },
+                                    ),
+                                )
+                            }
+                        } else {
+                            cardContent(Modifier)
                         }
                     }
                 }
@@ -768,12 +861,26 @@ private fun PlaylistVideoCard(
     val coverShape = RoundedCornerShape(12.dp)
     val coverColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
     val mediaUri = item.video?.uriString ?: item.uri
-    val isNetworkVideo = remember(mediaUri) {
-        val uri = mediaUri.toUri()
-        NetworkUri.isNetworkUri(uri) && isNetworkVideoFile(uri.lastPathSegment.orEmpty())
+    val isImage = item.isImage
+    val isNetworkVideo = remember(mediaUri, isImage) {
+        if (isImage) {
+            false
+        } else {
+            val uri = mediaUri.toUri()
+            NetworkUri.isNetworkUri(uri) && isNetworkVideoFile(uri.lastPathSegment.orEmpty())
+        }
     }
-    val coverModel = remember(item.tvgLogo, mediaUri, isNetworkVideo) {
-        item.tvgLogo ?: if (isNetworkVideo) NetworkVideoPoster.requestUri(mediaUri) else mediaUri
+    val coverModel = remember(item.tvgLogo, item.uri, mediaUri, isNetworkVideo, isImage) {
+        item.tvgLogo ?: when {
+            isImage -> item.uri
+            isNetworkVideo -> NetworkVideoPoster.requestUri(mediaUri)
+            else -> mediaUri
+        }
+    }
+    val coverRequest = remember(context, coverModel) {
+        ImageRequest.Builder(context)
+            .data(coverModel)
+            .build()
     }
 
     Column(
@@ -794,7 +901,7 @@ private fun PlaylistVideoCard(
                 .border(2.dp, coverColor, coverShape),
         ) {
             Icon(
-                imageVector = NextIcons.Video,
+                imageVector = if (isImage) NextIcons.Image else NextIcons.Video,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier
@@ -802,12 +909,9 @@ private fun PlaylistVideoCard(
                     .fillMaxSize(0.42f),
             )
             AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(coverModel)
-                    .crossfade(true)
-                    .build(),
+                model = coverRequest,
                 contentDescription = null,
-                contentScale = if (item.video != null || isNetworkVideo) {
+                contentScale = if (isImage || item.video != null || isNetworkVideo) {
                     ContentScale.Crop
                 } else {
                     ContentScale.Fit
@@ -855,20 +959,22 @@ private fun PlaylistVideoCard(
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.remove)) },
-                            leadingIcon = {
-                                Icon(NextIcons.Delete, contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onRemove()
-                            },
-                        )
+                    if (menuExpanded) {
+                        DropdownMenu(
+                            expanded = true,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.remove)) },
+                                leadingIcon = {
+                                    Icon(NextIcons.Delete, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRemove()
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -967,3 +1073,5 @@ private fun PlaylistUnavailable(modifier: Modifier = Modifier) {
         )
     }
 }
+
+private enum class PlaylistMediaFilter { ALL, VIDEO, IMAGE }

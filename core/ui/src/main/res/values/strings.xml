@@ -564,4 +564,8 @@
     <string name="playlist_copy_to">Copy to playlist</string>
     <string name="playlist_delete_selected">Delete selected</string>
     <string name="snapshot_scan_partial">%1$d folders were unreadable and skipped</string>
+    <string name="reorder_hint">Drag cards to reorder</string>
+    <string name="playlist_filter_all">All</string>
+    <string name="playlist_filter_videos">Videos</string>
+    <string name="playlist_filter_images">Images</string>
 </resources>

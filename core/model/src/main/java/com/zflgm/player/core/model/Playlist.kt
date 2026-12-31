@@ -114,6 +114,7 @@ data class Playlist(
 ) {
     val lastPlayedItem: PlaylistItem?
         get() = items
+            .filter { it.isVideo }
             .maxByOrNull { it.lastPlayedAt ?: Long.MIN_VALUE }
             ?.takeIf { it.lastPlayedAt != null }
 

@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import com.zflgm.player.feature.network.navigation.navigateToPlaylistGallery
 import com.zflgm.player.feature.player.PlayerActivity
 import com.zflgm.player.feature.player.utils.PlaylistPlaybackContract
 import com.zflgm.player.feature.playlist.navigation.navigateToPlaylistDetail
@@ -29,6 +30,9 @@ fun EntryProviderScope<NavKey>.playlistNavGraph(
                 playlistId = playlistId,
                 startUri = startUri,
             )
+        },
+        onOpenPlaylistGallery = { playlistId, startUri ->
+            backStack.navigateToPlaylistGallery(playlistId, startUri)
         },
         onExportPlaylist = { name, content ->
             val intent = Intent(Intent.ACTION_SEND).apply {

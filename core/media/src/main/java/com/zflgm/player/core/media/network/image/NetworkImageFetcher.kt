@@ -9,21 +9,11 @@ import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.request.Options
+import coil3.size.pxOrElse
 import coil3.toAndroidUri
 import com.zflgm.player.core.media.network.NetworkUri
-import com.zflgm.player.core.media.network.datasource.NetworkOperationPriority
-import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.media.network.isNetworkImageFile
-import com.zflgm.player.core.media.network.networkImageMimeType
-import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import okio.Buffer
 import okio.FileSystem
-import okio.Source
-import okio.Timeout
 import okio.buffer
 import okio.source
 
@@ -40,96 +30,62 @@ fun isNetworkImageUri(uri: Uri): Boolean =
  * Coil fetcher for images opened through the player's own network stack (`smb://`, `ftp://`,
  * `sftp://`, `webdav://`, `webdavs://`).
  *
- * Reading goes through [NetworkSessions] instead of a separate client so image browsing shares the
- * pooled connection, hops into the per-host concurrency budget as [NetworkOperationPriority.BACKGROUND]
- * (and therefore yields while a video is playing), and never opens a second set of credentials.
- * The stream is handed to Coil without buffering the whole image in memory: Coil decodes at the
- * requested size and manages its own memory/disk caches. The client is retained while the stream is
- * alive and unpinned when Coil closes the source, including on cancellation.
+ * The actual SMB read and downscale happen in [NetworkImageRepository], which stores a small
+ * disk-backed JPEG per resolution bucket. Coil only ever decodes that local file, so repeated
+ * entries paint immediately from disk and remote failures never sit inside Coil's fetch queue.
  */
 class NetworkImageFetcher internal constructor(
     private val request: Uri,
-    private val sessions: NetworkSessions,
+    private val edgePx: Int,
+    private val repository: NetworkImageRepository,
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
         if (!isNetworkImageUri(request)) return null
 
-        val target = sessions.target(request, NetworkOperationPriority.BACKGROUND)
-        val release = ReleaseOnce { sessions.unpin(target.client) }
-        sessions.retain(target.client)
-        try {
-            val stream = withTimeoutOrNull(OPEN_TIMEOUT_MS) {
-                sessions.withOperation(target.hostKey, NetworkOperationPriority.BACKGROUND) {
-                    withContext(Dispatchers.IO) {
-                        target.client.openStream(target.filePath)
-                    }
-                }
-            } ?: throw IOException("Timed out opening $request")
-
-            val buffered = UnpinningSource(stream.source(), release).buffer()
-            return try {
-                SourceFetchResult(
-                    source = ImageSource(
-                        source = buffered,
-                        fileSystem = FileSystem.SYSTEM,
-                    ),
-                    mimeType = networkImageMimeType(request.lastPathSegment.orEmpty()),
-                    dataSource = DataSource.NETWORK,
-                )
-            } catch (error: Throwable) {
-                runCatching { buffered.close() }
-                throw error
-            }
+        val file = repository.cachedOrFetch(request, edgePx)
+        val source = file.source().buffer()
+        return try {
+            SourceFetchResult(
+                source = ImageSource(
+                    source = source,
+                    fileSystem = FileSystem.SYSTEM,
+                ),
+                mimeType = NetworkImageRepository.mimeTypeFor(file, request),
+                dataSource = DataSource.DISK,
+            )
         } catch (error: Throwable) {
-            release.once()
+            runCatching { source.close() }
             throw error
         }
     }
 
     class Factory(
-        private val sessions: NetworkSessions,
+        private val repository: NetworkImageRepository,
     ) : Fetcher.Factory<CoilUri> {
         override fun create(data: CoilUri, options: Options, imageLoader: ImageLoader): Fetcher? {
             // Coil 3 maps Android Uris to its own coil3.Uri before fetchers run, so this factory
             // must accept coil3.Uri; registering Factory<android.net.Uri> silently matches nothing.
             val uri = data.toAndroidUri()
-            return if (isNetworkImageUri(uri)) NetworkImageFetcher(uri, sessions) else null
+            if (!isNetworkImageUri(uri)) return null
+            return NetworkImageFetcher(uri, resolutionBucket(options), repository)
         }
     }
 
-    private companion object {
-        /** Bounded so a stalled share surfaces as a load error instead of a stuck grid cell. */
-        const val OPEN_TIMEOUT_MS = 20_000L
-    }
-}
-
-/**
- * Forwards to the stream source and releases the pinned pool entry exactly once when Coil closes
- * the image source. Coil closes the source after decoding, on a decode error, and on cancellation.
- */
-private class UnpinningSource(
-    private val delegate: Source,
-    private val release: ReleaseOnce,
-) : Source {
-
-    override fun read(sink: Buffer, byteCount: Long): Long = delegate.read(sink, byteCount)
-
-    override fun timeout(): Timeout = delegate.timeout()
-
-    override fun close() {
-        try {
-            delegate.close()
-        } finally {
-            release.once()
+    internal companion object {
+        fun resolutionBucket(options: Options): Int {
+            val requested = maxOf(
+                options.size.width.pxOrElse { 0 },
+                options.size.height.pxOrElse { 0 },
+            )
+            val normalized = if (requested <= 0 || requested > MAX_REASONABLE_EDGE) 1024 else requested
+            return when {
+                normalized <= 640 -> 512
+                normalized <= 1280 -> 1024
+                else -> 2048
+            }
         }
-    }
-}
 
-private class ReleaseOnce(private val action: () -> Unit) {
-    private val released = AtomicBoolean(false)
-
-    fun once() {
-        if (released.compareAndSet(false, true)) action()
+        const val MAX_REASONABLE_EDGE = 4096
     }
 }
