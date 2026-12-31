@@ -148,6 +148,26 @@ class PlaylistDetailViewModelTest {
     }
 
     @Test
+    fun addSheetOpensOnLocalTabAndAllowsSwitchingEitherWay() = runTest(dispatcher) {
+        val viewModel = viewModel(connection = snapshotConnection())
+        runCurrent()
+
+        viewModel.onAction(PlaylistDetailUiAction.OnShowAddSheet)
+        assertEquals(AddSheetTab.LOCAL, viewModel.state.value.addTab)
+
+        viewModel.onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK))
+        assertEquals(AddSheetTab.NETWORK, viewModel.state.value.addTab)
+
+        viewModel.onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.LOCAL))
+        assertEquals(AddSheetTab.LOCAL, viewModel.state.value.addTab)
+
+        viewModel.onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK))
+        viewModel.onAction(PlaylistDetailUiAction.OnDismissAddSheet)
+        viewModel.onAction(PlaylistDetailUiAction.OnShowAddSheet)
+        assertEquals(AddSheetTab.LOCAL, viewModel.state.value.addTab)
+    }
+
+    @Test
     fun addSheetSkipsVideosAlreadyInThePlaylist() = runTest(dispatcher) {
         val existing = "content://media/external/video/1"
         val fresh = "content://media/external/video/2"

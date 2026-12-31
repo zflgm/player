@@ -77,6 +77,37 @@ class TopLevelNavigationTest {
     }
 
     @Test
+    fun playlistDetailKeepsNavigationChromeButSettingsDoesNot() {
+        val stacks = TopLevelDestination.entries.associate { destination ->
+            destination.route to NavBackStack<NavKey>(destination.route)
+        }
+        val state = TopLevelNavState(
+            destinations = TopLevelDestination.entries,
+            backStacks = stacks,
+            selectedIndexState = mutableIntStateOf(0),
+        )
+        val mediaStack = stacks.getValue(TopLevelDestination.MEDIA.route)
+        val playlistStack = stacks.getValue(TopLevelDestination.PLAYLISTS.route)
+
+        state.switchTo(TopLevelDestination.PLAYLISTS.route)
+        assert(state.keepsTopLevelChrome)
+
+        playlistStack += PlaylistDetailRoute(7)
+        assert(!state.isAtTopLevel)
+        assert(state.keepsTopLevelChrome)
+
+        state.switchTo(TopLevelDestination.MEDIA.route)
+        assert(state.keepsTopLevelChrome)
+        mediaStack += SettingsRoute
+        assert(!state.isAtTopLevel)
+        assert(!state.keepsTopLevelChrome)
+
+        playlistStack.removeLastOrNull()
+        state.switchTo(TopLevelDestination.PLAYLISTS.route)
+        assert(state.keepsTopLevelChrome)
+    }
+
+    @Test
     fun topLevelContentKeysContainsDestinations() {
         val stacks = TopLevelDestination.entries.associate { destination ->
             destination.route to NavBackStack<NavKey>(destination.route)

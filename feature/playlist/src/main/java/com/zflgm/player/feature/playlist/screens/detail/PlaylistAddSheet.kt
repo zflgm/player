@@ -61,14 +61,6 @@ internal fun PlaylistAddSheet(
                 onAction(PlaylistDetailUiAction.OnDismissAddSheet)
             }
         }
-        val localEmpty = state.addLocalVideos.isEmpty() && state.addFolders.isEmpty()
-        // There is nothing useful on the local tab on a tablet with no local videos: land on the
-        // NAS picker instead so adding photos or network videos takes no extra detour.
-        val effectiveTab = if (localEmpty && state.addTab == AddSheetTab.LOCAL && state.addConnections.isNotEmpty()) {
-            AddSheetTab.NETWORK
-        } else {
-            state.addTab
-        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -80,19 +72,19 @@ internal fun PlaylistAddSheet(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            TabRow(selectedTabIndex = effectiveTab.ordinal) {
+            TabRow(selectedTabIndex = state.addTab.ordinal) {
                 Tab(
-                    selected = effectiveTab == AddSheetTab.LOCAL,
+                    selected = state.addTab == AddSheetTab.LOCAL,
                     onClick = { onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.LOCAL)) },
                     text = { Text(stringResource(R.string.add_sheet_local_tab)) },
                 )
                 Tab(
-                    selected = effectiveTab == AddSheetTab.NETWORK,
+                    selected = state.addTab == AddSheetTab.NETWORK,
                     onClick = { onAction(PlaylistDetailUiAction.OnAddTabChange(AddSheetTab.NETWORK)) },
                     text = { Text(stringResource(R.string.add_sheet_network_tab)) },
                 )
             }
-            when (effectiveTab) {
+            when (state.addTab) {
                 AddSheetTab.LOCAL -> LocalAddContent(state, onAction)
                 AddSheetTab.NETWORK -> NetworkAddContent(state, onAction)
             }

@@ -62,11 +62,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import com.zflgm.player.core.common.extensions.isTelevision
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.NetworkVideoPoster
@@ -79,6 +79,7 @@ import com.zflgm.player.core.model.isImage
 import com.zflgm.player.core.model.isVideo
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.base.DataState
+import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.components.NextOutlinedTextField
 import com.zflgm.player.core.ui.components.NextTopAppBar
@@ -114,6 +115,7 @@ internal fun PlaylistDetailScreenContent(
     onAction: (PlaylistDetailUiAction) -> Unit = {},
 ) {
     val isTv = LocalContext.current.isTelevision
+    val navigationBottomPadding = LocalNavigationBottomPadding.current
     val playlist = (state.playlistDataState as? DataState.Success)?.value
     val playlistItems = playlist?.items.orEmpty()
     val videoUris = remember(playlistItems) {
@@ -446,6 +448,7 @@ internal fun PlaylistDetailScreenContent(
                         )
                     },
                     modifier = Modifier
+                        .padding(bottom = navigationBottomPadding)
                         .tvFocusRing(shape = MaterialTheme.shapes.large)
                         .focusProperties { if (isTv) up = contentFocusRequester },
                     shape = MaterialTheme.shapes.large,
@@ -486,6 +489,7 @@ internal fun PlaylistDetailScreenContent(
                             showPlayFab = !state.isSearching && playbackStartUri != null,
                             actionsEnabled = !state.updateActionState.isRunning,
                             scaffoldPadding = scaffoldPadding,
+                            navigationBottomPadding = navigationBottomPadding,
                             onAction = onAction,
                             modifier = modifier,
                         )
@@ -534,6 +538,7 @@ private fun PlaylistDetailContent(
     showPlayFab: Boolean,
     actionsEnabled: Boolean,
     scaffoldPadding: PaddingValues,
+    navigationBottomPadding: Dp,
     onAction: (PlaylistDetailUiAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -733,6 +738,7 @@ private fun PlaylistDetailContent(
                         top = 10.dp,
                         end = 10.dp,
                         bottom = scaffoldPadding.calculateBottomPadding() +
+                            navigationBottomPadding +
                             if (showPlayFab) 96.dp else 16.dp,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -856,7 +862,6 @@ private fun PlaylistVideoCard(
     modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val cardFocusRequester = remember { FocusRequester() }
     val overflowFocusRequester = remember { FocusRequester() }
     val coverShape = RoundedCornerShape(12.dp)
@@ -878,19 +883,18 @@ private fun PlaylistVideoCard(
             else -> mediaUri
         }
     }
-    val coverRequest = remember(context, coverModel) {
-        ImageRequest.Builder(context)
-            .data(coverModel)
-            .build()
+    val focusModifier = if (isTv) {
+        Modifier
+            .focusRequester(cardFocusRequester)
+            .focusProperties { right = overflowFocusRequester }
+    } else {
+        Modifier
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .focusRequester(cardFocusRequester)
-            .focusProperties {
-                if (isTv) right = overflowFocusRequester
-            }
+            .then(focusModifier)
             .clickable(onClick = onClick),
     ) {
         Box(
@@ -899,7 +903,7 @@ private fun PlaylistVideoCard(
                 .aspectRatio(16f / 10f)
                 .clip(coverShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(2.dp, coverColor, coverShape),
+                .then(if (selected) Modifier.border(2.dp, coverColor, coverShape) else Modifier),
         ) {
             Icon(
                 imageVector = if (isImage) NextIcons.Image else NextIcons.Video,
@@ -910,7 +914,7 @@ private fun PlaylistVideoCard(
                     .fillMaxSize(0.42f),
             )
             AsyncImage(
-                model = coverRequest,
+                model = coverModel,
                 contentDescription = null,
                 contentScale = if (isImage || item.video != null || isNetworkVideo) {
                     ContentScale.Crop
@@ -939,19 +943,24 @@ private fun PlaylistVideoCard(
             }
             if (isEditable) {
                 Box(modifier = Modifier.align(Alignment.TopEnd)) {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        enabled = actionsEnabled,
+                    Box(
                         modifier = Modifier
                             .padding(4.dp)
                             .size(34.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.45f))
-                            .focusRequester(overflowFocusRequester)
-                            .focusProperties {
-                                if (isTv) left = cardFocusRequester
-                            }
-                            .tvFocusRing(),
+                            .clickable(enabled = actionsEnabled) { menuExpanded = true }
+                            .then(
+                                if (isTv) {
+                                    Modifier
+                                        .focusRequester(overflowFocusRequester)
+                                        .focusProperties { left = cardFocusRequester }
+                                        .tvFocusRing()
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = NextIcons.MoreVert,

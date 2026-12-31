@@ -159,7 +159,7 @@ class MainActivity : FragmentActivity() {
                                 // Reserve rail space per entry without resizing the animated display;
                                 // only the tab-root pages render next to the rail.
                                 Box(
-                                    Modifier.thenIf(navState.isAtTopLevel) {
+                                    Modifier.thenIf(navState.keepsTopLevelChrome) {
                                         padding(start = railPadding)
                                             .consumeWindowInsets(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
                                     },
@@ -204,7 +204,7 @@ fun NavigationLayout(
     val density = LocalDensity.current
     var railWidth by remember(density) { mutableStateOf(0.dp) }
     val showNavRail = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val showNavigation = state.isAtTopLevel
+    val showNavigation = state.keepsTopLevelChrome
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(

@@ -61,6 +61,7 @@ import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.components.tvFocusRing
 import com.zflgm.player.core.ui.designsystem.NextIcons
 import com.zflgm.player.feature.network.navigation.NetworkRoute
+import com.zflgm.player.feature.playlist.navigation.PlaylistDetailRoute
 import com.zflgm.player.feature.playlist.navigation.PlaylistListRoute
 import com.zflgm.player.feature.videopicker.navigation.MediaPickerRoute
 import com.zflgm.player.settings.navigation.SettingsRoute
@@ -125,6 +126,13 @@ class TopLevelNavState(
      * the whole screen.
      */
     val isAtTopLevel: Boolean get() = currentStack.lastOrNull() == topLevelRoute
+
+    /**
+     * Whether the top-level navigation chrome (rail / bottom bar) stays visible. Playlist detail is
+     * a child of the playlists tab, not a full-screen page: keeping the chrome in place avoids
+     * removing the rail and re-measuring the whole window wider on every entry.
+     */
+    val keepsTopLevelChrome: Boolean get() = isAtTopLevel || currentStack.lastOrNull() is PlaylistDetailRoute
 
     private val stacksInUse: List<NavKey>
         get() = if (selectedIndex == 0) listOf(startRoute) else listOf(startRoute, topLevelRoute)

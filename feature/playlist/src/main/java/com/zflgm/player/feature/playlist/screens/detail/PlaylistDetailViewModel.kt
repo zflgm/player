@@ -98,7 +98,9 @@ class PlaylistDetailViewModel(
                     autoOpenedAddSheet = true
                     // A fresh or still-empty playlist goes straight to the picker so there is no
                     // dead-end empty page with only a tiny icon button to find.
-                    stateInternal.update { it.copy(showAddSheet = true, addSelection = emptySet()) }
+                    stateInternal.update {
+                        it.copy(showAddSheet = true, addTab = AddSheetTab.LOCAL, addSelection = emptySet())
+                    }
                 }
             }
         }
@@ -165,7 +167,7 @@ class PlaylistDetailViewModel(
             is PlaylistDetailUiAction.RemoveVideo -> removeVideo(action.videoUri)
             is PlaylistDetailUiAction.ReplaceOrder -> replaceOrder(action.orderedUris)
             is PlaylistDetailUiAction.OnShowAddSheet -> stateInternal.update {
-                it.copy(showAddSheet = true, addSelection = emptySet())
+                it.copy(showAddSheet = true, addTab = AddSheetTab.LOCAL, addSelection = emptySet())
             }
             is PlaylistDetailUiAction.OnDismissAddSheet -> {
                 closeAddClient()
