@@ -40,13 +40,6 @@ data class NetworkGalleryRoute(
     val startPath: String,
 ) : NavKey
 
-/** Full-screen viewer for the image rows of a playlist/collection, without scanning a folder. */
-@Serializable
-data class PlaylistGalleryRoute(
-    val playlistId: Long,
-    val startUri: String,
-) : NavKey
-
 fun NavBackStack<NavKey>.navigateToAddConnection(connectionId: Long? = null, prefillHost: String? = null) {
     add(AddConnectionRoute(connectionId, prefillHost))
 }
@@ -61,13 +54,6 @@ fun NavBackStack<NavKey>.navigateToNetworkGallery(
     startPath: String,
 ) {
     add(NetworkGalleryRoute(connectionId, folderPath, startPath))
-}
-
-fun NavBackStack<NavKey>.navigateToPlaylistGallery(
-    playlistId: Long,
-    startUri: String,
-) {
-    add(PlaylistGalleryRoute(playlistId, startUri))
 }
 
 fun EntryProviderScope<NavKey>.networkEntry(
@@ -167,29 +153,6 @@ fun EntryProviderScope<NavKey>.networkGalleryEntry(
                         connectionId = key.connectionId,
                         folderPath = key.folderPath,
                         startPath = key.startPath,
-                    ),
-                    output,
-                )
-            },
-        )
-        SideEffect { viewModel.output = output }
-        NetworkGalleryScreen(viewModel = viewModel)
-    }
-}
-
-fun EntryProviderScope<NavKey>.playlistGalleryEntry(
-    onNavigateUp: () -> Unit,
-) {
-    entry<PlaylistGalleryRoute> { key ->
-        val output = NetworkGalleryViewModel.Output(
-            navigateUp = onNavigateUp,
-        )
-        val viewModel = koinViewModel<NetworkGalleryViewModel>(
-            parameters = {
-                parametersOf(
-                    NetworkGalleryViewModel.Input(
-                        playlistId = key.playlistId,
-                        startUri = key.startUri,
                     ),
                     output,
                 )

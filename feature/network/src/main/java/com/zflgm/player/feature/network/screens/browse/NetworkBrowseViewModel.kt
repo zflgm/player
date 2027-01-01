@@ -1,42 +1,123 @@
 package com.zflgm.player.feature.network.screens.browse
 
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
+import coil3.ImageLoader
 import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.data.repository.MediaRepository
 import com.zflgm.player.core.data.repository.NetworkConnectionRepository
 import com.zflgm.player.core.data.repository.PlaylistRepository
 import com.zflgm.player.core.data.repository.PreferencesRepository
 import com.zflgm.player.core.media.network.NetworkClient
-import com.zflgm.player.core.media.network.NetworkDirectoryScanner
 import com.zflgm.player.core.media.network.NetworkUri
-import com.zflgm.player.core.media.network.MediaScanEvent
+import com.zflgm.player.core.media.network.NetworkVideoPoster
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
+import com.zflgm.player.core.media.network.image.NetworkImageRepository
 import com.zflgm.player.core.media.network.isNetworkImageFile
 import com.zflgm.player.core.media.network.isNetworkVideoFile
 import com.zflgm.player.core.media.network.sftp.HostKeyMismatch
 import com.zflgm.player.core.model.ApplicationPreferences
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
-import com.zflgm.player.core.model.PlaylistType
 import com.zflgm.player.core.model.Video
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.base.MviViewModel
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
+
+enum class NameValidationError {
+    EMPTY,
+    INVALID,
+    RESERVED,
+    TOO_LONG,
+    CONFLICT,
+}
+
+enum class MoveBlockReason {
+    SAME_FOLDER,
+    INTO_SELF,
+}
+
+/** How to resolve items whose name already exists in the destination folder. */
+enum class MoveConflictStrategy {
+    /** Rename the incoming item (`name (1).ext`) and keep the existing one. */
+    KEEP_BOTH,
+
+    /** Leave both the incoming item and the existing destination item untouched. */
+    SKIP,
+}
+
+enum class FileOperationType {
+    DELETE,
+    MOVE,
+}
+
+data class FailedOperationItem(
+    val name: String,
+    val errorKind: NetworkFileErrorKind,
+)
+
+/** Modal state for the network file manager. */
+sealed interface NetworkBrowseDialog {
+    data class Rename(
+        val file: NetworkFile,
+        val name: String,
+        val error: NameValidationError? = null,
+        val isSaving: Boolean = false,
+        val serverError: String? = null,
+    ) : NetworkBrowseDialog
+
+    data class NewFolder(
+        val name: String,
+        val error: NameValidationError? = null,
+        val isSaving: Boolean = false,
+        val serverError: String? = null,
+    ) : NetworkBrowseDialog
+
+    data class DeleteConfirm(
+        val files: List<NetworkFile>,
+    ) : NetworkBrowseDialog
+
+    data class MovePicker(
+        val items: List<NetworkFile>,
+        val sourceDir: String,
+        val browsingPath: String,
+        val folders: List<NetworkFile> = emptyList(),
+        val isLoading: Boolean = true,
+        val error: String? = null,
+        val blockReason: MoveBlockReason? = null,
+        val conflictNames: List<String> = emptyList(),
+        val conflictStrategy: MoveConflictStrategy = MoveConflictStrategy.KEEP_BOTH,
+    ) : NetworkBrowseDialog
+
+    data class Info(
+        val file: NetworkFile,
+    ) : NetworkBrowseDialog
+
+    data class OperationReport(
+        val type: FileOperationType,
+        val succeeded: Int,
+        val skipped: Int = 0,
+        val failedItems: List<FailedOperationItem>,
+    ) : NetworkBrowseDialog
+}
+
+sealed interface NetworkBrowseProgress {
+    data class Delete(val completed: Int, val total: Int) : NetworkBrowseProgress
+    data class Move(val completed: Int, val total: Int) : NetworkBrowseProgress
+}
 
 data class NetworkBrowseUiState(
     val title: String = "",
@@ -48,10 +129,11 @@ data class NetworkBrowseUiState(
     val preferences: ApplicationPreferences = ApplicationPreferences(),
     val isLoading: Boolean = true,
     val error: NetworkBrowseError? = null,
-    val snapshot: NetworkSnapshotState? = null,
     val isSelectionMode: Boolean = false,
     val selectedPaths: Set<String> = emptySet(),
-    val addToPlaylist: BrowseAddToPlaylistState? = null,
+    val browseRoot: String = "",
+    val dialog: NetworkBrowseDialog? = null,
+    val progress: NetworkBrowseProgress? = null,
 )
 
 /** Which media kinds the folder grid should show. Folders stay visible in every filter. */
@@ -107,34 +189,140 @@ internal fun compareNatural(left: String, right: String): Int {
     return (left.length - i).compareTo(right.length - j)
 }
 
-/** Building a snapshot playlist from the folder on screen. */
-sealed interface NetworkSnapshotState {
-    data class Ask(
-        val suggestedName: String,
-        val recursive: Boolean = true,
-        val failed: Boolean = false,
-        val emptyResult: Boolean = false,
-        /** The folder holds only sub-folders, so scanning them is the only way to find videos. */
-        val subfoldersRequired: Boolean = false,
-        val targets: List<NetworkPlaylistTarget> = emptyList(),
-        val targetId: Long? = null,
-    ) : NetworkSnapshotState
-
-    data class Building(val discovered: Int) : NetworkSnapshotState
+internal fun normalizedDirPath(path: String): String {
+    val trimmed = path.trim()
+    return when {
+        trimmed.isEmpty() -> ""
+        trimmed == "/" -> "/"
+        else -> trimmed.trimEnd('/').ifEmpty { "/" }
+    }
 }
 
-/** An existing network playlist the scanned videos can be added to. */
-data class NetworkPlaylistTarget(val id: Long, val name: String, val itemCount: Int)
+internal fun joinNetworkPath(dir: String, name: String): String = when (val clean = normalizedDirPath(dir)) {
+    "" -> name
+    "/" -> "/$name"
+    else -> "$clean/$name"
+}
 
-/** Picker shown after multi-selecting files in the browser: add to an existing list or create a new one. */
-data class BrowseAddToPlaylistState(
-    val targets: List<NetworkPlaylistTarget> = emptyList(),
-    /** Null means a brand-new playlist is being created. */
-    val selectedTargetId: Long? = null,
-    val newPlaylistName: String = "",
-    val nameError: Boolean = false,
-    val isSaving: Boolean = false,
-)
+internal fun isSameOrDescendant(path: String, base: String): Boolean {
+    val target = normalizedDirPath(path)
+    val root = normalizedDirPath(base)
+    // Compare case-insensitively: SMB/NTFS and many NAS shares are case-insensitive, and a
+    // case-only difference must not let a folder be moved into itself.
+    if (root.isEmpty()) return true
+    if (root == "/") return target.startsWith("/")
+    return target.equals(root, ignoreCase = true) || target.startsWith("$root/", ignoreCase = true)
+}
+
+/** Parent of [path] inside [root], or null when [path] already is the root. */
+internal fun parentOfPath(path: String, root: String): String? {
+    val current = normalizedDirPath(path)
+    val rootPath = normalizedDirPath(root)
+    if (current.equals(rootPath, ignoreCase = true) || current.isEmpty() || current == "/") return null
+    val index = current.lastIndexOf('/')
+    val parent = when {
+        index < 0 -> ""
+        index == 0 -> "/"
+        else -> current.substring(0, index)
+    }
+    return parent.takeIf { isSameOrDescendant(it, rootPath) }
+}
+
+internal const val MAX_ITEM_NAME_LENGTH = 255
+
+private val WINDOWS_RESERVED_DEVICE_NAMES = buildSet {
+    addAll(listOf("CON", "PRN", "AUX", "NUL"))
+    for (index in 1..9) {
+        add("COM$index")
+        add("LPT$index")
+    }
+}
+
+/**
+ * Validates a single file or folder name before sending it to a NAS.
+ *
+ * The rules are intentionally a cross-platform safe subset: even if the current share is served
+ * by Linux/FTP, names that Windows/SMB rejects (`<>:"|?*`, control characters, trailing dots,
+ * reserved device names) are refused up front so the same folder stays manageable over SMB.
+ * Case-only renames of the current item are allowed; other case-insensitive duplicates are not.
+ */
+internal fun validateItemName(
+    raw: String,
+    existingNames: Collection<String>,
+    currentName: String? = null,
+): NameValidationError? {
+    val name = raw.trim()
+    if (name.isEmpty()) return NameValidationError.EMPTY
+    if (name == "." || name == "..") return NameValidationError.INVALID
+    if (name.length > MAX_ITEM_NAME_LENGTH) return NameValidationError.TOO_LONG
+    val hasForbiddenChar = name.any { char ->
+        char == '/' ||
+            char == '\\' ||
+            char in "<>:\"|?*" ||
+            char.code < 0x20 ||
+            char.code == 0x7F
+    }
+    if (hasForbiddenChar || name.endsWith('.')) return NameValidationError.INVALID
+    val baseName = name.substringBefore('.').uppercase(Locale.ROOT)
+    if (baseName in WINDOWS_RESERVED_DEVICE_NAMES) return NameValidationError.RESERVED
+    val conflictsWithOther = existingNames.any { existing ->
+        existing.equals(name, ignoreCase = true) &&
+            !(currentName != null && existing.equals(currentName, ignoreCase = true))
+    }
+    if (conflictsWithOther) return NameValidationError.CONFLICT
+    return null
+}
+
+/**
+ * Returns [originalName] when it is free, otherwise generates `base (n).ext` (or `name (n)` for
+ * folders) that does not collide case-insensitively with [existingNames]. The base is shortened
+ * when needed so the generated name never exceeds [MAX_ITEM_NAME_LENGTH].
+ */
+internal fun uniqueConflictName(
+    originalName: String,
+    existingNames: Collection<String>,
+    isDirectory: Boolean,
+): String {
+    val normalizedExisting = existingNames.mapTo(mutableSetOf()) { it.lowercase(Locale.ROOT) }
+    if (originalName.lowercase(Locale.ROOT) !in normalizedExisting) return originalName
+    val dot = originalName.lastIndexOf('.')
+    val hasExtension = !isDirectory && dot > 0
+    val base = if (hasExtension) originalName.substring(0, dot) else originalName
+    val extension = if (hasExtension) originalName.substring(dot) else ""
+    var index = 1
+    while (true) {
+        val suffix = " ($index)"
+        val maxBaseLength = (MAX_ITEM_NAME_LENGTH - suffix.length - extension.length).coerceAtLeast(1)
+        val candidateBase = if (base.length > maxBaseLength) base.take(maxBaseLength) else base
+        val candidate = "$candidateBase$suffix$extension"
+        if (candidate.lowercase(Locale.ROOT) !in normalizedExisting) return candidate
+        index++
+    }
+}
+
+internal fun moveBlockReason(
+    sourceDir: String,
+    items: List<NetworkFile>,
+    targetDir: String,
+): MoveBlockReason? {
+    if (items.isEmpty()) return null
+    if (items.any { it.isDirectory && isSameOrDescendant(targetDir, it.path) }) {
+        return MoveBlockReason.INTO_SELF
+    }
+    if (normalizedDirPath(sourceDir).equals(normalizedDirPath(targetDir), ignoreCase = true)) {
+        return MoveBlockReason.SAME_FOLDER
+    }
+    return null
+}
+
+/** Names of the selected items that already exist in the destination folder (case-insensitive). */
+internal fun conflictingMoveNames(
+    items: List<NetworkFile>,
+    targetNames: Collection<String>,
+): List<String> {
+    val existing = targetNames.mapTo(mutableSetOf()) { it.lowercase(Locale.ROOT) }
+    return items.filter { it.name.lowercase(Locale.ROOT) in existing }.map { it.name }
+}
 
 data class NetworkBrowseHostKeyMismatch(
     val trustedFingerprint: String,
@@ -147,8 +335,9 @@ data class NetworkBrowseError(
 )
 
 /**
- * Browses a single folder on a network connection. Each folder is its own navigation destination
- * (like the media picker), so back navigation returns to the already-loaded parent instantly.
+ * Browses and manages a folder on a network connection. Playlist writing lives exclusively in the
+ * playlist feature; this screen only touches playlists to keep their rows consistent after NAS
+ * files are deleted, renamed or moved.
  */
 @KoinViewModel
 class NetworkBrowseViewModel(
@@ -157,10 +346,12 @@ class NetworkBrowseViewModel(
     private val repository: NetworkConnectionRepository,
     private val networkSessions: NetworkSessions,
     private val playlistRepository: PlaylistRepository,
-    private val directoryScanner: NetworkDirectoryScanner,
     private val systemService: SystemService,
     mediaRepository: MediaRepository,
     preferencesRepository: PreferencesRepository,
+    private val context: Context,
+    private val imageRepository: NetworkImageRepository,
+    private val imageLoader: ImageLoader,
 ) : MviViewModel<NetworkBrowseUiState, NetworkBrowseAction>() {
 
     data class Input(val connectionId: Long, val path: String?)
@@ -172,17 +363,15 @@ class NetworkBrowseViewModel(
     )
 
     private val connectionId = input.connectionId
-    private val path = input.path
+    private val initialPath = input.path
 
     private val connection = MutableStateFlow<NetworkConnection?>(null)
-    private val networkTargets = MutableStateFlow<List<NetworkPlaylistTarget>>(emptyList())
     private var client: NetworkClient? = null
-    private var currentPath: String? = path
+    private var currentPath: String? = initialPath
+    private var browseRoot: String = ""
 
     private val stateInternal = MutableStateFlow(NetworkBrowseUiState())
     override val state: StateFlow<NetworkBrowseUiState> = stateInternal.asStateFlow()
-
-    private var snapshotJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -214,34 +403,6 @@ class NetworkBrowseViewModel(
                 stateInternal.update { it.copy(preferences = preferences) }
             }
         }
-        viewModelScope.launch {
-            playlistRepository.observePlaylists()
-                .map { playlists ->
-                    // Hybrid lists: any locally curated list (or network snapshot) can receive a
-                    // folder's videos. M3U lists stay out — they are rewritten from their source.
-                    playlists.filter {
-                        it.type == PlaylistType.LOCAL || it.type == PlaylistType.NETWORK
-                    }
-                        .map { NetworkPlaylistTarget(id = it.id, name = it.name, itemCount = it.itemCount) }
-                }
-                .collect { targets ->
-                    networkTargets.value = targets
-                    stateInternal.update {
-                        val ask = it.snapshot as? NetworkSnapshotState.Ask
-                        it.copy(
-                            snapshot = ask?.copy(targets = targets),
-                            addToPlaylist = it.addToPlaylist?.let { add ->
-                                val targetStillExists = add.selectedTargetId == null ||
-                                    targets.any { target -> target.id == add.selectedTargetId }
-                                add.copy(
-                                    targets = targets,
-                                    selectedTargetId = add.selectedTargetId.takeIf { targetStillExists },
-                                )
-                            },
-                        )
-                    }
-                }
-        }
         connectAndLoad()
     }
 
@@ -259,8 +420,6 @@ class NetworkBrowseViewModel(
                 }
                 return@launch
             }
-            // The pool connects eagerly and throws on failure; map it like the direct connect
-            // below so host-key and availability errors keep their friendly forms.
             val activeClient = try {
                 client ?: networkSessions.browseClient(conn).also { client = it }
             } catch (error: Throwable) {
@@ -269,6 +428,8 @@ class NetworkBrowseViewModel(
                 }
                 return@launch
             }
+            browseRoot = activeClient.rootPath
+            stateInternal.update { it.copy(browseRoot = browseRoot) }
             if (currentPath == null) currentPath = activeClient.rootPath
             connection.value = conn
             if (!activeClient.isConnected()) {
@@ -291,329 +452,84 @@ class NetworkBrowseViewModel(
     private fun loadCurrent() {
         if (client == null) return
         val conn = connection.value ?: return
-        val path = currentPath ?: return
         stateInternal.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            networkSessions.withClient(conn) { it.listFiles(path) }.fold(
-                onSuccess = { files ->
-                    val visible = files
-                        .filter {
-                            it.isDirectory || isNetworkVideoFile(it.name) || isNetworkImageFile(it.name)
-                        }
-                        .sortedWith(networkBrowseFileComparator)
-                    val availablePaths = visible.mapTo(mutableSetOf()) { file -> file.path }
-                    stateInternal.update {
-                        it.copy(
-                            title = title(conn),
-                            files = visible,
-                            connection = conn,
-                            isLoading = false,
-                            selectedPaths = it.selectedPaths.filterTo(mutableSetOf()) { path -> path in availablePaths },
-                        )
-                    }
-                },
-                onFailure = { e ->
-                    stateInternal.update { it.copy(isLoading = false, error = e.toNetworkBrowseError()) }
-                },
-            )
+            applyRefresh(conn, fetchVisibleFiles(conn))
         }
+    }
+
+    private suspend fun fetchVisibleFiles(conn: NetworkConnection): Result<List<NetworkFile>> {
+        val path = currentPath ?: return Result.success(emptyList())
+        return networkSessions.withClient(conn) { it.listFiles(path) }.map { files ->
+            files
+                .filter { it.isDirectory || isNetworkVideoFile(it.name) || isNetworkImageFile(it.name) }
+                .sortedWith(networkBrowseFileComparator)
+        }
+    }
+
+    private fun applyRefresh(conn: NetworkConnection, result: Result<List<NetworkFile>>) {
+        result.fold(
+            onSuccess = { files ->
+                val availablePaths = files.mapTo(mutableSetOf()) { it.path }
+                stateInternal.update {
+                    it.copy(
+                        title = title(conn),
+                        files = files,
+                        connection = conn,
+                        browseRoot = browseRoot,
+                        isLoading = false,
+                        error = null,
+                        selectedPaths = it.selectedPaths.filterTo(mutableSetOf()) { path -> path in availablePaths },
+                    )
+                }
+            },
+            onFailure = { e ->
+                stateInternal.update { it.copy(isLoading = false, error = e.toNetworkBrowseError()) }
+            },
+        )
     }
 
     /** Root folder shows the connection name; nested folders show the last path segment. */
     private fun title(conn: NetworkConnection): String =
-        path?.trimEnd('/')?.substringAfterLast('/')?.takeIf { it.isNotEmpty() } ?: conn.name
+        initialPath?.trimEnd('/')?.substringAfterLast('/')?.takeIf { it.isNotEmpty() } ?: conn.name
 
     override fun onAction(action: NetworkBrowseAction) {
+        if (stateInternal.value.progress != null) return
         when (action) {
             is NetworkBrowseAction.NavigateUp -> output.navigateUp()
             is NetworkBrowseAction.OpenFolder -> output.openFolder(connectionId, action.file.path)
-
             is NetworkBrowseAction.Retry -> retry()
             is NetworkBrowseAction.PlayVideo -> playVideo(action.file)
-            is NetworkBrowseAction.PlayAll ->
-                stateInternal.value.files.firstOrNull { !it.isDirectory && isNetworkVideoFile(it.name) }
-                    ?.let(::playVideo)
-            is NetworkBrowseAction.SetFilter -> stateInternal.update { it.copy(filter = action.filter) }
             is NetworkBrowseAction.OpenImage -> openImage(action.file)
+            is NetworkBrowseAction.SetFilter -> setFilter(action.filter)
 
             is NetworkBrowseAction.ToggleSelectionMode -> toggleSelectionMode()
             is NetworkBrowseAction.ToggleFileSelection -> toggleFileSelection(action.file)
+            is NetworkBrowseAction.LongPressFile -> longPressFile(action.file)
+            is NetworkBrowseAction.DragSelect -> dragSelect(
+                baseSelection = action.baseSelection,
+                rangePaths = action.rangePaths,
+                select = action.select,
+            )
             is NetworkBrowseAction.SelectAllFiles -> selectAllFiles()
             is NetworkBrowseAction.ClearSelection -> stateInternal.update { it.copy(selectedPaths = emptySet()) }
             is NetworkBrowseAction.ExitSelectionMode -> exitSelectionMode()
-            is NetworkBrowseAction.ShowAddToPlaylist -> showAddToPlaylist()
-            is NetworkBrowseAction.DismissAddToPlaylist -> dismissAddToPlaylist()
-            is NetworkBrowseAction.SelectAddTarget -> selectAddTarget(action.playlistId)
-            is NetworkBrowseAction.UpdateNewPlaylistName -> updateNewPlaylistName(action.name)
-            is NetworkBrowseAction.ConfirmAddToPlaylist -> confirmAddToPlaylist()
-            is NetworkBrowseAction.ShowSnapshotDialog -> showSnapshotDialog()
-            is NetworkBrowseAction.DismissSnapshotDialog -> dismissSnapshotDialog()
-            is NetworkBrowseAction.ToggleSubfolders -> toggleSubfolders()
-            is NetworkBrowseAction.SelectSnapshotTarget -> selectSnapshotTarget(action.playlistId)
-            is NetworkBrowseAction.CreateSnapshot -> createSnapshot(action.name, action.recursive)
-        }
-    }
 
-    private fun showSnapshotDialog() {
-        if (stateInternal.value.snapshot != null) return
-        val conn = connection.value ?: return
-        val foldersOnly = stateInternal.value.files.isNotEmpty() &&
-            stateInternal.value.files.none { file ->
-                !file.isDirectory && (isNetworkVideoFile(file.name) || isNetworkImageFile(file.name))
-            }
-        stateInternal.update {
-            it.copy(
-                snapshot = NetworkSnapshotState.Ask(
-                    suggestedName = title(conn),
-                    subfoldersRequired = foldersOnly,
-                    targets = networkTargets.value,
-                ),
-            )
-        }
-    }
+            is NetworkBrowseAction.ShowNewFolder -> showNewFolder()
+            is NetworkBrowseAction.ShowRename -> showRename()
+            is NetworkBrowseAction.ShowDeleteConfirm -> showDeleteConfirm()
+            is NetworkBrowseAction.ShowMovePicker -> showMovePicker()
+            is NetworkBrowseAction.OpenMoveFolder -> openMoveFolder(action.folder)
+            is NetworkBrowseAction.MoveToParent -> moveToParent()
+            is NetworkBrowseAction.SetMoveConflictStrategy -> setMoveConflictStrategy(action.strategy)
+            is NetworkBrowseAction.ShowInfo -> showInfo(action.file)
 
-    private fun dismissSnapshotDialog() {
-        snapshotJob?.cancel()
-        snapshotJob = null
-        stateInternal.update { it.copy(snapshot = null) }
-    }
-
-    private fun updateAsk(update: (NetworkSnapshotState.Ask) -> NetworkSnapshotState.Ask) {
-        stateInternal.update {
-            val ask = it.snapshot as? NetworkSnapshotState.Ask ?: return@update it
-            it.copy(snapshot = update(ask))
-        }
-    }
-
-    private fun toggleSubfolders() {
-        updateAsk { if (it.subfoldersRequired) it else it.copy(recursive = !it.recursive) }
-    }
-
-    private fun selectSnapshotTarget(playlistId: Long?) {
-        updateAsk { it.copy(targetId = playlistId) }
-    }
-
-    /**
-     * Creates the playlist row first, then streams discovered files into it in batches: a ten
-     * thousand file folder must show progress instead of freezing, and leaving mid-scan discards
-     * the half-built list. Adding to an existing playlist never deletes anything.
-     */
-    private fun createSnapshot(name: String, recursive: Boolean) {
-        if (snapshotJob?.isActive == true) return
-        val conn = connection.value ?: return
-        val client = client ?: return
-        val folderPath = currentPath ?: return
-        val ask = stateInternal.value.snapshot as? NetworkSnapshotState.Ask
-        val targetId = ask?.targetId
-        val createdNew = targetId == null
-        stateInternal.update { it.copy(snapshot = NetworkSnapshotState.Building(discovered = 0)) }
-        snapshotJob = viewModelScope.launch {
-            val source = NetworkUri.snapshotSource(conn, folderPath, recursive)
-            val playlistId = targetId ?: playlistRepository.createNetworkSnapshot(name, source)
-            if (targetId != null) playlistRepository.addNetworkSource(playlistId, source)
-            // Snapshots append through their scan entry point; curated lists take plain items.
-            val targetIsSnapshot = targetId != null &&
-                playlistRepository.getPlaylist(playlistId)?.type == PlaylistType.NETWORK
-            var discovered = 0
-            var added = 0
-            var failure: Throwable? = null
-            val unreadableFolders = mutableListOf<String>()
-            val batch = mutableListOf<String>()
-            suspend fun flushBatch() {
-                if (batch.isEmpty()) return
-                val uris = batch.toList()
-                batch.clear()
-                added += if (targetIsSnapshot || targetId == null) {
-                    playlistRepository.appendNetworkSnapshotItems(
-                        playlistId = playlistId,
-                        videoUris = uris,
-                    )
-                } else {
-                    playlistRepository.addVideos(playlistId, uris)
-                }
-            }
-            try {
-                directoryScanner.scanMedia(client, folderPath, recursive)
-                    .collect { event ->
-                        when (event) {
-                            is MediaScanEvent.Media -> {
-                                batch += NetworkUri.build(conn, event.file.path).toString()
-                                discovered++
-                                if (batch.size >= SNAPSHOT_BATCH_SIZE) {
-                                    flushBatch()
-                                    stateInternal.update { it.copy(snapshot = NetworkSnapshotState.Building(discovered)) }
-                                }
-                            }
-
-                            is MediaScanEvent.FolderUnreadable -> unreadableFolders += event.path
-                        }
-                    }
-                flushBatch()
-            } catch (cancellation: CancellationException) {
-                if (createdNew) withContext(NonCancellable) { playlistRepository.delete(playlistId) }
-                throw cancellation
-            } catch (error: Throwable) {
-                failure = error
-                if (createdNew) withContext(NonCancellable) { playlistRepository.delete(playlistId) }
-            }
-            // A folder with nothing in it is not worth an empty playlist, nor a silent no-op.
-            // Unreadable folders are not "empty" — say so instead of claiming the scan was clean.
-            val emptyResult = failure == null && discovered == 0 && unreadableFolders.isEmpty()
-            if (emptyResult && createdNew) playlistRepository.delete(playlistId)
-            val reopened = ask ?: NetworkSnapshotState.Ask(suggestedName = folderPath)
-            stateInternal.update {
-                it.copy(
-                    snapshot = if (failure == null && discovered > 0) {
-                        null
-                    } else {
-                        reopened.copy(
-                            recursive = recursive,
-                            failed = failure != null || unreadableFolders.isNotEmpty(),
-                            emptyResult = emptyResult,
-                            targets = networkTargets.value,
-                        )
-                    },
-                )
-            }
-            val messageRes = when {
-                failure != null -> return@launch
-                emptyResult -> R.string.snapshot_scan_empty
-                createdNew -> R.string.snapshot_created
-                added == 0 -> R.string.snapshot_refresh_unchanged
-                else -> R.string.snapshot_items_added
-            }
-            systemService.showToast(
-                systemService.getString(messageRes).format(if (createdNew) discovered else added),
-                Toast.LENGTH_SHORT,
-            )
-            if (unreadableFolders.isNotEmpty()) {
-                systemService.showToast(
-                    systemService.getString(R.string.snapshot_scan_partial).format(unreadableFolders.size),
-                    Toast.LENGTH_LONG,
-                )
-            }
-        }
-    }
-
-    private fun toggleSelectionMode() {
-        stateInternal.update {
-            if (it.isSelectionMode) {
-                it.copy(isSelectionMode = false, selectedPaths = emptySet())
-            } else {
-                it.copy(isSelectionMode = true)
-            }
-        }
-    }
-
-    private fun exitSelectionMode() {
-        stateInternal.update { it.copy(isSelectionMode = false, selectedPaths = emptySet()) }
-    }
-
-    private fun toggleFileSelection(file: NetworkFile) {
-        val state = stateInternal.value
-        if (!state.isSelectionMode || file.isDirectory || state.files.none { it.path == file.path }) return
-        stateInternal.update {
-            val updated = if (file.path in it.selectedPaths) {
-                it.selectedPaths - file.path
-            } else {
-                it.selectedPaths + file.path
-            }
-            it.copy(selectedPaths = updated)
-        }
-    }
-
-    private fun selectAllFiles() {
-        val state = stateInternal.value
-        if (!state.isSelectionMode) return
-        val visiblePaths = filterNetworkFiles(state.files, state.filter)
-            .filterNot { it.isDirectory }
-            .mapTo(mutableSetOf()) { it.path }
-        stateInternal.update {
-            if (visiblePaths.isNotEmpty() && it.selectedPaths.containsAll(visiblePaths)) {
-                it.copy(selectedPaths = it.selectedPaths - visiblePaths)
-            } else {
-                it.copy(selectedPaths = it.selectedPaths + visiblePaths)
-            }
-        }
-    }
-
-    private fun showAddToPlaylist() {
-        if (stateInternal.value.selectedPaths.isEmpty()) return
-        stateInternal.update {
-            it.copy(addToPlaylist = BrowseAddToPlaylistState(targets = networkTargets.value))
-        }
-    }
-
-    private fun dismissAddToPlaylist() {
-        if (stateInternal.value.addToPlaylist?.isSaving == true) return
-        stateInternal.update { it.copy(addToPlaylist = null) }
-    }
-
-    private fun selectAddTarget(playlistId: Long?) {
-        stateInternal.update {
-            val add = it.addToPlaylist ?: return@update it
-            if (add.isSaving) return@update it
-            it.copy(addToPlaylist = add.copy(selectedTargetId = playlistId, nameError = false))
-        }
-    }
-
-    private fun updateNewPlaylistName(name: String) {
-        stateInternal.update {
-            val add = it.addToPlaylist ?: return@update it
-            if (add.isSaving) return@update it
-            it.copy(addToPlaylist = add.copy(newPlaylistName = name, nameError = false))
-        }
-    }
-
-    private fun confirmAddToPlaylist() {
-        val state = stateInternal.value
-        val add = state.addToPlaylist ?: return
-        if (add.isSaving) return
-        val conn = connection.value ?: return
-        val selectedFiles = state.files.filter { !it.isDirectory && it.path in state.selectedPaths }
-        if (selectedFiles.isEmpty()) return
-        val uris = selectedFiles.map { file -> NetworkUri.build(conn, file.path).toString() }
-        val name = add.newPlaylistName.trim()
-        if (add.selectedTargetId == null && name.isEmpty()) {
-            stateInternal.update {
-                it.copy(addToPlaylist = it.addToPlaylist?.copy(nameError = true))
-            }
-            return
-        }
-        val targetId = add.selectedTargetId
-        stateInternal.update {
-            it.copy(addToPlaylist = it.addToPlaylist?.copy(isSaving = true, nameError = false))
-        }
-        viewModelScope.launch {
-            val result = runCatching {
-                if (targetId == null) {
-                    playlistRepository.create(name, uris) to uris.size
-                } else {
-                    targetId to playlistRepository.addVideos(targetId, uris)
-                }
-            }
-            result.fold(
-                onSuccess = { (_, added) ->
-                    stateInternal.update {
-                        it.copy(addToPlaylist = null, isSelectionMode = false, selectedPaths = emptySet())
-                    }
-                    val message = when {
-                        targetId == null -> systemService.getString(R.string.snapshot_created).format(added)
-                        added == 0 -> systemService.getString(R.string.already_in_playlist)
-                        else -> systemService.getString(R.string.snapshot_items_added).format(added)
-                    }
-                    systemService.showToast(message, Toast.LENGTH_SHORT)
-                },
-                onFailure = {
-                    stateInternal.update {
-                        it.copy(addToPlaylist = it.addToPlaylist?.copy(isSaving = false))
-                    }
-                    systemService.showToast(
-                        systemService.getString(R.string.browse_add_failed),
-                        Toast.LENGTH_SHORT,
-                    )
-                },
-            )
+            is NetworkBrowseAction.UpdateDialogName -> updateDialogName(action.name)
+            is NetworkBrowseAction.DismissDialog -> dismissDialog()
+            is NetworkBrowseAction.ConfirmRename -> confirmRename()
+            is NetworkBrowseAction.ConfirmNewFolder -> confirmNewFolder()
+            is NetworkBrowseAction.ConfirmDelete -> confirmDelete()
+            is NetworkBrowseAction.ConfirmMove -> confirmMove()
         }
     }
 
@@ -635,6 +551,610 @@ class NetworkBrowseViewModel(
         output.openImage(connectionId, folderPath, file.path)
     }
 
+    private fun setFilter(filter: NetworkBrowseFilter) {
+        stateInternal.update { state ->
+            val selected = if (!state.isSelectionMode) {
+                state.selectedPaths
+            } else {
+                val visiblePaths = filterNetworkFiles(state.files, filter).mapTo(mutableSetOf()) { it.path }
+                state.selectedPaths.filterTo(mutableSetOf()) { it in visiblePaths }
+            }
+            state.copy(filter = filter, selectedPaths = selected)
+        }
+    }
+
+    private fun toggleSelectionMode() {
+        if (stateInternal.value.dialog != null) return
+        stateInternal.update { state ->
+            if (state.isSelectionMode) {
+                state.copy(isSelectionMode = false, selectedPaths = emptySet())
+            } else {
+                state.copy(isSelectionMode = true, selectedPaths = emptySet())
+            }
+        }
+    }
+
+    private fun toggleFileSelection(file: NetworkFile) {
+        val state = stateInternal.value
+        if (!state.isSelectionMode) return
+        if (state.files.none { it.path == file.path }) return
+        stateInternal.update {
+            val updated = it.selectedPaths.toMutableSet()
+            if (!updated.add(file.path)) updated.remove(file.path)
+            it.copy(selectedPaths = updated)
+        }
+    }
+
+    private fun longPressFile(file: NetworkFile) {
+        val state = stateInternal.value
+        if (state.dialog != null) return
+        if (state.files.none { it.path == file.path }) return
+        stateInternal.update {
+            if (it.isSelectionMode) {
+                it.copy(selectedPaths = it.selectedPaths + file.path)
+            } else {
+                it.copy(isSelectionMode = true, selectedPaths = setOf(file.path))
+            }
+        }
+    }
+
+    /**
+     * Applies one drag gesture step relative to the selection snapshot taken at finger down.
+     * Unknown paths are ignored so a concurrent refresh cannot leave stale selections behind.
+     */
+    private fun dragSelect(
+        baseSelection: Set<String>,
+        rangePaths: List<String>,
+        select: Boolean,
+    ) {
+        val state = stateInternal.value
+        if (!state.isSelectionMode || state.dialog != null) return
+        val availablePaths = state.files.mapTo(mutableSetOf()) { it.path }
+        val validBase = baseSelection.filterTo(mutableSetOf()) { it in availablePaths }
+        val validRange = rangePaths.filter { it in availablePaths }
+        stateInternal.update {
+            if (!it.isSelectionMode) {
+                it
+            } else {
+                val selected = applyDragSelection(validBase, validRange, select)
+                it.copy(selectedPaths = selected)
+            }
+        }
+    }
+
+    private fun selectAllFiles() {
+        val state = stateInternal.value
+        if (!state.isSelectionMode) return
+        val visiblePaths = filterNetworkFiles(state.files, state.filter).mapTo(mutableSetOf()) { it.path }
+        stateInternal.update {
+            if (visiblePaths.isNotEmpty() && it.selectedPaths.containsAll(visiblePaths)) {
+                it.copy(selectedPaths = it.selectedPaths - visiblePaths)
+            } else {
+                it.copy(selectedPaths = it.selectedPaths + visiblePaths)
+            }
+        }
+    }
+
+    private fun exitSelectionMode() {
+        if (stateInternal.value.progress != null) return
+        stateInternal.update { it.copy(isSelectionMode = false, selectedPaths = emptySet()) }
+    }
+
+    private fun selectedFiles(state: NetworkBrowseUiState = stateInternal.value): List<NetworkFile> =
+        state.files.filter { it.path in state.selectedPaths }
+
+    private fun showNewFolder() {
+        if (stateInternal.value.dialog != null) return
+        stateInternal.update { it.copy(dialog = NetworkBrowseDialog.NewFolder(name = "")) }
+    }
+
+    private fun showRename() {
+        val state = stateInternal.value
+        val files = selectedFiles(state)
+        if (files.size != 1) return
+        stateInternal.update {
+            it.copy(dialog = NetworkBrowseDialog.Rename(file = files.single(), name = files.single().name))
+        }
+    }
+
+    private fun showDeleteConfirm() {
+        val state = stateInternal.value
+        val files = selectedFiles(state)
+        if (files.isEmpty()) return
+        stateInternal.update { it.copy(dialog = NetworkBrowseDialog.DeleteConfirm(files)) }
+    }
+
+    private fun showInfo(file: NetworkFile) {
+        if (stateInternal.value.dialog != null) return
+        if (stateInternal.value.files.none { it.path == file.path }) return
+        stateInternal.update { it.copy(dialog = NetworkBrowseDialog.Info(file)) }
+    }
+
+    private fun showMovePicker() {
+        val state = stateInternal.value
+        val conn = connection.value ?: return
+        val files = selectedFiles(state)
+        if (files.isEmpty()) return
+        val sourceDir = currentPath ?: return
+        stateInternal.update {
+            it.copy(
+                dialog = NetworkBrowseDialog.MovePicker(
+                    items = files,
+                    sourceDir = sourceDir,
+                    browsingPath = sourceDir,
+                    isLoading = true,
+                ),
+            )
+        }
+        loadMoveFolder(conn, files, sourceDir, sourceDir)
+    }
+
+    private fun openMoveFolder(folder: NetworkFile) {
+        val dialog = stateInternal.value.dialog as? NetworkBrowseDialog.MovePicker ?: return
+        if (dialog.isLoading) return
+        val conn = connection.value ?: return
+        stateInternal.update {
+            it.copy(
+                dialog = dialog.copy(
+                    browsingPath = folder.path,
+                    folders = emptyList(),
+                    isLoading = true,
+                    error = null,
+                    blockReason = null,
+                    conflictNames = emptyList(),
+                ),
+            )
+        }
+        loadMoveFolder(conn, dialog.items, dialog.sourceDir, folder.path)
+    }
+
+    private fun moveToParent() {
+        val dialog = stateInternal.value.dialog as? NetworkBrowseDialog.MovePicker ?: return
+        if (dialog.isLoading) return
+        val parent = parentOfPath(dialog.browsingPath, browseRoot) ?: return
+        val conn = connection.value ?: return
+        stateInternal.update {
+            it.copy(
+                dialog = dialog.copy(
+                    browsingPath = parent,
+                    folders = emptyList(),
+                    isLoading = true,
+                    error = null,
+                    blockReason = null,
+                    conflictNames = emptyList(),
+                ),
+            )
+        }
+        loadMoveFolder(conn, dialog.items, dialog.sourceDir, parent)
+    }
+
+    private fun setMoveConflictStrategy(strategy: MoveConflictStrategy) {
+        stateInternal.update { state ->
+            val dialog = state.dialog as? NetworkBrowseDialog.MovePicker ?: return@update state
+            if (dialog.isLoading) {
+                state
+            } else {
+                state.copy(dialog = dialog.copy(conflictStrategy = strategy))
+            }
+        }
+    }
+
+    private fun loadMoveFolder(
+        conn: NetworkConnection,
+        items: List<NetworkFile>,
+        sourceDir: String,
+        targetPath: String,
+    ) {
+        viewModelScope.launch {
+            val result = networkSessions.withClient(conn) { it.listFiles(targetPath) }
+            stateInternal.update { state ->
+                val dialog = state.dialog as? NetworkBrowseDialog.MovePicker ?: return@update state
+                if (dialog.items != items || dialog.browsingPath != targetPath) return@update state
+                result.fold(
+                    onSuccess = { entries ->
+                        val folders = entries.filter { it.isDirectory }.sortedWith(networkBrowseFileComparator)
+                        val blockReason = moveBlockReason(
+                            sourceDir = sourceDir,
+                            items = items,
+                            targetDir = targetPath,
+                        )
+                        val conflicts = if (blockReason == null) {
+                            conflictingMoveNames(items, entries.map { it.name })
+                        } else {
+                            emptyList()
+                        }
+                        state.copy(
+                            dialog = dialog.copy(
+                                folders = folders,
+                                isLoading = false,
+                                error = null,
+                                blockReason = blockReason,
+                                conflictNames = conflicts,
+                            ),
+                        )
+                    },
+                    onFailure = { error ->
+                        state.copy(
+                            dialog = dialog.copy(
+                                folders = emptyList(),
+                                isLoading = false,
+                                error = error.toUserMessage(),
+                                blockReason = null,
+                                conflictNames = emptyList(),
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    private fun updateDialogName(name: String) {
+        stateInternal.update { state ->
+            when (val dialog = state.dialog) {
+                is NetworkBrowseDialog.Rename -> if (!dialog.isSaving) {
+                    state.copy(dialog = dialog.copy(name = name, error = null, serverError = null))
+                } else {
+                    state
+                }
+
+                is NetworkBrowseDialog.NewFolder -> if (!dialog.isSaving) {
+                    state.copy(dialog = dialog.copy(name = name, error = null, serverError = null))
+                } else {
+                    state
+                }
+
+                else -> state
+            }
+        }
+    }
+
+    private fun dismissDialog() {
+        val dialog = stateInternal.value.dialog ?: return
+        val saving = (dialog as? NetworkBrowseDialog.Rename)?.isSaving == true ||
+            (dialog as? NetworkBrowseDialog.NewFolder)?.isSaving == true
+        if (saving) return
+        stateInternal.update { it.copy(dialog = null) }
+    }
+
+    private fun confirmRename() {
+        val state = stateInternal.value
+        val dialog = state.dialog as? NetworkBrowseDialog.Rename ?: return
+        if (dialog.isSaving) return
+        val conn = connection.value ?: return
+        val newName = dialog.name.trim()
+        if (newName == dialog.file.name) {
+            stateInternal.update { it.copy(dialog = null) }
+            return
+        }
+        val validation = validateItemName(newName, state.files.map { it.name }, currentName = dialog.file.name)
+        if (validation != null) {
+            stateInternal.update { it.copy(dialog = dialog.copy(error = validation)) }
+            return
+        }
+        val newPath = joinNetworkPath(currentPath.orEmpty(), newName)
+        stateInternal.update { it.copy(dialog = dialog.copy(isSaving = true, error = null, serverError = null)) }
+        viewModelScope.launch {
+            val result = runOperation {
+                networkSessions.withClient(conn) {
+                    it.renamePath(dialog.file.path, newPath, dialog.file.isDirectory)
+                }.getOrThrow()
+            }
+            result.fold(
+                onSuccess = {
+                    runOperation { syncAfterMove(conn, dialog.file.path, newPath, dialog.file.isDirectory) }
+                    applyRefresh(conn, fetchVisibleFiles(conn))
+                    stateInternal.update {
+                        it.copy(dialog = null, isSelectionMode = false, selectedPaths = emptySet())
+                    }
+                    toast(R.string.browse_rename_success, newName)
+                },
+                onFailure = { error ->
+                    val failure = classifyNetworkFileError(error)
+                    val isConflict = failure.kind == NetworkFileErrorKind.ALREADY_EXISTS
+                    stateInternal.update {
+                        val current = it.dialog as? NetworkBrowseDialog.Rename
+                        if (current != null && current.file == dialog.file) {
+                            it.copy(
+                                dialog = current.copy(
+                                    isSaving = false,
+                                    error = if (isConflict) NameValidationError.CONFLICT else current.error,
+                                    serverError = if (isConflict) null else failure.toUserMessage(),
+                                ),
+                            )
+                        } else {
+                            it
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    private fun confirmNewFolder() {
+        val state = stateInternal.value
+        val dialog = state.dialog as? NetworkBrowseDialog.NewFolder ?: return
+        if (dialog.isSaving) return
+        val conn = connection.value ?: return
+        val name = dialog.name.trim()
+        val validation = validateItemName(name, state.files.map { it.name })
+        if (validation != null) {
+            stateInternal.update { it.copy(dialog = dialog.copy(error = validation)) }
+            return
+        }
+        val newPath = joinNetworkPath(currentPath.orEmpty(), name)
+        stateInternal.update { it.copy(dialog = dialog.copy(isSaving = true, error = null, serverError = null)) }
+        viewModelScope.launch {
+            val result = runOperation {
+                networkSessions.withClient(conn) { it.createDirectory(newPath) }.getOrThrow()
+            }
+            result.fold(
+                onSuccess = {
+                    applyRefresh(conn, fetchVisibleFiles(conn))
+                    stateInternal.update { it.copy(dialog = null) }
+                    toast(R.string.browse_create_folder_success, name)
+                },
+                onFailure = { error ->
+                    val failure = classifyNetworkFileError(error)
+                    val isConflict = failure.kind == NetworkFileErrorKind.ALREADY_EXISTS
+                    stateInternal.update {
+                        val current = it.dialog as? NetworkBrowseDialog.NewFolder
+                        if (current != null) {
+                            it.copy(
+                                dialog = current.copy(
+                                    isSaving = false,
+                                    error = if (isConflict) NameValidationError.CONFLICT else current.error,
+                                    serverError = if (isConflict) null else failure.toUserMessage(),
+                                ),
+                            )
+                        } else {
+                            it
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    private fun confirmDelete() {
+        val state = stateInternal.value
+        val dialog = state.dialog as? NetworkBrowseDialog.DeleteConfirm ?: return
+        val conn = connection.value ?: return
+        val targets = dialog.files.sortedWith(networkBrowseFileComparator)
+        if (targets.isEmpty()) return
+        stateInternal.update {
+            it.copy(
+                dialog = null,
+                progress = NetworkBrowseProgress.Delete(completed = 0, total = targets.size),
+            )
+        }
+        viewModelScope.launch {
+            var succeeded = 0
+            val failedItems = mutableListOf<FailedOperationItem>()
+            targets.forEachIndexed { index, file ->
+                val result = runOperation {
+                    networkSessions.withClient(conn) { it.deletePath(file.path, file.isDirectory) }.getOrThrow()
+                }
+                if (result.isSuccess) {
+                    succeeded++
+                    runOperation { syncAfterDelete(conn, file) }
+                } else {
+                    val error = result.exceptionOrNull()
+                    if (error != null) {
+                        failedItems += FailedOperationItem(
+                            name = file.name,
+                            errorKind = classifyNetworkFileError(error).kind,
+                        )
+                    }
+                }
+                stateInternal.update {
+                    it.copy(progress = NetworkBrowseProgress.Delete(completed = index + 1, total = targets.size))
+                }
+            }
+            val refreshed = fetchVisibleFiles(conn)
+            stateInternal.update {
+                it.copy(
+                    progress = null,
+                    isSelectionMode = false,
+                    selectedPaths = emptySet(),
+                    dialog = if (failedItems.isEmpty()) {
+                        null
+                    } else {
+                        NetworkBrowseDialog.OperationReport(
+                            type = FileOperationType.DELETE,
+                            succeeded = succeeded,
+                            failedItems = failedItems,
+                        )
+                    },
+                )
+            }
+            applyRefresh(conn, refreshed)
+            if (failedItems.isEmpty()) {
+                toast(R.string.browse_delete_success, succeeded)
+            }
+        }
+    }
+
+    private fun confirmMove() {
+        val state = stateInternal.value
+        val dialog = state.dialog as? NetworkBrowseDialog.MovePicker ?: return
+        if (dialog.isLoading || dialog.blockReason != null) return
+        val conn = connection.value ?: return
+        val items = dialog.items.sortedWith(networkBrowseFileComparator)
+        val targetDir = dialog.browsingPath
+        val strategy = dialog.conflictStrategy
+        if (items.isEmpty()) return
+        stateInternal.update {
+            it.copy(
+                dialog = null,
+                progress = NetworkBrowseProgress.Move(completed = 0, total = items.size),
+            )
+        }
+        viewModelScope.launch {
+            val listing = runOperation { networkSessions.withClient(conn) { it.listFiles(targetDir) }.getOrThrow() }
+            val existing = listing.getOrNull()
+            if (existing == null) {
+                stateInternal.update { it.copy(progress = null) }
+                val error = listing.exceptionOrNull()
+                val message = if (error != null) {
+                    error.toUserMessage()
+                } else {
+                    systemService.getString(R.string.browse_error_unknown)
+                }
+                systemService.showToast(
+                    systemService.getString(R.string.browse_move_failed).format(message),
+                    Toast.LENGTH_SHORT,
+                )
+                return@launch
+            }
+            val existingNames = existing.mapTo(mutableSetOf()) { it.name }
+            val existingNamesLower = existing.mapTo(mutableSetOf()) { it.name.lowercase(Locale.ROOT) }
+            var succeeded = 0
+            var skipped = 0
+            val failedItems = mutableListOf<FailedOperationItem>()
+            items.forEachIndexed { index, file ->
+                val hasConflict = file.name.lowercase(Locale.ROOT) in existingNamesLower
+                if (hasConflict && strategy == MoveConflictStrategy.SKIP) {
+                    skipped++
+                } else {
+                    val destinationName = if (hasConflict) {
+                        uniqueConflictName(file.name, existingNames, file.isDirectory)
+                    } else {
+                        file.name
+                    }
+                    val destination = joinNetworkPath(targetDir, destinationName)
+                    val result = runOperation {
+                        networkSessions.withClient(conn) {
+                            it.renamePath(file.path, destination, file.isDirectory)
+                        }.getOrThrow()
+                    }
+                    if (result.isSuccess) {
+                        succeeded++
+                        existingNames += destinationName
+                        existingNamesLower += destinationName.lowercase(Locale.ROOT)
+                        runOperation { syncAfterMove(conn, file.path, destination, file.isDirectory) }
+                    } else {
+                        val error = result.exceptionOrNull()
+                        if (error != null) {
+                            failedItems += FailedOperationItem(
+                                name = file.name,
+                                errorKind = classifyNetworkFileError(error).kind,
+                            )
+                        }
+                    }
+                }
+                stateInternal.update {
+                    it.copy(progress = NetworkBrowseProgress.Move(completed = index + 1, total = items.size))
+                }
+            }
+            val refreshed = fetchVisibleFiles(conn)
+            stateInternal.update {
+                it.copy(
+                    progress = null,
+                    isSelectionMode = false,
+                    selectedPaths = emptySet(),
+                    dialog = if (failedItems.isEmpty()) {
+                        null
+                    } else {
+                        NetworkBrowseDialog.OperationReport(
+                            type = FileOperationType.MOVE,
+                            succeeded = succeeded,
+                            skipped = skipped,
+                            failedItems = failedItems,
+                        )
+                    },
+                )
+            }
+            applyRefresh(conn, refreshed)
+            when {
+                failedItems.isNotEmpty() -> Unit
+                skipped > 0 -> toast(R.string.browse_move_success_skipped, succeeded, skipped)
+                else -> toast(R.string.browse_move_success, succeeded)
+            }
+        }
+    }
+
+    private suspend fun <T> runOperation(block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Throwable) {
+            Result.failure(error)
+        }
+
+    /** Keeps playlists and image caches consistent after a NAS file/folder deletion. */
+    private suspend fun syncAfterDelete(conn: NetworkConnection, file: NetworkFile) {
+        val uri = NetworkUri.build(conn, file.path)
+        if (file.isDirectory) {
+            runCatching { playlistRepository.removeItemsUnderUriBase(uri.toString().substringBefore('?')) }
+            imageRepository.invalidate(uri)
+            imageLoader.memoryCache?.clear()
+            imageLoader.diskCache?.clear()
+        } else {
+            runCatching { playlistRepository.removeVideoEverywhere(uri.toString()) }
+            imageRepository.invalidate(uri)
+            imageLoader.memoryCache?.clear()
+            imageLoader.diskCache?.remove(uri.toString())
+            imageLoader.diskCache?.remove(NetworkVideoPoster.requestUri(uri.toString()).toString())
+        }
+    }
+
+    /** Rewrites playlist URIs/sources and drops stale thumbnails after a rename or move. */
+    private suspend fun syncAfterMove(
+        conn: NetworkConnection,
+        oldPath: String,
+        newPath: String,
+        isDirectory: Boolean,
+    ) {
+        val oldUri = NetworkUri.build(conn, oldPath)
+        val newUri = NetworkUri.build(conn, newPath)
+        val oldBase = oldUri.toString().substringBefore('?')
+        val newBase = newUri.toString().substringBefore('?')
+        runCatching { playlistRepository.rewriteUriBase(oldBase, newBase) }
+        imageRepository.invalidate(oldUri)
+        imageRepository.invalidate(newUri)
+        imageLoader.memoryCache?.clear()
+        if (isDirectory) {
+            imageLoader.diskCache?.clear()
+        } else {
+            imageLoader.diskCache?.remove(oldUri.toString())
+            imageLoader.diskCache?.remove(NetworkVideoPoster.requestUri(oldUri.toString()).toString())
+        }
+    }
+
+    private fun Throwable.toUserMessage(): String =
+        classifyNetworkFileError(this).toUserMessage()
+
+    private fun NetworkFileFailure.toUserMessage(): String = when (kind) {
+        NetworkFileErrorKind.UNKNOWN -> detail?.takeIf { it.isNotBlank() }
+            ?: systemService.getString(R.string.browse_error_unknown)
+
+        else -> systemService.getString(kind.messageRes)
+    }
+
+    private fun Throwable.toNetworkBrowseError(): NetworkBrowseError {
+        val mismatch = generateSequence(this) { it.cause }
+            .filterIsInstance<HostKeyMismatch>()
+            .firstOrNull()
+        return NetworkBrowseError(
+            message = toUserMessage(),
+            hostKeyMismatch = mismatch?.let {
+                NetworkBrowseHostKeyMismatch(
+                    trustedFingerprint = it.expectedFingerprint,
+                    presentedFingerprint = it.presentedFingerprint,
+                )
+            },
+        )
+    }
+
+    private fun toast(@StringRes messageRes: Int, vararg args: Any) {
+        val text = systemService.getString(messageRes).let { template ->
+            if (args.isEmpty()) template else template.format(*args)
+        }
+        systemService.showToast(text, Toast.LENGTH_SHORT)
+    }
+
     override fun onCleared() {
         // The pooled client stays connected for the other screens (and playback) sharing it;
         // the pool evicts it under LRU pressure or when the player service shuts down.
@@ -647,46 +1167,35 @@ sealed interface NetworkBrowseAction {
 
     data object Retry : NetworkBrowseAction
     data class PlayVideo(val file: NetworkFile) : NetworkBrowseAction
-    data object PlayAll : NetworkBrowseAction
     data class SetFilter(val filter: NetworkBrowseFilter) : NetworkBrowseAction
     data class OpenImage(val file: NetworkFile) : NetworkBrowseAction
 
     data object ToggleSelectionMode : NetworkBrowseAction
     data class ToggleFileSelection(val file: NetworkFile) : NetworkBrowseAction
+    data class LongPressFile(val file: NetworkFile) : NetworkBrowseAction
+    data class DragSelect(
+        val baseSelection: Set<String>,
+        val rangePaths: List<String>,
+        val select: Boolean,
+    ) : NetworkBrowseAction
+
     data object SelectAllFiles : NetworkBrowseAction
     data object ClearSelection : NetworkBrowseAction
     data object ExitSelectionMode : NetworkBrowseAction
-    data object ShowAddToPlaylist : NetworkBrowseAction
-    data object DismissAddToPlaylist : NetworkBrowseAction
 
-    /** Null playlistId means create a new playlist from the selected files. */
-    data class SelectAddTarget(val playlistId: Long?) : NetworkBrowseAction
-    data class UpdateNewPlaylistName(val name: String) : NetworkBrowseAction
-    data object ConfirmAddToPlaylist : NetworkBrowseAction
+    data object ShowNewFolder : NetworkBrowseAction
+    data object ShowRename : NetworkBrowseAction
+    data object ShowDeleteConfirm : NetworkBrowseAction
+    data object ShowMovePicker : NetworkBrowseAction
+    data class OpenMoveFolder(val folder: NetworkFile) : NetworkBrowseAction
+    data object MoveToParent : NetworkBrowseAction
+    data class SetMoveConflictStrategy(val strategy: MoveConflictStrategy) : NetworkBrowseAction
+    data class ShowInfo(val file: NetworkFile) : NetworkBrowseAction
 
-    data object ShowSnapshotDialog : NetworkBrowseAction
-    data object DismissSnapshotDialog : NetworkBrowseAction
-    data object ToggleSubfolders : NetworkBrowseAction
-
-    /** Null playlistId means the videos go into a playlist that is still to be created. */
-    data class SelectSnapshotTarget(val playlistId: Long?) : NetworkBrowseAction
-    data class CreateSnapshot(val name: String, val recursive: Boolean) : NetworkBrowseAction
-}
-
-/** Rows written per database transaction while a snapshot is being scanned. */
-private const val SNAPSHOT_BATCH_SIZE = 500
-
-private fun Throwable.toNetworkBrowseError(): NetworkBrowseError {
-    val mismatch = generateSequence(this) { it.cause }
-        .filterIsInstance<HostKeyMismatch>()
-        .firstOrNull()
-    return NetworkBrowseError(
-        message = message,
-        hostKeyMismatch = mismatch?.let {
-            NetworkBrowseHostKeyMismatch(
-                trustedFingerprint = it.expectedFingerprint,
-                presentedFingerprint = it.presentedFingerprint,
-            )
-        },
-    )
+    data class UpdateDialogName(val name: String) : NetworkBrowseAction
+    data object DismissDialog : NetworkBrowseAction
+    data object ConfirmRename : NetworkBrowseAction
+    data object ConfirmNewFolder : NetworkBrowseAction
+    data object ConfirmDelete : NetworkBrowseAction
+    data object ConfirmMove : NetworkBrowseAction
 }

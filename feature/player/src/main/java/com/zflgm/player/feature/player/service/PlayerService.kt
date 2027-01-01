@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ExoPlayer.PreloadConfiguration
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -122,6 +123,7 @@ class PlayerService : MediaSessionService() {
 
     private var isMediaItemReady = false
     private var pendingAudioSelection: Pair<String, Uri>? = null
+    private var seekParametersBeforeScrubbing: SeekParameters? = null
 
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var currentVolumeGain: Int = 0
@@ -611,7 +613,27 @@ class PlayerService : MediaSessionService() {
 
                 CustomCommands.SET_IS_SCRUBBING_MODE_ENABLED -> {
                     val enabled = args.getBoolean(CustomCommands.IS_SCRUBBING_MODE_ENABLED_KEY)
-                    mediaSession?.player?.setIsScrubbingModeEnabled(enabled)
+                    val player = mediaSession?.player as? ExoPlayer
+                    if (player != null) {
+                        if (enabled) {
+                            // Scrubbing/seek preview jumps to the closest keyframe so the frame
+                            // appears as soon as the first 256 KiB arrives instead of decoding the
+                            // whole GOP up to the exact target (LocalViewer does the same).
+                            if (seekParametersBeforeScrubbing == null) {
+                                seekParametersBeforeScrubbing = player.seekParameters
+                            }
+                            player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                            player.setIsScrubbingModeEnabled(true)
+                        } else {
+                            player.setIsScrubbingModeEnabled(false)
+                            // Restore whatever the player used before scrubbing rather than
+                            // clobbering a custom tolerance with SeekParameters.DEFAULT.
+                            seekParametersBeforeScrubbing?.let {
+                                player.setSeekParameters(it)
+                                seekParametersBeforeScrubbing = null
+                            }
+                        }
+                    }
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)
                 }
 
@@ -784,8 +806,9 @@ class PlayerService : MediaSessionService() {
                     LoopMode.ALL -> Player.REPEAT_MODE_ALL
                 }
                 // The portrait feed switches items on a swipe: let the player prepare the next
-                // playlist item once the current one stops loading. Its bytes land in the same
-                // disk cache as playback, and Media3 never competes with an active load.
+                // playlist item once the current one stops loading. For SMB this opens the next
+                // item's sliding window and warms its first blocks; FTP/SFTP/WebDAV land in the
+                // disk cache. Media3 never competes with an active load.
                 it.preloadConfiguration = PreloadConfiguration(PRELOAD_NEXT_ITEM_US)
             }
 
@@ -1144,13 +1167,16 @@ private const val MINIMUM_LOADABLE_RETRY_COUNT = 5
 
 // Buffering bounds: heap is capped in bytes so high-bitrate remuxes cannot balloon memory, while
 // the time caps keep enough runway for Wi-Fi jitter without a slow start. Two minutes of runway
-// lets a slow NAS stay ahead of playback through a long stall, and everything buffered lands in
-// the disk cache, so a seek back inside that window is served locally.
+// lets a slow NAS stay ahead of playback through a long stall. SMB seeks inside the sliding
+// window's RAM blocks are served locally without touching the network (other protocols keep the
+// disk cache). LocalViewer uses 200 ms to resume after a network seek and 1500 ms after a
+// rebuffer; the same thresholds apply here because the SMB video window now delivers the first
+// bytes in a few round trips instead of rebuilding a stream pipeline per seek.
 private const val PLAYBACK_TARGET_BUFFER_BYTES = 128 * 1024 * 1024
 private const val PLAYBACK_MIN_BUFFER_MS = 25_000
 private const val PLAYBACK_MAX_BUFFER_MS = 120_000
-private const val PLAYBACK_BUFFER_FOR_PLAYBACK_MS = 2_500
-private const val PLAYBACK_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 5_000
+private const val PLAYBACK_BUFFER_FOR_PLAYBACK_MS = 200
+private const val PLAYBACK_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 1_500
 private const val PRELOAD_NEXT_ITEM_US = 3_000_000L
 
 @get:UnstableApi

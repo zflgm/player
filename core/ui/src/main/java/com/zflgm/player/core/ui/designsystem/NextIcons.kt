@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
@@ -121,6 +122,7 @@ object NextIcons {
     val FileOpen = Icons.Outlined.FileOpen
     val Focus = Icons.Outlined.CenterFocusStrong
     val Folder = Icons.Outlined.Folder
+    val NewFolder = Icons.Outlined.CreateNewFolder
     val FolderOff = Icons.Outlined.FolderOff
     val Font = Icons.Outlined.FontDownload
     val FontSize = Icons.Outlined.FormatSize

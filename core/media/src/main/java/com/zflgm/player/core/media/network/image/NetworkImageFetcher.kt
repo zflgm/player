@@ -27,23 +27,56 @@ fun isNetworkImageUri(uri: Uri): Boolean =
     NetworkUri.isNetworkUri(uri) && isNetworkImageFile(uri.pathSegments.lastOrNull().orEmpty())
 
 /**
+ * What the caller is going to draw, and therefore how the remote image should be prepared.
+ *
+ * Grid tiles, covers and dialog previews only need a small compressed JPEG, so they keep using the
+ * 512/1024/2048 buckets. The full-screen reader asks for screen-sized pixels (well above
+ * [MAX_THUMBNAIL_REQUEST_EDGE]) and gets the untouched original bytes instead: downscaling a 13 MB
+ * photo to a 1024 px JPEG and then stretching it across a 3048 px tablet display is what made the
+ * reader look blurry. Keeping the original bytes lets Coil sample and orient the image at the
+ * requested display size without a lossy recompression pass.
+ */
+internal sealed interface NetworkImageFetchSpec {
+    data class Thumbnail(val edgePx: Int) : NetworkImageFetchSpec
+
+    data object Original : NetworkImageFetchSpec
+
+    companion object {
+        fun forRequestedEdge(requestedEdgePx: Int): NetworkImageFetchSpec = when {
+            requestedEdgePx > MAX_THUMBNAIL_REQUEST_EDGE -> Original
+            requestedEdgePx <= 0 -> Thumbnail(DEFAULT_THUMBNAIL_EDGE)
+            requestedEdgePx <= 640 -> Thumbnail(512)
+            requestedEdgePx <= 1280 -> Thumbnail(1024)
+            else -> Thumbnail(2048)
+        }
+    }
+}
+
+/** Requests above this edge are reader-sized and keep original quality. */
+internal const val MAX_THUMBNAIL_REQUEST_EDGE = 2048
+
+/** Unknown/unbounded requests keep the old conservative thumbnail size. */
+private const val DEFAULT_THUMBNAIL_EDGE = 1024
+
+/**
  * Coil fetcher for images opened through the player's own network stack (`smb://`, `ftp://`,
  * `sftp://`, `webdav://`, `webdavs://`).
  *
- * The actual SMB read and downscale happen in [NetworkImageRepository], which stores a small
- * disk-backed JPEG per resolution bucket. Coil only ever decodes that local file, so repeated
- * entries paint immediately from disk and remote failures never sit inside Coil's fetch queue.
+ * The actual SMB read happens in [NetworkImageRepository], which stores either a small disk-backed
+ * JPEG per thumbnail bucket or the original bytes for full-screen viewing. Coil only ever decodes
+ * that local file, so repeated entries paint immediately from disk and remote failures never sit
+ * inside Coil's fetch queue.
  */
 class NetworkImageFetcher internal constructor(
     private val request: Uri,
-    private val edgePx: Int,
+    private val spec: NetworkImageFetchSpec,
     private val repository: NetworkImageRepository,
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
         if (!isNetworkImageUri(request)) return null
 
-        val file = repository.cachedOrFetch(request, edgePx)
+        val file = repository.cachedOrFetch(request, spec)
         val source = file.source().buffer()
         return try {
             SourceFetchResult(
@@ -68,24 +101,15 @@ class NetworkImageFetcher internal constructor(
             // must accept coil3.Uri; registering Factory<android.net.Uri> silently matches nothing.
             val uri = data.toAndroidUri()
             if (!isNetworkImageUri(uri)) return null
-            return NetworkImageFetcher(uri, resolutionBucket(options), repository)
-        }
-    }
-
-    internal companion object {
-        fun resolutionBucket(options: Options): Int {
             val requested = maxOf(
                 options.size.width.pxOrElse { 0 },
                 options.size.height.pxOrElse { 0 },
             )
-            val normalized = if (requested <= 0 || requested > MAX_REASONABLE_EDGE) 1024 else requested
-            return when {
-                normalized <= 640 -> 512
-                normalized <= 1280 -> 1024
-                else -> 2048
-            }
+            return NetworkImageFetcher(
+                request = uri,
+                spec = NetworkImageFetchSpec.forRequestedEdge(requested),
+                repository = repository,
+            )
         }
-
-        const val MAX_REASONABLE_EDGE = 4096
     }
 }

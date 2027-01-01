@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.schmizz.sshj.SSHClient
+import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.OpenMode
 import net.schmizz.sshj.sftp.SFTPClient
 
@@ -35,6 +36,9 @@ class SftpClient(
         .trim()
         .trim('/')
         .let { path -> if (path.isEmpty()) "/" else "/$path" }
+
+    private val normalizedRootPath: String
+        get() = normalizeRemotePath(rootPath).ifEmpty { "/" }
 
     override suspend fun connect(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
@@ -102,6 +106,69 @@ class SftpClient(
             runCatching {
                 val client = sftpClient ?: error("Not connected")
                 client.rm(path)
+            }
+        }
+    }
+
+    override suspend fun deletePath(path: String, isDirectory: Boolean): Result<Unit> = browseLock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = sftpClient ?: error("Not connected")
+                val clean = normalizeRemotePath(path).ifEmpty { "/" }
+                check(clean != "/" && clean != normalizedRootPath) { "Refusing to delete the connection root" }
+                deleteRecursively(client, clean, isDirectory, depth = 0)
+            }
+        }
+    }
+
+    private fun deleteRecursively(client: SFTPClient, path: String, isDirectory: Boolean, depth: Int) {
+        check(depth <= MAX_DELETE_DEPTH) { "Folder nesting is too deep to delete safely" }
+        if (!isDirectory) {
+            client.rm(path)
+            return
+        }
+        val children = client.ls(path)
+        children.forEach { child ->
+            if (child.name == "." || child.name == "..") return@forEach
+            val childPath = "${path.trimEnd('/')}/${child.name}"
+            // lstat does not follow symlinks, so a linked folder is removed as a link, not walked.
+            val isRealDirectory = client.lstat(childPath).type == FileMode.Type.DIRECTORY
+            deleteRecursively(client, childPath, isRealDirectory, depth + 1)
+        }
+        client.rmdir(path)
+    }
+
+    override suspend fun createDirectory(path: String): Result<Unit> = browseLock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = sftpClient ?: error("Not connected")
+                val clean = normalizeRemotePath(path)
+                check(clean.isNotEmpty() && clean != "/" && clean != normalizedRootPath) {
+                    "Refusing to create the connection root"
+                }
+                client.mkdir(clean)
+            }
+        }
+    }
+
+    override suspend fun renamePath(
+        sourcePath: String,
+        destinationPath: String,
+        isDirectory: Boolean,
+    ): Result<Unit> = browseLock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = sftpClient ?: error("Not connected")
+                val source = normalizeRemotePath(sourcePath)
+                val destination = normalizeRemotePath(destinationPath)
+                check(source.isNotEmpty() && source != "/" && source != normalizedRootPath) {
+                    "Refusing to move the connection root"
+                }
+                check(destination.isNotEmpty() && destination != "/" && destination != normalizedRootPath) {
+                    "Invalid move destination"
+                }
+                check(client.statExistence(destination) == null) { "Destination already exists" }
+                client.rename(source, destination)
             }
         }
     }
@@ -178,5 +245,6 @@ class SftpClient(
         const val CONNECT_TIMEOUT_MILLIS = 15_000
         const val SOCKET_TIMEOUT_MILLIS = 120_000
         const val MILLIS_PER_SECOND = 1_000L
+        const val MAX_DELETE_DEPTH = 64
     }
 }

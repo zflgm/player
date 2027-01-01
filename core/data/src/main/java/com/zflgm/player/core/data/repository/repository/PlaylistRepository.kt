@@ -54,6 +54,12 @@ interface PlaylistRepository {
      */
     suspend fun removeVideoEverywhere(videoUri: String)
 
+    /** Drops every item whose URI is [uriBase] or lives below it (folder deletion on the NAS). */
+    suspend fun removeItemsUnderUriBase(uriBase: String) {}
+
+    /** Rewrites playlist rows and linked folder sources after a rename/move on the NAS. */
+    suspend fun rewriteUriBase(oldBase: String, newBase: String) {}
+
     /** Rewrites `position`; allowed for local playlists and network snapshots, not for linked M3U lists. */
     suspend fun replaceOrder(playlistId: Long, orderedUris: List<String>)
 

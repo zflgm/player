@@ -49,6 +49,9 @@ object NetworkUri {
 
     fun isNetworkUri(uri: Uri): Boolean = uri.scheme?.lowercase() in schemes
 
+    /** True only for SMB, the protocol with a dedicated random-access video window. */
+    fun isSmbUri(uri: Uri): Boolean = uri.scheme?.lowercase() == SCHEME_SMB
+
     fun schemeOf(connection: NetworkConnection): String = when (connection.protocol) {
         NetworkProtocol.SMB -> SCHEME_SMB
         NetworkProtocol.FTP -> SCHEME_FTP

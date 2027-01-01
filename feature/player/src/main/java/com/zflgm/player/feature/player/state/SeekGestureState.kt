@@ -50,28 +50,38 @@ class SeekGestureState(
         private set
 
     private var seekStartX = 0f
+    private var lastSeekTargetMs: Long? = null
+    private var lastRawDragTargetMs: Long? = null
 
     fun onSeek(value: Long) {
         if (!isSeeking) {
             isSeeking = true
             seekStartPosition = player.currentPosition
+            lastSeekTargetMs = previewSeekTarget(player.currentPosition)
             player.setIsScrubbingModeEnabled(true)
         }
 
-        seekAmount = (value - seekStartPosition!!).coerceIn(
-            minimumValue = 0 - seekStartPosition!!,
-            maximumValue = player.duration - seekStartPosition!!,
+        val start = seekStartPosition ?: return
+        val target = previewSeekTarget(value)
+        seekAmount = (target - start).coerceIn(
+            minimumValue = -start,
+            maximumValue = (player.duration.takeIf { it != C.TIME_UNSET } ?: target).coerceAtLeast(target) - start,
         )
 
-        if (value > player.currentPosition) {
-            player.seekTo(value.coerceAtMost(player.duration))
-        } else {
-            player.seekTo(value.coerceAtLeast(0L))
-        }
+        if (target == lastSeekTargetMs) return
+        lastSeekTargetMs = target
+        player.seekTo(target)
     }
 
-    fun onSeekEnd() {
-        reset()
+    fun onSeekEnd(finalPositionMs: Long? = null) {
+        val fallback = lastRawDragTargetMs ?: lastSeekTargetMs ?: player.currentPosition
+        val target = commitSeekTarget(finalPositionMs ?: fallback)
+        if (isSeeking) {
+            reset()
+        }
+        // Issued after setIsScrubbingModeEnabled(false), so the player restores the pre-scrub
+        // SeekParameters first and this final seek lands on the exact frame, not a keyframe.
+        player.seekTo(target)
     }
 
     fun onDragStart(offset: Offset) {
@@ -83,30 +93,40 @@ class SeekGestureState(
         isSeeking = true
         seekStartX = offset.x
         seekStartPosition = player.currentPosition
+        lastSeekTargetMs = previewSeekTarget(player.currentPosition)
+        lastRawDragTargetMs = commitSeekTarget(player.currentPosition)
 
         player.setIsScrubbingModeEnabled(true)
     }
 
     @OptIn(UnstableApi::class)
     fun onDrag(change: PointerInputChange, dragAmount: Float) {
-        if (seekStartPosition == null) return
+        val start = seekStartPosition ?: return
         if (player.duration == C.TIME_UNSET) return
         if (!player.isCurrentMediaItemSeekable) return
-        if (player.currentPosition <= 0L && dragAmount < 0) return
-        if (player.currentPosition >= player.duration && dragAmount > 0) return
         if (change.isConsumed) return
 
-        val newPosition = seekStartPosition!! + ((change.position.x - seekStartX) * (sensitivity * 100)).toInt()
-        seekAmount = (newPosition - seekStartPosition!!).coerceIn(
-            minimumValue = 0 - seekStartPosition!!,
-            maximumValue = player.duration - seekStartPosition!!,
+        val rawPosition = start + ((change.position.x - seekStartX) * (sensitivity * 100)).toInt()
+        val commitPosition = commitSeekTarget(rawPosition)
+        val previewPosition = previewSeekTarget(rawPosition)
+        lastRawDragTargetMs = commitPosition
+        seekAmount = (previewPosition - start).coerceIn(
+            minimumValue = -start,
+            maximumValue = player.duration.coerceAtLeast(start) - start,
         )
 
-        player.seekTo(newPosition.coerceIn(0L, player.duration))
+        if (previewPosition == lastSeekTargetMs) return
+        lastSeekTargetMs = previewPosition
+        player.seekTo(previewPosition)
     }
 
     fun onDragEnd() {
+        if (!isSeeking) return
+        val target = commitSeekTarget(lastRawDragTargetMs ?: lastSeekTargetMs ?: player.currentPosition)
         reset()
+        // Same finalization as the seekbar: restore SeekParameters/leave scrubbing first,
+        // then seek exactly to the position the drag previewed.
+        player.seekTo(target)
     }
 
     private fun reset() {
@@ -116,6 +136,21 @@ class SeekGestureState(
         seekAmount = null
 
         seekStartX = 0f
+        lastSeekTargetMs = null
+        lastRawDragTargetMs = null
+    }
+
+    private fun previewSeekTarget(positionMs: Long): Long {
+        val duration = player.duration
+        if (duration == C.TIME_UNSET) return positionMs.coerceAtLeast(0L)
+        val max = (duration.coerceAtLeast(1L) - 1L).coerceAtLeast(0L)
+        return positionMs.coerceIn(0L, max)
+    }
+
+    private fun commitSeekTarget(positionMs: Long): Long {
+        val duration = player.duration
+        if (duration == C.TIME_UNSET) return positionMs.coerceAtLeast(0L)
+        return positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
     }
 }
 

@@ -119,6 +119,14 @@ class LocalPlaylistRepository(
         playlistDao.deleteItemEverywhere(videoUri)
     }
 
+    override suspend fun removeItemsUnderUriBase(uriBase: String) {
+        playlistDao.deleteItemsUnderUriBase(uriBase)
+    }
+
+    override suspend fun rewriteUriBase(oldBase: String, newBase: String) {
+        playlistDao.rewriteUriBase(oldBase, newBase)
+    }
+
     override suspend fun replaceOrder(playlistId: Long, orderedUris: List<String>) {
         playlistDao.requireReorderablePlaylist(playlistId)
         playlistDao.replaceOrder(playlistId, orderedUris)

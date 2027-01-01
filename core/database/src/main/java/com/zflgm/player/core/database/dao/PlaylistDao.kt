@@ -101,6 +101,63 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_item WHERE uri = :uri")
     suspend fun deleteItemEverywhere(uri: String)
 
+    /**
+     * Drops every playlist row whose URI lives at [pathBase] or below it. Used after deleting a
+     * folder so all photos/videos inside it disappear from playlists without rescanning the NAS.
+     * [pathBase] is the query-less media URI (e.g. `smb://host/share/Folder`).
+     */
+    @Query(
+        """
+        DELETE FROM playlist_item
+        WHERE uri = :pathBase
+           OR substr(uri, 1, length(:pathBase) + 1) = :pathBase || '/'
+           OR substr(uri, 1, length(:pathBase) + 1) = :pathBase || '?'
+        """,
+    )
+    suspend fun deleteItemsUnderUriBase(pathBase: String)
+
+    @Query(
+        """
+        UPDATE playlist_item
+        SET uri = :newBase || substr(uri, length(:oldBase) + 1)
+        WHERE uri = :oldBase
+           OR substr(uri, 1, length(:oldBase) + 1) = :oldBase || '/'
+           OR substr(uri, 1, length(:oldBase) + 1) = :oldBase || '?'
+        """,
+    )
+    suspend fun rewriteItemUriBase(oldBase: String, newBase: String)
+
+    @Query(
+        """
+        UPDATE playlist
+        SET source = :newBase || substr(source, length(:oldBase) + 1)
+        WHERE source = :oldBase
+           OR substr(source, 1, length(:oldBase) + 1) = :oldBase || '/'
+           OR substr(source, 1, length(:oldBase) + 1) = :oldBase || '?'
+        """,
+    )
+    suspend fun rewritePlaylistSourceBase(oldBase: String, newBase: String)
+
+    @Query(
+        """
+        UPDATE playlist_source
+        SET source = :newBase || substr(source, length(:oldBase) + 1)
+        WHERE source = :oldBase
+           OR substr(source, 1, length(:oldBase) + 1) = :oldBase || '/'
+           OR substr(source, 1, length(:oldBase) + 1) = :oldBase || '?'
+        """,
+    )
+    suspend fun rewriteLinkedSourceBase(oldBase: String, newBase: String)
+
+    /** Keeps playlist rows and linked folder sources pointing at a renamed/moved path. */
+    @Transaction
+    suspend fun rewriteUriBase(oldBase: String, newBase: String) {
+        if (oldBase == newBase) return
+        rewriteItemUriBase(oldBase, newBase)
+        rewritePlaylistSourceBase(oldBase, newBase)
+        rewriteLinkedSourceBase(oldBase, newBase)
+    }
+
     @Query(
         """
         UPDATE playlist

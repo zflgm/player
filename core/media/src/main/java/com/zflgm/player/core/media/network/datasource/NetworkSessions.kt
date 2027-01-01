@@ -6,13 +6,18 @@ import com.zflgm.player.core.media.network.NetworkClient
 import com.zflgm.player.core.media.network.NetworkClientFactory
 import com.zflgm.player.core.media.network.NetworkConnectionResolver
 import com.zflgm.player.core.media.network.NetworkUri
+import com.zflgm.player.core.media.network.RandomAccessNetworkClient
+import com.zflgm.player.core.media.network.RandomAccessReader
 import com.zflgm.player.core.model.NetworkConnection
+import com.zflgm.player.core.model.NetworkProtocol
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Single
 
 /** A connected client and the path to read on it. */
@@ -21,6 +26,13 @@ class NetworkTarget(
     val filePath: String,
     /** Stable protocol/host/port key used for per-host operation budgets. */
     val hostKey: String,
+)
+
+/** Dedicated SMB connection/handle for the active video's sliding window. */
+class NetworkVideoChannel(
+    val uri: Uri,
+    val client: NetworkClient,
+    val reader: RandomAccessReader,
 )
 
 /**
@@ -123,6 +135,45 @@ class NetworkSessions(
         priority: NetworkOperationPriority = NetworkOperationPriority.FOREGROUND,
     ): NetworkClient = withOperation(hostKeyOf(connection), priority) {
         mutex.withLock { clientFor(connection) }
+    }
+
+    /**
+     * Opens a dedicated video client outside the browse/thumbnail pool and returns one random-access
+     * handle for [uri]. SMB is the first protocol with this lane; other protocols return `null` so
+     * the player keeps using the existing stream path. The caller owns the returned channel and must
+     * eventually close its reader and disconnect its client.
+     */
+    suspend fun openVideoChannel(uri: Uri): NetworkVideoChannel? {
+        val resolved = resolve(uri)
+        if (resolved.connection.protocol != NetworkProtocol.SMB) return null
+        val hostKey = hostKeyOf(resolved.connection)
+        return withOperation(hostKey, NetworkOperationPriority.FOREGROUND) {
+            val client = clientFactory.create(resolved.connection)
+            try {
+                client.connectForVideo().getOrThrow()
+                val randomClient = client as? RandomAccessNetworkClient
+                if (randomClient == null) {
+                    disconnectQuietly(client)
+                    return@withOperation null
+                }
+                val reader = randomClient.openRandomAccess(resolved.filePath)
+                NetworkVideoChannel(uri, client, reader)
+            } catch (e: Throwable) {
+                Logger.logError(
+                    "VideoWindow",
+                    "Failed to open video channel for ${uri.lastPathSegment}: ${e.message}",
+                )
+                disconnectQuietly(client)
+                throw e
+            }
+        }
+    }
+
+    /** Cleans up a failed/cancelled channel open even when the caller's coroutine is cancelling. */
+    private suspend fun disconnectQuietly(client: NetworkClient) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            runCatching { client.disconnect() }
+        }
     }
 
     /**

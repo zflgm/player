@@ -64,7 +64,7 @@ class PlayerSeekbarTest {
                         duration = 1_000f,
                         chapters = chapters,
                         onSeek = { position = it },
-                        onSeekFinished = {},
+                        onSeekFinished = { _ -> },
                     )
                 }
             }
@@ -118,8 +118,9 @@ class PlayerSeekbarTest {
 
     @Test
     fun holdingTheTrackPreviewsAndReleaseCommitsOnce() {
-        val sought = mutableListOf<Float>()
+        val previewRequests = mutableListOf<Float>()
         val previews = mutableListOf<Float?>()
+        var committed: Float? = null
         var finished = 0
         var position by mutableFloatStateOf(100f)
         composeRule.setContent {
@@ -128,8 +129,8 @@ class PlayerSeekbarTest {
                     position = position,
                     duration = 1_000f,
                     chapters = emptyList(),
-                    onSeek = { sought += it; position = it },
-                    onSeekFinished = { finished++ },
+                    onSeek = { previewRequests += it; position = it },
+                    onSeekFinished = { committed = it; finished++ },
                     onScrubbing = { previews += it },
                 )
             }
@@ -141,22 +142,59 @@ class PlayerSeekbarTest {
             moveTo(Offset(width * 0.6f, centerY))
         }
         composeRule.runOnIdle {
-            assertEquals(emptyList<Float>(), sought)
             assertEquals(0, finished)
-            assertEquals(100f, position)
+            assertEquals(1, previewRequests.size)
             val previewed = previews.mapNotNull { it }
-            assertTrue(previewed.isNotEmpty())
-            assertTrue(previewed.all { it > 100f && it <= 1_000f })
+            assertEquals(previewRequests, previewed)
+            assertTrue(previewRequests.single() > 100f && previewRequests.single() <= 999f)
         }
+
+        // Holding still or jittering without changing the target must not re-send the same scrub target.
+        scrub.performTouchInput { moveTo(Offset(width * 0.6f, centerY)) }
+        composeRule.runOnIdle { assertEquals(1, previewRequests.size) }
 
         scrub.performTouchInput { up() }
         composeRule.runOnIdle {
-            assertEquals(1, sought.size)
             assertEquals(1, finished)
+            assertEquals(1, previewRequests.size)
             assertNull(previews.last())
-            val committed = sought.single()
-            assertTrue(previews.contains(committed))
-            assertTrue(committed > 100f)
+            val finalTarget = committed!!
+            assertTrue(finalTarget > 100f)
+            assertEquals(finalTarget, previews.filterNotNull().last())
+        }
+    }
+
+    /** A system-cancelled scrub must leave scrubbing mode and settle on the last previewed position exactly once. */
+    @Test
+    fun cancelledScrubSettlesOnLastPreviewedPosition() {
+        var committed: Float? = null
+        var finished = 0
+        val previews = mutableListOf<Float?>()
+        var position by mutableFloatStateOf(100f)
+        composeRule.setContent {
+            PlayerTheme {
+                PlayerSeekbar(
+                    position = position,
+                    duration = 1_000f,
+                    chapters = emptyList(),
+                    onSeek = { position = it },
+                    onSeekFinished = { committed = it; finished++ },
+                    onScrubbing = { previews += it },
+                )
+            }
+        }
+
+        val scrub = composeRule.onNodeWithTag(SEEK_SCRUB_TEST_TAG)
+        scrub.performTouchInput {
+            down(Offset(width * 0.3f, centerY))
+            moveTo(Offset(width * 0.6f, centerY))
+        }
+        val lastPreview = previews.filterNotNull().last()
+        scrub.performTouchInput { cancel() }
+        composeRule.runOnIdle {
+            assertEquals(1, finished)
+            assertEquals(lastPreview, committed)
+            assertNull(previews.last())
         }
     }
 
@@ -171,7 +209,7 @@ class PlayerSeekbarTest {
                     duration = 1_000f,
                     chapters = emptyList(),
                     onSeek = { position = it },
-                    onSeekFinished = {},
+                    onSeekFinished = { _ -> },
                     onScrubbing = { previews += it },
                 )
             }
@@ -188,7 +226,7 @@ class PlayerSeekbarTest {
             down(Offset(width * 0.1f, centerY))
             moveTo(Offset(width * 1.5f, centerY))
         }
-        composeRule.runOnIdle { assertEquals(1_000f, previews.last()!!) }
+        composeRule.runOnIdle { assertEquals(999f, previews.last()!!) }
     }
 
     /** A press and release without travelling is still a jump: the user aimed at that spot. */
@@ -203,7 +241,10 @@ class PlayerSeekbarTest {
                     duration = 1_000f,
                     chapters = emptyList(),
                     onSeek = { position = it },
-                    onSeekFinished = { finished++ },
+                    onSeekFinished = {
+                        position = it
+                        finished++
+                    },
                 )
             }
         }
@@ -277,7 +318,7 @@ class PlayerSeekbarTest {
                         duration = 1_000f,
                         chapters = emptyList(),
                         onSeek = { position = it },
-                        onSeekFinished = {},
+                        onSeekFinished = { _ -> },
                     )
                 }
             }

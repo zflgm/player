@@ -125,7 +125,7 @@ fun PlayerControls(
                     onSubtitleClick = { onShowOverlay(OverlayView.SUBTITLE_SELECTOR) },
                     onToggleTimeDisplay = onToggleTimeDisplay,
                     onSeek = seekGestureState::onSeek,
-                    onSeekEnd = seekGestureState::onSeekEnd,
+                    onSeekEnd = { seekGestureState.onSeekEnd(it) },
                     scrubbingPositionMs = scrubTargetMs,
                     onScrubbing = { scrubTargetMs = it },
                     onPlaybackSpeedClick = { onShowOverlay(OverlayView.PLAYBACK_SPEED) },

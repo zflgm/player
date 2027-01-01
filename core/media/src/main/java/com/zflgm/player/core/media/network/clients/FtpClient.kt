@@ -31,6 +31,9 @@ class FtpClient(private val connection: NetworkConnection) : NetworkClient {
         .trim('/')
         .let { path -> if (path.isEmpty()) "/" else "/$path" }
 
+    private val normalizedRootPath: String
+        get() = normalizeRemotePath(rootPath).ifEmpty { "/" }
+
     private fun newClient(): FTPClient = FTPClient().apply {
         controlEncoding = "UTF-8"
         connectTimeout = 15_000
@@ -141,6 +144,97 @@ class FtpClient(private val connection: NetworkConnection) : NetworkClient {
         }
     }
 
+    override suspend fun deletePath(path: String, isDirectory: Boolean): Result<Unit> = browseLock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = ftpClient ?: error("Not connected")
+                val clean = normalizeRemotePath(path).ifEmpty { "/" }
+                check(clean != "/" && clean != normalizedRootPath) { "Refusing to delete the connection root" }
+                deleteRecursively(client, clean, isDirectory, depth = 0)
+            }
+        }
+    }
+
+    private fun deleteRecursively(client: FTPClient, path: String, isDirectory: Boolean, depth: Int) {
+        check(depth <= MAX_DELETE_DEPTH) { "Folder nesting is too deep to delete safely" }
+        if (!isDirectory) {
+            check(client.deleteFile(path)) {
+                client.replyString.trim().ifEmpty { "FTP server refused to delete $path" }
+            }
+            return
+        }
+        val children = client.listFiles(path)
+        check(FTPReply.isPositiveCompletion(client.replyCode)) {
+            client.replyString.trim().ifEmpty { "FTP server refused to list $path" }
+        }
+        children.forEach { child ->
+            if (child.name == "." || child.name == "..") return@forEach
+            val childPath = "${path.trimEnd('/')}/${child.name}"
+            deleteRecursively(client, childPath, child.isDirectory, depth + 1)
+        }
+        check(client.removeDirectory(path)) {
+            client.replyString.trim().ifEmpty { "FTP server refused to delete folder $path" }
+        }
+    }
+
+    override suspend fun createDirectory(path: String): Result<Unit> = browseLock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = ftpClient ?: error("Not connected")
+                val clean = normalizeRemotePath(path)
+                check(clean.isNotEmpty() && clean != "/" && clean != normalizedRootPath) {
+                    "Refusing to create the connection root"
+                }
+                check(client.makeDirectory(clean)) {
+                    client.replyString.trim().ifEmpty { "FTP server refused to create $clean" }
+                }
+            }
+        }
+    }
+
+    override suspend fun renamePath(
+        sourcePath: String,
+        destinationPath: String,
+        isDirectory: Boolean,
+    ): Result<Unit> = browseLock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = ftpClient ?: error("Not connected")
+                val source = normalizeRemotePath(sourcePath)
+                val destination = normalizeRemotePath(destinationPath)
+                check(source.isNotEmpty() && source != "/" && source != normalizedRootPath) {
+                    "Refusing to move the connection root"
+                }
+                check(destination.isNotEmpty() && destination != "/" && destination != normalizedRootPath) {
+                    "Invalid move destination"
+                }
+                // FTP RNTO may silently overwrite an existing target on many servers. Check first
+                // so a move can never replace an unrelated NAS file. A case-only rename of the
+                // same path is exempt because the listing would otherwise match the source itself.
+                val isCaseOnlyRename = source.equals(destination, ignoreCase = true)
+                check(isCaseOnlyRename || !remoteEntryExists(client, destination)) {
+                    "Destination already exists"
+                }
+                check(client.rename(source, destination)) {
+                    client.replyString.trim().ifEmpty { "FTP server refused to move $source" }
+                }
+            }
+        }
+    }
+
+    private fun remoteEntryExists(client: FTPClient, path: String): Boolean {
+        val clean = normalizeRemotePath(path)
+        val parent = clean.substringBeforeLast('/', "").ifEmpty { "/" }
+        val name = clean.substringAfterLast('/')
+        if (name.isEmpty()) return true
+        val entries = client.listFiles(parent)
+        check(FTPReply.isPositiveCompletion(client.replyCode)) {
+            client.replyString.trim().ifEmpty { "FTP server refused to list $parent" }
+        }
+        // Compare case-insensitively to stay safe on Windows/IIS FTP servers as well.
+        return entries.any { it.name.equals(name, ignoreCase = true) }
+    }
+
     override suspend fun openStream(path: String, offset: Long): InputStream = withContext(Dispatchers.IO) {
         // A fresh control connection per stream avoids conflicting with browsing / other streams.
         val streamClient = newClient()
@@ -172,5 +266,9 @@ class FtpClient(private val connection: NetworkConnection) : NetworkClient {
                 }
             },
         )
+    }
+
+    private companion object {
+        const val MAX_DELETE_DEPTH = 64
     }
 }

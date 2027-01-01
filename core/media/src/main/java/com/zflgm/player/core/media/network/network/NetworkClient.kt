@@ -1,7 +1,52 @@
 package com.zflgm.player.core.media.network
 
 import com.zflgm.player.core.model.NetworkFile
+import java.io.Closeable
+import java.io.IOException
 import java.io.InputStream
+
+/**
+ * Blocking random-access reader over one already-open remote file handle. Concurrent [readAt]
+ * calls are expected on SMB and are multiplexed by the protocol client, so a video window can
+ * issue demand reads and speculative prefetch reads without opening a new handle for every seek.
+ */
+interface RandomAccessReader : Closeable {
+
+    /** Total file size in bytes, or a non-positive value when the server did not report it. */
+    val size: Long
+
+    /**
+     * Reads at most [length] bytes at absolute file [offset] into [buffer] starting at
+     * [bufferOffset]. Returns the number of bytes read, or a non-positive value at end of file.
+     */
+    @Throws(IOException::class)
+    fun readAt(offset: Long, buffer: ByteArray, bufferOffset: Int, length: Int): Int
+
+    /**
+     * Speculative/prefetch variant of [readAt]. Protocols with separate lanes can give demand
+     * [readAt] priority over these so seek/playback never waits behind background prefetch chunks.
+     */
+    @Throws(IOException::class)
+    fun prefetchReadAt(offset: Long, buffer: ByteArray, bufferOffset: Int, length: Int): Int =
+        readAt(offset, buffer, bufferOffset, length)
+}
+
+/**
+ * Thrown when a random-access read was stopped because the caller/player cancelled it.
+ *
+ * Media3 cancels a load by interrupting the loader thread *before* opening the next DataSource.
+ * That cancellation must never be mistaken for a dead connection: the shared video window has to
+ * survive the seek and reuse the same handle for the new position.
+ */
+class VideoReadCancelledException(
+    message: String = "Video read cancelled",
+    cause: Throwable? = null,
+) : IOException(message, cause)
+
+/** A [NetworkClient] that can expose a single remote file handle for random-access reads. */
+interface RandomAccessNetworkClient {
+    suspend fun openRandomAccess(path: String): RandomAccessReader
+}
 
 /**
  * Client for browsing and reading files over a network protocol (SMB, FTP, SFTP, WebDAV).
@@ -15,6 +60,12 @@ interface NetworkClient {
     val rootPath: String
 
     suspend fun connect(): Result<Unit>
+
+    /**
+     * Connects for the dedicated video lane. Implementations may skip browse-only verification
+     * work (for example listing the SMB share root) so a seek's reconnect stays fast.
+     */
+    suspend fun connectForVideo(): Result<Unit> = connect()
 
     suspend fun disconnect()
 
@@ -44,4 +95,26 @@ interface NetworkClient {
      * of pretending the file is gone.
      */
     suspend fun deleteFile(path: String): Result<Unit>
+
+    /**
+     * Permanently deletes [path]. When [isDirectory] is true the folder and everything inside it is
+     * removed recursively; callers must confirm destructive folder batches with the user first.
+     */
+    suspend fun deletePath(path: String, isDirectory: Boolean): Result<Unit> =
+        if (isDirectory) {
+            Result.failure(UnsupportedOperationException("Folder deletion is not supported by this connection"))
+        } else {
+            deleteFile(path)
+        }
+
+    /** Creates the folder at [path]. */
+    suspend fun createDirectory(path: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Creating folders is not supported by this connection"))
+
+    /** Renames or moves [sourcePath] to [destinationPath] within the same connection/share. */
+    suspend fun renamePath(
+        sourcePath: String,
+        destinationPath: String,
+        isDirectory: Boolean,
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("Renaming is not supported by this connection"))
 }

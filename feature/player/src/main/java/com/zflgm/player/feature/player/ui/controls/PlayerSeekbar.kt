@@ -67,11 +67,15 @@ internal fun PlayerSeekbar(
     duration: Float,
     chapters: List<Chapter>,
     onSeek: (Float) -> Unit,
-    onSeekFinished: () -> Unit,
+    onSeekFinished: (Float) -> Unit,
     onScrubbing: (Float?) -> Unit = {},
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     var lastSeekChapterIndex by remember(chapters) { mutableStateOf<Int?>(null) }
+    // Track the newest slider value locally: keyboard/accessibility paths can deliver
+    // onValueChange and onValueChangeFinished in the same frame, before recomposition refreshes
+    // the controlled [position] parameter.
+    var pendingSliderValue by remember { mutableStateOf<Float?>(null) }
 
     // Crossing a chapter boundary is the only feedback worth a vibration: the pixels themselves carry the
     // precision, since one pixel is duration/barWidth long (~0.2s for a four minute film on a phone).
@@ -85,12 +89,15 @@ internal fun PlayerSeekbar(
     }
 
     val onValueChange: (Float) -> Unit = { value ->
+        pendingSliderValue = value
         tickChapterChange(value, position)
         onSeek(value)
     }
     val onValueChangeFinished = {
+        val targetMs = pendingSliderValue ?: position
+        pendingSliderValue = null
         lastSeekChapterIndex = null
-        onSeekFinished()
+        onSeekFinished(targetMs)
     }
     var isFocused by remember { mutableStateOf(false) }
     val focusModifier = modifier
@@ -157,8 +164,15 @@ internal fun PlayerSeekbar(
                             val startMs = anchorMs
                             var targetMs = startMs
                             var previousMs = startMs
+                            // Preview targets are capped one millisecond short of the end, like LocalViewer:
+                            // hitting the exact end during scrubbing can trigger EOF/next-item handling, so
+                            // the exact end (and any final position) is left to the release commit.
+                            val previewMaxMs = (totalMs - 1f).coerceAtLeast(0f)
+                            var lastDispatchedMs = Float.NaN
+                            var lastPreviewMs = startMs
                             var dragging = false
                             var lifted = false
+                            var previewed = false
                             while (true) {
                                 val change =
                                     awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
@@ -171,9 +185,21 @@ internal fun PlayerSeekbar(
                                     val beyondSlop = (abs(travelled) - touchSlop) * direction
                                     targetMs = (startMs + beyondSlop / barWidthPx * totalMs)
                                         .coerceIn(0f, totalMs)
-                                    tickChapter(targetMs, previousMs)
-                                    previousMs = targetMs
-                                    reportScrubbing(targetMs)
+                                    val previewMs = targetMs.coerceAtMost(previewMaxMs)
+                                    // A finger resting or jittering without changing the target must not
+                                    // re-send the same scrub position to the player.
+                                    if (previewMs != lastDispatchedMs) {
+                                        tickChapter(previewMs, previousMs)
+                                        previousMs = previewMs
+                                        lastDispatchedMs = previewMs
+                                        lastPreviewMs = previewMs
+                                        reportScrubbing(previewMs)
+                                        // Live keyframe preview while dragging (scrubbing mode uses
+                                        // CLOSEST_SYNC): the frame follows the finger instead of waiting
+                                        // for the exact target to finish decoding on release.
+                                        seekTo(previewMs)
+                                        previewed = true
+                                    }
                                 }
                                 lifted = !change.pressed
                                 change.consume()
@@ -184,11 +210,18 @@ internal fun PlayerSeekbar(
                                     targetMs = (down.position.x / barWidthPx * totalMs).coerceIn(0f, totalMs)
                                 }
                                 lastSeekChapterIndex = null
-                                seekTo(targetMs)
-                                seekEnded()
+                                // The release commit runs after scrubbing mode is turned off (which also
+                                // restores the original SeekParameters), so this lands on the exact frame
+                                // instead of the nearest sync keyframe.
+                                seekEnded(targetMs)
+                            } else if (previewed) {
+                                // A gesture taken away by the system keeps the last previewed position;
+                                // finalize it exactly after leaving scrubbing mode instead of leaving the
+                                // player parked on a CLOSEST_SYNC keyframe.
+                                seekEnded(lastPreviewMs)
                             }
-                            // A gesture taken away by the system commits nothing: the preview just falls
-                            // back to where the player really is. Either way the timer goes back on.
+                            // Either way the preview overlay hands the position back to the player and the
+                            // auto-hide timer is restarted.
                             reportScrubbing(null)
                             controlsVisibilityState?.showControls()
                         }

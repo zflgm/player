@@ -177,7 +177,7 @@ class ControlsBottomViewTest {
     }
 
     @Test
-    fun heldDragFeedsTheTargetTimeToTheChipBeforeSeeking() {
+    fun heldDragFeedsTheTargetTimeToTheChipAndPreviewsLive() {
         val player = composeRule.runOnIdle { TestPlayer() }
         try {
             showControls(player)
@@ -189,7 +189,8 @@ class ControlsBottomViewTest {
             val previewedTime = timeChipText()
             composeRule.runOnIdle {
                 assertNotEquals("00:00 / 01:00", previewedTime)
-                assertEquals(0L, player.currentPosition)
+                // Scrubbing previews live on the player while the finger is held, matching LocalViewer.
+                assertTrue(player.currentPosition > 0L)
             }
 
             scrub.performTouchInput { up() }
@@ -280,7 +281,7 @@ class ControlsBottomViewTest {
                     onAudioClick = {},
                     onSubtitleClick = {},
                     onSeek = player::seekTo,
-                    onSeekEnd = {},
+                    onSeekEnd = player::seekTo,
                     scrubbingPositionMs = scrubbingPositionMs,
                     onScrubbing = { scrubbingPositionMs = it },
                 )

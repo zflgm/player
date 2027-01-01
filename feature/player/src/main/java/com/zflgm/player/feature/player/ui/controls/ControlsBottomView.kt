@@ -96,7 +96,7 @@ fun ControlsBottomView(
     onAudioClick: () -> Unit = {},
     onSubtitleClick: () -> Unit = {},
     onSeek: (Long) -> Unit,
-    onSeekEnd: () -> Unit,
+    onSeekEnd: (Long) -> Unit,
     /** Where a finger is holding the bar, when one is: the position this view shows instead of the player's. */
     scrubbingPositionMs: Float? = null,
     onScrubbing: (Float?) -> Unit = {},
@@ -212,7 +212,7 @@ fun ControlsBottomView(
             duration = progressState.durationMs.toFloat(),
             chapters = chaptersState.chapters,
             onSeek = { onSeek(it.toLong()) },
-            onSeekFinished = { onSeekEnd() },
+            onSeekFinished = { onSeekEnd(it.toLong()) },
             onScrubbing = onScrubbing,
         )
         Row(
@@ -322,7 +322,7 @@ private fun ControlsBottomViewPreview() {
                 contentRotated = false,
                 onPlaybackSpeedClick = {},
                 onSeek = {},
-                onSeekEnd = {},
+                onSeekEnd = { _ -> },
             )
         }
     }

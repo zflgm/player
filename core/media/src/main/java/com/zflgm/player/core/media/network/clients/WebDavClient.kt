@@ -90,6 +90,42 @@ class WebDavClient(private val connection: NetworkConnection) : NetworkClient {
         }
     }
 
+    override suspend fun deletePath(path: String, isDirectory: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = sardine ?: error("Not connected")
+            val clean = normalizeRelativeRemotePath(path)
+            check(clean.isNotEmpty()) { "Refusing to delete the connection root" }
+            client.delete(buildUrl(clean, isDirectory = isDirectory))
+        }
+    }
+
+    override suspend fun createDirectory(path: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = sardine ?: error("Not connected")
+            val clean = normalizeRelativeRemotePath(path)
+            check(clean.isNotEmpty()) { "Refusing to create the connection root" }
+            client.createDirectory(buildUrl(clean, isDirectory = true))
+        }
+    }
+
+    override suspend fun renamePath(
+        sourcePath: String,
+        destinationPath: String,
+        isDirectory: Boolean,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = sardine ?: error("Not connected")
+            val source = normalizeRelativeRemotePath(sourcePath)
+            val destination = normalizeRelativeRemotePath(destinationPath)
+            check(source.isNotEmpty() && destination.isNotEmpty()) { "Refusing to move the connection root" }
+            client.move(
+                buildUrl(source, isDirectory = isDirectory),
+                buildUrl(destination, isDirectory = isDirectory),
+                false,
+            )
+        }
+    }
+
     override suspend fun openStream(path: String, offset: Long): InputStream = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(buildUrl(path))
         if (!connection.isAnonymous) {

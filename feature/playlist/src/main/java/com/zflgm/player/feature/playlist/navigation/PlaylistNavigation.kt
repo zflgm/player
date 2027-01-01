@@ -7,6 +7,8 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.zflgm.player.feature.playlist.screens.detail.PlaylistDetailScreen
 import com.zflgm.player.feature.playlist.screens.detail.PlaylistDetailViewModel
+import com.zflgm.player.feature.playlist.screens.gallery.PlaylistGalleryScreen
+import com.zflgm.player.feature.playlist.screens.gallery.PlaylistGalleryViewModel
 import com.zflgm.player.feature.playlist.screens.list.PlaylistListScreen
 import com.zflgm.player.feature.playlist.screens.list.PlaylistListViewModel
 import com.zflgm.player.feature.playlist.screens.picker.PlaylistPickerScreen
@@ -32,6 +34,13 @@ data class PlaylistPickerRoute(
     val playlistName: String? = null,
 ) : NavKey
 
+/** Full-screen viewer for the image rows of a playlist/collection, without scanning a folder. */
+@Serializable
+data class PlaylistGalleryRoute(
+    val playlistId: Long,
+    val startUri: String,
+) : NavKey
+
 fun NavBackStack<NavKey>.navigateToPlaylistDetail(playlistId: Long) {
     add(PlaylistDetailRoute(playlistId))
 }
@@ -41,6 +50,13 @@ fun NavBackStack<NavKey>.navigateToPlaylistPicker(
     playlistName: String? = null,
 ) {
     add(PlaylistPickerRoute(playlistId = playlistId, playlistName = playlistName))
+}
+
+fun NavBackStack<NavKey>.navigateToPlaylistGallery(
+    playlistId: Long,
+    startUri: String,
+) {
+    add(PlaylistGalleryRoute(playlistId, startUri))
 }
 
 fun EntryProviderScope<NavKey>.playlistListEntry(
@@ -114,5 +130,28 @@ fun EntryProviderScope<NavKey>.playlistPickerEntry(
         )
         SideEffect { viewModel.output = output }
         PlaylistPickerScreen(viewModel = viewModel)
+    }
+}
+
+fun EntryProviderScope<NavKey>.playlistGalleryEntry(
+    onNavigateUp: () -> Unit,
+) {
+    entry<PlaylistGalleryRoute> { key ->
+        val output = PlaylistGalleryViewModel.Output(
+            navigateUp = onNavigateUp,
+        )
+        val viewModel = koinViewModel<PlaylistGalleryViewModel>(
+            parameters = {
+                parametersOf(
+                    PlaylistGalleryViewModel.Input(
+                        playlistId = key.playlistId,
+                        startUri = key.startUri,
+                    ),
+                    output,
+                )
+            },
+        )
+        SideEffect { viewModel.output = output }
+        PlaylistGalleryScreen(viewModel = viewModel)
     }
 }

@@ -45,20 +45,23 @@ class NetworkImageRepository(
     }
 
     /**
-     * Returns a local file for [uri] at one of the fixed resolution buckets. The first caller for a
-     * missing key downloads and compresses the image while duplicate callers wait for the same key.
+     * Returns a local file for [uri] matching [spec]. Thumbnail requests download and compress the
+     * image to their bucket; [NetworkImageFetchSpec.Original] requests keep the untouched bytes so
+     * Coil can decode the full-screen reader at display resolution without a lossy JPEG pass.
+     * Duplicate callers for the same key wait for the first download instead of racing it.
      */
-    suspend fun cachedOrFetch(uri: Uri, edgePx: Int): File {
-        val baseName = cacheKey(uri, edgePx)
-        findExisting(baseName)?.let { return it }
+    internal suspend fun cachedOrFetch(uri: Uri, spec: NetworkImageFetchSpec): File {
+        val baseName = cacheKey(uri, spec)
+        val originalOnly = spec is NetworkImageFetchSpec.Original
+        findExisting(baseName, originalOnly)?.let { return it }
 
         val lock = keyLocks.computeIfAbsent(baseName) { Mutex() }
         return lock.withLock {
-            findExisting(baseName)?.let { return@withLock it }
+            findExisting(baseName, originalOnly)?.let { return@withLock it }
             slots.withPermit {
                 currentCoroutineContext().ensureActive()
-                findExisting(baseName)?.let { return@withPermit it }
-                downloadAndEncode(uri, edgePx, baseName)
+                findExisting(baseName, originalOnly)?.let { return@withPermit it }
+                downloadToCache(uri, spec, baseName)
             }
         }
     }
@@ -73,17 +76,26 @@ class NetworkImageRepository(
             File(directory, "$baseName.jpg").delete()
             File(directory, "$baseName.orig").delete()
         }
+        val originalBaseName = cacheKey(uri, ORIGINAL_CACHE_TOKEN)
+        File(directory, "$originalBaseName.jpg").delete()
+        File(directory, "$originalBaseName.orig").delete()
     }
 
-    private fun findExisting(baseName: String): File? {
-        val jpeg = File(directory, "$baseName.jpg")
-        if (jpeg.isFile && jpeg.length() > 0L) return jpeg
+    private fun findExisting(baseName: String, originalOnly: Boolean): File? {
+        if (!originalOnly) {
+            val jpeg = File(directory, "$baseName.jpg")
+            if (jpeg.isFile && jpeg.length() > 0L) return jpeg
+        }
         val original = File(directory, "$baseName.orig")
         if (original.isFile && original.length() > 0L) return original
         return null
     }
 
-    private suspend fun downloadAndEncode(uri: Uri, edgePx: Int, baseName: String): File {
+    private suspend fun downloadToCache(
+        uri: Uri,
+        spec: NetworkImageFetchSpec,
+        baseName: String,
+    ): File {
         val target = sessions.target(uri, NetworkOperationPriority.BACKGROUND)
         sessions.retain(target.client)
         var released = false
@@ -98,8 +110,13 @@ class NetworkImageRepository(
 
             val download = File.createTempFile("${baseName}_", ".download", directory)
             try {
+                val downloadTimeout = if (spec is NetworkImageFetchSpec.Original) {
+                    ORIGINAL_DOWNLOAD_TIMEOUT_MS
+                } else {
+                    DOWNLOAD_TIMEOUT_MS
+                }
                 stream.use { input ->
-                    withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
+                    withTimeoutOrNull(downloadTimeout) {
                         withContext(Dispatchers.IO) {
                             FileOutputStream(download).use { output ->
                                 input.copyTo(output, COPY_BUFFER_BYTES)
@@ -108,6 +125,14 @@ class NetworkImageRepository(
                     } ?: throw IOException("Timed out reading $uri")
                 }
 
+                if (spec is NetworkImageFetchSpec.Original) {
+                    val original = File(directory, "$baseName.orig")
+                    moveIntoPlace(download, original)
+                    trimCache()
+                    return original
+                }
+
+                val edgePx = (spec as NetworkImageFetchSpec.Thumbnail).edgePx
                 val jpeg = File(directory, "$baseName.jpg")
                 if (runCatching { decodeToJpeg(download, jpeg, edgePx) }.getOrDefault(false)) {
                     trimCache()
@@ -216,9 +241,14 @@ class NetworkImageRepository(
         }
     }
 
-    private fun cacheKey(uri: Uri, edgePx: Int): String {
+    private fun cacheKey(uri: Uri, spec: NetworkImageFetchSpec): String = when (spec) {
+        is NetworkImageFetchSpec.Thumbnail -> cacheKey(uri, spec.edgePx)
+        NetworkImageFetchSpec.Original -> cacheKey(uri, ORIGINAL_CACHE_TOKEN)
+    }
+
+    private fun cacheKey(uri: Uri, token: Any): String {
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest("$uri|$edgePx".toByteArray(Charsets.UTF_8))
+            .digest("$uri|$token".toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
 
@@ -226,11 +256,15 @@ class NetworkImageRepository(
         const val MAX_CONCURRENT_FETCHES = 3
         const val OPEN_TIMEOUT_MS = 20_000L
         const val DOWNLOAD_TIMEOUT_MS = 60_000L
+        const val ORIGINAL_DOWNLOAD_TIMEOUT_MS = 120_000L
         const val JPEG_QUALITY = 85
         const val MAX_CACHE_BYTES = 512L * 1024 * 1024
         const val COPY_BUFFER_BYTES = 64 * 1024
 
-        /** Must match the buckets returned by [NetworkImageFetcher.Factory.resolutionBucket]. */
+        /** Text token mixed into the cache key for full-quality original downloads. */
+        private const val ORIGINAL_CACHE_TOKEN = "original"
+
+        /** Must match the buckets returned by [NetworkImageFetchSpec.forRequestedEdge]. */
         private val RESOLUTION_BUCKETS = intArrayOf(512, 1024, 2048)
 
         fun mimeTypeFor(file: File, uri: Uri): String =
