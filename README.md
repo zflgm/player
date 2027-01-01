@@ -2,6 +2,8 @@
 
 `Player` 是一个遵循 GPL-3.0 许可证的开源局域网媒体播放器（包含对上游开源项目的修改，修改日期：2027-01-01），强化 SMB/FTP/SFTP/WebDAV 播放与图片浏览体验。
 
+开发与踩坑记录见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+
 ## 特性
 - 本地与网络（SMB/FTP/SFTP/WebDAV）视频播放，4K 硬解
 - 网络文件夹混合浏览：自动识别视频与图片，支持全部/视频/图片筛选与自然排序
