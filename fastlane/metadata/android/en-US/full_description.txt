@@ -1,35 +1,14 @@
-Next Player is a native video player written in Kotlin and jetpack compose. It provides a simple and easy-to-use interface for users to play videos on their Android devices
-
-This project is still in development and is expected to have bugs
-
-Supported formats:
-
- * Audio: Vorbis, Opus, FLAC, ALAC, PCM/WAVE (μ-law, A-law), MP1, MP2, MP3, AMR (NB, WB), AAC (LC, ELD, HE; xHE on Android 9+), AC-3, E-AC-3, DTS, DTS-HD, TrueHD
- * Video: H.263, H.264 AVC (Baseline Profile; Main Profile on Android 6+), H.265 HEVC, MPEG-4 SP, VP8, VP9, AV1
- * Streaming: DASH, HLS, RTSP
- * Subtitles: SRT, SSA, ASS, TTML, VTT
+Player is a native video and NAS media player written in Kotlin and Jetpack Compose. It provides a simple, fast and easy-to-use interface for playing local, SMB, FTP, SFTP and WebDAV media on Android devices.
 
 Key Features:
 
- * Native Android app with simple and easy-to-use interface
- * Completely free and open source and without any ads or excessive permissions
- * Material 3 (you) support
- * Audio/Subtitle track selection
- * Vertical swipe to change brightness (left) / volume (right)
- * Horizontal swipe to seek through video
- * Media picker with tree, folder and file view modes
- * Playback speed control
- * Pinch to zoom in and zoom out
- * Resize (fit/stretch/crop/100%)
- * Volume boost
- * External subtitle support (long press subtitle icon)
- * Controls lock
+ * Local and network video playback with 4K hardware decoding
+ * Mixed network folder browsing for videos and images
+ * Full-screen image viewer with continuous paging and pinch/double-tap zoom
+ * Playlists with local and network media
+ * Encrypted storage for network credentials
+ * Adaptive prefetching, connection pooling and fast seeking
+ * Material 3 interface, audio/subtitle track selection, playback speed and PiP
  * No ads, tracking or excessive permissions
- * Picture in picture mode
 
-Project Repo: https://github.com/anilbeesetti/player
-
-If you like my work, consider supporting me by buying me a coffee:
- - UPI: https://pay.upilink.in/pay/anilbeesetti811@ybl
- - PayPal: https://paypal.me/AnilBeesetti
- - Ko-fi: https://ko-fi.com/anilbeesetti
+Project Repo: https://github.com/zflgm/player

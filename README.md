@@ -1,6 +1,6 @@
 # Player
 
-基于 [NextPlayer](https://github.com/Anilbeesetti/NextPlayer)（GPL-3.0）的局域网媒体播放器分支，重新品牌化并强化 SMB/FTP/SFTP/WebDAV 播放与图片浏览体验。
+`Player` 是一个遵循 GPL-3.0 许可证的开源局域网媒体播放器（包含对上游开源项目的修改，修改日期：2027-01-01），强化 SMB/FTP/SFTP/WebDAV 播放与图片浏览体验。
 
 ## 特性
 - 本地与网络（SMB/FTP/SFTP/WebDAV）视频播放，4K 硬解
