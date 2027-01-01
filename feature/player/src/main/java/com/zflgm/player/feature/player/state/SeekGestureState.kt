@@ -1,11 +1,14 @@
 package com.zflgm.player.feature.player.state
 
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -23,12 +26,15 @@ fun rememberSeekGestureState(
     player: Player,
     sensitivity: Float = 0.5f,
     enableSeekGesture: Boolean,
+    fastSeek: Boolean = true,
 ): SeekGestureState {
+    val fastSeekState = rememberUpdatedState(fastSeek)
     val seekGestureState = remember {
         SeekGestureState(
             player = player,
             sensitivity = sensitivity,
             enableSeekGesture = enableSeekGesture,
+            fastSeek = { fastSeekState.value },
         )
     }
     return seekGestureState
@@ -39,6 +45,8 @@ class SeekGestureState(
     private val player: Player,
     private val enableSeekGesture: Boolean = true,
     private val sensitivity: Float = 0.5f,
+    /** Reads the current "快速定位" preference: keep CLOSEST_SYNC for the release seek too. */
+    private val fastSeek: () -> Boolean = { true },
 ) {
     var isSeeking: Boolean by mutableStateOf(false)
         private set
@@ -53,12 +61,19 @@ class SeekGestureState(
     private var lastSeekTargetMs: Long? = null
     private var lastRawDragTargetMs: Long? = null
 
+    // MediaController queues player commands until the end of the current main-loop turn
+    // (flushCommandQueue), while sendCustomCommand is dispatched immediately. Disabling
+    // scrubbing in the same call would therefore run before the queued seek, restoring
+    // exact SeekParameters too early. Each scrubbing session gets a token so a deferred
+    // disable cannot turn off a newer gesture.
+    private var scrubbingToken = 0
+
     fun onSeek(value: Long) {
         if (!isSeeking) {
             isSeeking = true
             seekStartPosition = player.currentPosition
             lastSeekTargetMs = previewSeekTarget(player.currentPosition)
-            player.setIsScrubbingModeEnabled(true)
+            startScrubbing()
         }
 
         val start = seekStartPosition ?: return
@@ -77,7 +92,23 @@ class SeekGestureState(
         val fallback = lastRawDragTargetMs ?: lastSeekTargetMs ?: player.currentPosition
         val target = commitSeekTarget(finalPositionMs ?: fallback)
         if (isSeeking) {
+            if (shouldUseFastSeek(target)) {
+                // Queue the commit seek while scrubbing/CLOSEST_SYNC are still on. It is flushed
+                // by MediaController at the end of this main-loop turn; the disable is posted
+                // after that flush so it runs only once the seek has been handed to ExoPlayer.
+                // This mirrors LocalViewer's default "Fast seek" behaviour.
+                player.seekTo(target)
+                reset(disableScrubbingAfterSeek = true)
+                return
+            }
             reset()
+        } else if (shouldUseFastSeek(target)) {
+            // A tap never entered scrubbing mode: enable it immediately, queue the single seek,
+            // and disable scrubbing only after the controller flushes that seek.
+            startScrubbing()
+            player.seekTo(target)
+            scheduleScrubbingDisable()
+            return
         }
         // Issued after setIsScrubbingModeEnabled(false), so the player restores the pre-scrub
         // SeekParameters first and this final seek lands on the exact frame, not a keyframe.
@@ -96,7 +127,7 @@ class SeekGestureState(
         lastSeekTargetMs = previewSeekTarget(player.currentPosition)
         lastRawDragTargetMs = commitSeekTarget(player.currentPosition)
 
-        player.setIsScrubbingModeEnabled(true)
+        startScrubbing()
     }
 
     @OptIn(UnstableApi::class)
@@ -123,14 +154,48 @@ class SeekGestureState(
     fun onDragEnd() {
         if (!isSeeking) return
         val target = commitSeekTarget(lastRawDragTargetMs ?: lastSeekTargetMs ?: player.currentPosition)
+        if (shouldUseFastSeek(target)) {
+            // Same ordering as the seekbar release: queue the final seek while scrubbing is on,
+            // then post the disable so it lands nearest keyframe instead of an exact seek.
+            player.seekTo(target)
+            reset(disableScrubbingAfterSeek = true)
+            return
+        }
         reset()
         // Same finalization as the seekbar: restore SeekParameters/leave scrubbing first,
         // then seek exactly to the position the drag previewed.
         player.seekTo(target)
     }
 
-    private fun reset() {
+    private fun shouldUseFastSeek(target: Long): Boolean {
+        if (!fastSeek()) return false
+        val duration = player.duration
+        // Leaving the video's very end to the exact seek keeps end-of-item behaviour intact,
+        // matching LocalViewer's `target == duration` exception.
+        return duration == C.TIME_UNSET || target < duration
+    }
+
+    private fun startScrubbing() {
+        scrubbingToken++
+        player.setIsScrubbingModeEnabled(true)
+    }
+
+    private fun stopScrubbing() {
+        scrubbingToken++
         player.setIsScrubbingModeEnabled(false)
+    }
+
+    private fun scheduleScrubbingDisable() {
+        val token = ++scrubbingToken
+        Handler(Looper.getMainLooper()).post {
+            if (token == scrubbingToken) {
+                player.setIsScrubbingModeEnabled(false)
+            }
+        }
+    }
+
+    private fun reset(disableScrubbingAfterSeek: Boolean = false) {
+        if (disableScrubbingAfterSeek) scheduleScrubbingDisable() else stopScrubbing()
         isSeeking = false
         seekStartPosition = null
         seekAmount = null

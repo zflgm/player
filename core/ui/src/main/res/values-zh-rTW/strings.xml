@@ -44,6 +44,8 @@
     <string name="fast_playback_speed">%.1fx 速度</string>
     <string name="high_contrast_dark_theme">高對比深色主題</string>
     <string name="autoplay_settings">自動播放</string>
+    <string name="fast_seek">快速定位</string>
+    <string name="fast_seek_description">放手或點擊後直接落到最近的關鍵影格，反應更快；關閉後精確落到目標位置</string>
     <string name="resume_description">從停止時的進度恢復播放影片</string>
     <string name="grant_permission">授予權限</string>
     <string name="scan">掃描</string>

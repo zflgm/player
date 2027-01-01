@@ -535,14 +535,44 @@ class PlayerService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             customCommand: SessionCommand,
             args: Bundle,
-        ): ListenableFuture<SessionResult> = serviceScope.future {
+        ): ListenableFuture<SessionResult> {
             if (controller.packageName != packageName) {
-                return@future SessionResult(SessionError.ERROR_BAD_VALUE)
+                return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
             }
             val command = CustomCommands.fromSessionCommand(customCommand)
-                ?: return@future SessionResult(SessionError.ERROR_BAD_VALUE)
+                ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
 
-            when (command) {
+            if (command == CustomCommands.SET_IS_SCRUBBING_MODE_ENABLED) {
+                // Handle this synchronously on the session/application thread: it must be ordered
+                // with the seekTo calls sent right after it (drag preview, release commit, tap),
+                // and an async coroutine hop could let a seek overtake the mode switch.
+                val enabled = args.getBoolean(CustomCommands.IS_SCRUBBING_MODE_ENABLED_KEY)
+                val player = mediaSession?.player as? ExoPlayer
+                if (player != null) {
+                    if (enabled) {
+                        // Scrubbing/seek preview jumps to the closest keyframe so the frame
+                        // appears as soon as the first 256 KiB arrives instead of decoding the
+                        // whole GOP up to the exact target (LocalViewer does the same).
+                        if (seekParametersBeforeScrubbing == null) {
+                            seekParametersBeforeScrubbing = player.seekParameters
+                        }
+                        player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                        player.setIsScrubbingModeEnabled(true)
+                    } else {
+                        player.setIsScrubbingModeEnabled(false)
+                        // Restore whatever the player used before scrubbing rather than
+                        // clobbering a custom tolerance with SeekParameters.DEFAULT.
+                        seekParametersBeforeScrubbing?.let {
+                            player.setSeekParameters(it)
+                            seekParametersBeforeScrubbing = null
+                        }
+                    }
+                }
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+
+            return serviceScope.future {
+                when (command) {
                 CustomCommands.ADD_SUBTITLE_TRACK -> {
                     val subtitleUri = args.getString(CustomCommands.SUBTITLE_TRACK_URI_KEY)?.toUri()
                         ?: return@future SessionResult(SessionError.ERROR_BAD_VALUE)
@@ -608,32 +638,6 @@ class PlayerService : MediaSessionService() {
                     player.addMediaItem(index + 1, updatedItem)
                     player.seekTo(index + 1, player.currentPosition)
                     player.removeMediaItem(index)
-                    return@future SessionResult(SessionResult.RESULT_SUCCESS)
-                }
-
-                CustomCommands.SET_IS_SCRUBBING_MODE_ENABLED -> {
-                    val enabled = args.getBoolean(CustomCommands.IS_SCRUBBING_MODE_ENABLED_KEY)
-                    val player = mediaSession?.player as? ExoPlayer
-                    if (player != null) {
-                        if (enabled) {
-                            // Scrubbing/seek preview jumps to the closest keyframe so the frame
-                            // appears as soon as the first 256 KiB arrives instead of decoding the
-                            // whole GOP up to the exact target (LocalViewer does the same).
-                            if (seekParametersBeforeScrubbing == null) {
-                                seekParametersBeforeScrubbing = player.seekParameters
-                            }
-                            player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
-                            player.setIsScrubbingModeEnabled(true)
-                        } else {
-                            player.setIsScrubbingModeEnabled(false)
-                            // Restore whatever the player used before scrubbing rather than
-                            // clobbering a custom tolerance with SeekParameters.DEFAULT.
-                            seekParametersBeforeScrubbing?.let {
-                                player.setSeekParameters(it)
-                                seekParametersBeforeScrubbing = null
-                            }
-                        }
-                    }
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)
                 }
 
@@ -741,6 +745,7 @@ class PlayerService : MediaSessionService() {
                     }
                     stopSelf()
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)
+                }
                 }
             }
         }

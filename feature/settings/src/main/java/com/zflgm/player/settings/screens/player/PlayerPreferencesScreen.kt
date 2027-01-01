@@ -155,6 +155,13 @@ private fun PlayerPreferencesScreenContent(
                     isChecked = state.preferences.autoplay,
                     onClick = { onAction(PlayerPreferencesUiEvent.ToggleAutoplay) },
                 )
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.fast_seek),
+                    description = stringResource(id = R.string.fast_seek_description),
+                    icon = NextIcons.Speed,
+                    isChecked = state.preferences.fastSeek,
+                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleFastSeek) },
+                )
                 if (LocalContext.current.isPipFeatureSupported) {
                     PreferenceSwitch(
                         title = stringResource(id = R.string.pip_settings),

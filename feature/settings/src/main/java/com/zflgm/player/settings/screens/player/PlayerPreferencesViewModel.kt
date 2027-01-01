@@ -49,6 +49,7 @@ class PlayerPreferencesViewModel(
             is PlayerPreferencesUiEvent.ShowDialog -> showDialog(action.value)
             is PlayerPreferencesUiEvent.UpdatePlaybackResume -> updatePlaybackResume(action.resume)
             is PlayerPreferencesUiEvent.ToggleAutoplay -> toggleAutoplay()
+            is PlayerPreferencesUiEvent.ToggleFastSeek -> toggleFastSeek()
             is PlayerPreferencesUiEvent.ToggleAutoPip -> toggleAutoPip()
             is PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay -> toggleAutoBackgroundPlay()
             is PlayerPreferencesUiEvent.ToggleRememberBrightnessLevel -> toggleRememberBrightnessLevel()
@@ -81,6 +82,14 @@ class PlayerPreferencesViewModel(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(autoplay = !it.autoplay)
+            }
+        }
+    }
+
+    private fun toggleFastSeek() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(fastSeek = !it.fastSeek)
             }
         }
     }
@@ -176,6 +185,7 @@ sealed interface PlayerPreferencesUiEvent {
     data class ShowDialog(val value: PlayerPreferenceDialog?) : PlayerPreferencesUiEvent
     data class UpdatePlaybackResume(val resume: Resume) : PlayerPreferencesUiEvent
     data object ToggleAutoplay : PlayerPreferencesUiEvent
+    data object ToggleFastSeek : PlayerPreferencesUiEvent
     data object ToggleAutoPip : PlayerPreferencesUiEvent
     data object ToggleAutoBackgroundPlay : PlayerPreferencesUiEvent
     data object ToggleRememberBrightnessLevel : PlayerPreferencesUiEvent

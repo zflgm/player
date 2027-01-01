@@ -12,6 +12,11 @@ data class PlayerPreferences(
     val playerScreenOrientation: ScreenOrientation = ScreenOrientation.PORTRAIT,
     val defaultPlaybackSpeed: Float = 1.0f,
     val autoplay: Boolean = true,
+    /**
+     * Keep the scrubbing/CLOSEST_SYNC seek until after the final release seek is committed, so the
+     * player lands on the nearest keyframe almost instantly instead of decoding to the exact frame.
+     */
+    val fastSeek: Boolean = true,
     val autoPip: Boolean = true,
     val autoBackgroundPlay: Boolean = false,
     val loopMode: LoopMode = LoopMode.OFF,

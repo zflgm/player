@@ -147,6 +147,8 @@
     <string name="player_delete_failed_generic">删除失败</string>
     <string name="autoplay_settings">自动播放</string>
     <string name="autoplay_settings_description">自动播放当前文件夹中的下一个视频</string>
+    <string name="fast_seek">快速定位</string>
+    <string name="fast_seek_description">松手或点击后直接落到最近的关键帧，响应更快；关闭后精确落到目标位置</string>
     <string name="zoom_gesture">缩放手势</string>
     <string name="zoom_gesture_description">捏合可缩放视频</string>
     <string name="high_contrast_dark_theme">高对比度深色主题</string>
@@ -575,7 +577,6 @@
     <string name="linked_source_missing">链接播放列表的来源缺失</string>
     <string name="snapshot_not_parsed">网络快照通过重新扫描刷新，不解析文件</string>
     <string name="local_playlist_no_source">本地播放列表没有链接来源</string>
-    <string name="app_developer">开发者</string>
     <string name="example_url">示例网址</string>
 
     <!-- Unified playlist picker (scheme A) -->

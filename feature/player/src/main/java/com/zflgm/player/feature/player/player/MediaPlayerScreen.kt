@@ -108,6 +108,7 @@ internal fun MediaPlayerContent(
         player = player,
         sensitivity = playerPreferences.seekSensitivity,
         enableSeekGesture = playerPreferences.useSeekControls,
+        fastSeek = playerPreferences.fastSeek,
     )
     val pictureInPictureState = if (!isPreview) {
         rememberPictureInPictureState(
