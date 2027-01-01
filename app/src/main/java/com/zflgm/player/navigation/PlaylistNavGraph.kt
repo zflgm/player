@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.zflgm.player.feature.network.navigation.navigateToPlaylistGallery
+import com.zflgm.player.feature.network.navigation.playlistGalleryEntry
 import com.zflgm.player.feature.player.PlayerActivity
 import com.zflgm.player.feature.player.utils.PlaylistPlaybackContract
 import com.zflgm.player.feature.playlist.navigation.PlaylistPickerRoute
@@ -49,6 +50,9 @@ fun EntryProviderScope<NavKey>.playlistNavGraph(
             }
             context.startActivity(Intent.createChooser(intent, name))
         },
+    )
+    playlistGalleryEntry(
+        onNavigateUp = { backStack.removeLastIfNotRoot() },
     )
     playlistPickerEntry(
         onNavigateUp = { backStack.removeLastIfNotRoot() },

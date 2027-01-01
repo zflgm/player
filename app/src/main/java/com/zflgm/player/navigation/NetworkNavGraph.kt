@@ -11,7 +11,6 @@ import com.zflgm.player.feature.network.navigation.navigateToNetworkGallery
 import com.zflgm.player.feature.network.navigation.networkBrowseEntry
 import com.zflgm.player.feature.network.navigation.networkEntry
 import com.zflgm.player.feature.network.navigation.networkGalleryEntry
-import com.zflgm.player.feature.network.navigation.playlistGalleryEntry
 import com.zflgm.player.settings.navigation.navigateToSettings
 
 fun EntryProviderScope<NavKey>.networkNavGraph(
@@ -41,10 +40,6 @@ fun EntryProviderScope<NavKey>.networkNavGraph(
     )
 
     networkGalleryEntry(
-        onNavigateUp = { backStack.removeLastIfNotRoot() },
-    )
-
-    playlistGalleryEntry(
         onNavigateUp = { backStack.removeLastIfNotRoot() },
     )
 }

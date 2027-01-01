@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +86,7 @@ import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.designsystem.NextIcons
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -239,20 +241,21 @@ private fun GalleryReader(
 
     // The active layout follows the shared current index; switching modes, deleting an image and
     // restoring after a configuration change all keep the reader on the same place in the set.
+    // "Current" is the image nearest the viewport centre, so in the horizontal strip the user can
+    // always tell which photo the title and delete button refer to even when several are visible.
     LaunchedEffect(readingMode, images) {
+        val target = normalizeGalleryIndex(currentIndex, images.size)
         when (readingMode) {
             GalleryReadingMode.CONTINUOUS_VERTICAL -> {
-                val target = normalizeGalleryIndex(currentIndex, images.size)
                 verticalListState.scrollToItem(target)
-                snapshotFlow { verticalListState.firstVisibleItemIndex }
+                snapshotFlow { dominantGalleryIndex(verticalListState, images.size) }
                     .distinctUntilChanged()
                     .collect { page -> currentIndex = normalizeGalleryIndex(page, images.size) }
             }
 
             GalleryReadingMode.CONTINUOUS_HORIZONTAL -> {
-                val target = normalizeGalleryIndex(currentIndex, images.size)
-                horizontalListState.scrollToItem(target)
-                snapshotFlow { horizontalListState.firstVisibleItemIndex }
+                horizontalListState.scrollToItemCentered(target)
+                snapshotFlow { dominantGalleryIndex(horizontalListState, images.size) }
                     .distinctUntilChanged()
                     .collect { page -> currentIndex = normalizeGalleryIndex(page, images.size) }
             }
@@ -311,7 +314,7 @@ private fun GalleryReader(
         scope.launch {
             when (readingMode) {
                 GalleryReadingMode.CONTINUOUS_VERTICAL -> verticalListState.scrollToItem(target)
-                GalleryReadingMode.CONTINUOUS_HORIZONTAL -> horizontalListState.scrollToItem(target)
+                GalleryReadingMode.CONTINUOUS_HORIZONTAL -> horizontalListState.scrollToItemCentered(target)
             }
         }
     }
@@ -329,6 +332,7 @@ private fun GalleryReader(
             GalleryReadingMode.CONTINUOUS_HORIZONTAL -> HorizontalGalleryReader(
                 images = images,
                 listState = horizontalListState,
+                currentIndex = normalizeGalleryIndex(currentIndex, images.size),
                 screenHeightPx = screenHeightPx,
                 decodeWidthPx = horizontalDecodeWidthPx,
                 onToggleChrome = onToggleChrome,
@@ -505,6 +509,7 @@ private fun ContinuousGalleryImage(
 private fun HorizontalGalleryReader(
     images: List<NetworkGalleryImage>,
     listState: LazyListState,
+    currentIndex: Int,
     screenHeightPx: Int,
     decodeWidthPx: Int,
     onToggleChrome: () -> Unit,
@@ -522,6 +527,7 @@ private fun HorizontalGalleryReader(
         items(count = images.size, key = { index -> images[index].path }) { index ->
             HorizontalGalleryImage(
                 image = images[index],
+                isCurrent = index == currentIndex,
                 heightPx = screenHeightPx,
                 widthPx = decodeWidthPx,
             )
@@ -532,6 +538,7 @@ private fun HorizontalGalleryReader(
 @Composable
 private fun HorizontalGalleryImage(
     image: NetworkGalleryImage,
+    isCurrent: Boolean,
     heightPx: Int,
     widthPx: Int,
 ) {
@@ -591,6 +598,16 @@ private fun HorizontalGalleryImage(
 
             is AsyncImagePainter.State.Success -> Unit
         }
+
+        // Continuous horizontal shows several photos at once; outline the centred photo so the
+        // title, counter and delete action all clearly point to the same picture.
+        if (isCurrent) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(CURRENT_IMAGE_BORDER, ReaderAccent),
+            )
+        }
     }
 }
 
@@ -600,13 +617,37 @@ private fun DeleteImageDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val previewRequest = remember(context, image.uri) {
+        ImageRequest.Builder(context)
+            .data(image.uri)
+            .size(GRID_THUMBNAIL_SIZE_PX, GRID_THUMBNAIL_SIZE_PX)
+            .build()
+    }
     NextDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.reader_delete_image_title)) },
         content = {
-            Text(
-                text = stringResource(R.string.reader_delete_image_message, image.name),
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ReaderThumbnailSurface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = previewRequest,
+                        contentDescription = image.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.reader_delete_image_message, image.name),
+                )
+            }
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
@@ -864,6 +905,28 @@ private fun GalleryMessage(
     }
 }
 
+private fun dominantGalleryIndex(state: LazyListState, count: Int): Int {
+    if (count <= 0) return 0
+    val layoutInfo = state.layoutInfo
+    val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
+    val best = layoutInfo.visibleItemsInfo
+        .filter { it.index in 0 until count }
+        .minByOrNull { item ->
+            abs((item.offset + item.size / 2f) - viewportCenter)
+        }
+    return best?.index ?: normalizeGalleryIndex(state.firstVisibleItemIndex, count)
+}
+
+private suspend fun LazyListState.scrollToItemCentered(index: Int) {
+    scrollToItem(index)
+    val layoutInfo = layoutInfo
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
+    val itemCenter = item.offset + item.size / 2f
+    val delta = (itemCenter - viewportCenter).roundToInt()
+    if (delta != 0) scrollBy(delta.toFloat())
+}
+
 private fun galleryImageRequest(
     context: Context,
     image: NetworkGalleryImage,
@@ -900,6 +963,7 @@ private val CONTINUOUS_IMAGE_GAP = CONTINUOUS_IMAGE_GAP_DP.dp
 private val CONTINUOUS_IMAGE_PLACEHOLDER_HEIGHT = CONTINUOUS_IMAGE_PLACEHOLDER_HEIGHT_DP.dp
 private val HORIZONTAL_IMAGE_PLACEHOLDER_WIDTH = HORIZONTAL_IMAGE_PLACEHOLDER_WIDTH_DP.dp
 private val GRID_CURRENT_BORDER = GRID_CURRENT_BORDER_WIDTH.dp
+private val CURRENT_IMAGE_BORDER = GRID_CURRENT_BORDER_WIDTH.dp
 private val ReaderSheetSurface = Color(0xFF0F141C)
 private val ReaderThumbnailSurface = Color(0xFF1B2230)
 private val ReaderAccent = Color(0xFF8AB4FF)
