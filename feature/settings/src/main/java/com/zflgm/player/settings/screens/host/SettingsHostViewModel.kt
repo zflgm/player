@@ -56,6 +56,10 @@ class SettingsHostViewModel(
                 stateInternal.update { it.copy(playerPreferences = preferences) }
             }
         }
+        refreshVideoCacheUsage()
+    }
+
+    private fun refreshVideoCacheUsage() {
         viewModelScope.launch {
             val bytes = videoCache.cachedBytes()
             val maxBytes = videoCache.maxBytes()
@@ -79,6 +83,7 @@ class SettingsHostViewModel(
             is SettingsHostEvent.ConfirmResetSettings -> resetSettings()
             is SettingsHostEvent.ConfirmClearThumbnailCache -> clearThumbnailCache()
             is SettingsHostEvent.ConfirmClearVideoCache -> clearVideoCache()
+            is SettingsHostEvent.RefreshVideoCacheUsage -> refreshVideoCacheUsage()
             is SettingsHostEvent.OpenLibraries -> output.openLibraries()
         }
     }
@@ -214,6 +219,7 @@ sealed interface SettingsHostEvent {
     data object ConfirmResetSettings : SettingsHostEvent
     data object ConfirmClearThumbnailCache : SettingsHostEvent
     data object ConfirmClearVideoCache : SettingsHostEvent
+    data object RefreshVideoCacheUsage : SettingsHostEvent
     data object OpenLibraries : SettingsHostEvent
 }
 

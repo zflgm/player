@@ -3,6 +3,7 @@ package com.zflgm.player.settings.screens.host
 import android.content.Context
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zflgm.player.core.common.extensions.appIcon
 import com.zflgm.player.core.common.extensions.isPipFeatureSupported
@@ -109,6 +112,10 @@ fun SettingsHostScreen(
     canNavigateUp: () -> Boolean = { false },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.onAction(SettingsHostEvent.RefreshVideoCacheUsage)
+        onPauseOrDispose { }
+    }
     SettingsHostScreenContent(
         state = state,
         onAction = viewModel::onAction,
@@ -123,19 +130,23 @@ private fun SettingsHostScreenContent(
     canNavigateUp: Boolean = false,
 ) {
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
     ) {
+        var showCompactDetail by rememberSaveable { mutableStateOf(false) }
         if (maxWidth < 720.dp) {
             CompactSettingsLayout(
                 state = state,
                 onAction = onAction,
                 canNavigateUp = canNavigateUp,
+                showDetail = showCompactDetail,
+                onShowDetailChange = { showCompactDetail = it },
             )
         } else {
             WideSettingsLayout(
                 state = state,
                 onAction = onAction,
                 canNavigateUp = canNavigateUp,
+                onCategorySelected = { showCompactDetail = true },
             )
         }
     }
@@ -175,11 +186,15 @@ private fun WideSettingsLayout(
     state: SettingsHostUiState,
     onAction: (SettingsHostEvent) -> Unit,
     canNavigateUp: Boolean,
+    onCategorySelected: () -> Unit = {},
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         SettingsSidebar(
             selectedCategory = state.selectedCategory,
-            onSelectCategory = { onAction(SettingsHostEvent.SelectCategory(it)) },
+            onSelectCategory = {
+                onAction(SettingsHostEvent.SelectCategory(it))
+                onCategorySelected()
+            },
             canNavigateUp = canNavigateUp,
             onNavigateUp = { onAction(SettingsHostEvent.NavigateUp) },
             modifier = Modifier.width(286.dp).fillMaxHeight(),
@@ -213,14 +228,16 @@ private fun CompactSettingsLayout(
     state: SettingsHostUiState,
     onAction: (SettingsHostEvent) -> Unit,
     canNavigateUp: Boolean,
+    showDetail: Boolean,
+    onShowDetailChange: (Boolean) -> Unit,
 ) {
-    var showDetail by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showDetail) { onShowDetailChange(false) }
     if (!showDetail) {
         SettingsSidebar(
             selectedCategory = state.selectedCategory,
             onSelectCategory = {
                 onAction(SettingsHostEvent.SelectCategory(it))
-                showDetail = true
+                onShowDetailChange(true)
             },
             canNavigateUp = canNavigateUp,
             onNavigateUp = { onAction(SettingsHostEvent.NavigateUp) },
@@ -232,7 +249,7 @@ private fun CompactSettingsLayout(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { showDetail = false }) {
+                IconButton(onClick = { onShowDetailChange(false) }) {
                     Icon(
                         imageVector = NextIcons.ArrowBack,
                         contentDescription = stringResource(R.string.navigate_up),
@@ -264,7 +281,10 @@ private fun SettingsSidebar(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 30.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 30.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1084,6 +1104,9 @@ private fun MediaCacheCategory(
         }
         SettingsOption(value = preset, label = label)
     }
+    val selectedThreshold = PreferencePresets.newVideoThresholdPreset(preferences.newVideoThresholdDays)
+    val selectedThresholdLabel = newMediaThresholdOptions.firstOrNull { it.value == selectedThreshold }?.label.orEmpty()
+    var showThresholdSheet by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingsSectionTitle(text = stringResource(R.string.settings_host_group_library))
@@ -1101,18 +1124,11 @@ private fun MediaCacheCategory(
                 },
             )
             SettingsRowDivider()
-            SettingsSegmentedRow(
+            SettingsSelectRow(
                 title = stringResource(R.string.mark_new_media),
                 description = stringResource(R.string.settings_host_new_media_desc),
-                options = newMediaThresholdOptions,
-                selected = PreferencePresets.newVideoThresholdPreset(preferences.newVideoThresholdDays),
-                onSelect = { preset ->
-                    onAction(
-                        SettingsHostEvent.UpdateApplicationPreferences {
-                            it.copy(newVideoThresholdDays = preset.days)
-                        },
-                    )
-                },
+                valueText = selectedThresholdLabel,
+                onClick = { showThresholdSheet = true },
             )
         }
 
@@ -1170,6 +1186,22 @@ private fun MediaCacheCategory(
                 },
             )
         }
+    }
+
+    if (showThresholdSheet) {
+        SettingsOptionSheet(
+            title = stringResource(R.string.mark_new_media),
+            options = newMediaThresholdOptions,
+            selected = selectedThreshold,
+            onSelect = { preset ->
+                onAction(
+                    SettingsHostEvent.UpdateApplicationPreferences {
+                        it.copy(newVideoThresholdDays = preset.days)
+                    },
+                )
+            },
+            onDismissRequest = { showThresholdSheet = false },
+        )
     }
 }
 

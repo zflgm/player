@@ -221,6 +221,7 @@ private fun VaultPinContent(
             onBiometricAuthenticated?.let { onAuthenticated ->
                 VaultBiometricButton(
                     onAuthenticated = onAuthenticated,
+                    enabled = lockoutRemainingSeconds == 0,
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()

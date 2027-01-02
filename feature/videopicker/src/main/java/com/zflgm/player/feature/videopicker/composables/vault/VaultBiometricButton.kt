@@ -31,11 +31,12 @@ import com.zflgm.player.core.ui.designsystem.NextIcons
 internal fun VaultBiometricButton(
     onAuthenticated: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     if (!rememberVaultBiometricAvailable()) return
 
-    var showPrompt by rememberSaveable { mutableStateOf(true) }
-    if (showPrompt) {
+    var showPrompt by rememberSaveable { mutableStateOf(enabled) }
+    if (showPrompt && enabled) {
         VaultBiometricPrompt(
             title = stringResource(R.string.open_vault),
             negativeButtonText = stringResource(R.string.use_vault_pin),
@@ -49,6 +50,7 @@ internal fun VaultBiometricButton(
     TextButton(
         modifier = modifier,
         onClick = { showPrompt = true },
+        enabled = enabled,
     ) {
         Icon(imageVector = NextIcons.Fingerprint, contentDescription = null)
         Spacer(Modifier.size(8.dp))
