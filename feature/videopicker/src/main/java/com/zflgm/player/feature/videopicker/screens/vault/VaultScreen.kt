@@ -11,6 +11,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -143,6 +144,8 @@ internal fun VaultScreenContent(
             description = stringResource(R.string.enter_vault_pin_description),
             pinErrorCount = state.pinErrorCount,
             errorMessage = stringResource(R.string.incorrect_pin),
+            lockoutRemainingSeconds = state.lockoutRemainingSeconds,
+            remainingAttempts = (VAULT_MAX_PIN_ATTEMPTS - state.pinErrorCount).coerceAtLeast(0),
             onSubmit = { onAction(VaultAction.SubmitUnlockPin(it)) },
             onBiometricAuthenticated = if (state.biometricEnabled) {
                 { onAction(VaultAction.BiometricAuthenticated) }
@@ -193,6 +196,8 @@ private fun VaultPinContent(
     onSubmit: (String) -> Unit,
     onNavigateUp: () -> Unit,
     errorMessage: String = "",
+    lockoutRemainingSeconds: Int = 0,
+    remainingAttempts: Int? = null,
     onBiometricAuthenticated: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -231,6 +236,8 @@ private fun VaultPinContent(
             description = description,
             pinErrorCount = pinErrorCount,
             errorMessage = errorMessage,
+            lockoutRemainingSeconds = lockoutRemainingSeconds,
+            remainingAttempts = remainingAttempts,
             onSubmit = onSubmit,
         )
     }
@@ -244,18 +251,31 @@ private fun PinEntryContent(
     pinErrorCount: Int,
     errorMessage: String,
     onSubmit: (String) -> Unit,
+    lockoutRemainingSeconds: Int = 0,
+    remainingAttempts: Int? = null,
 ) {
     // pin resets on every wrong attempt because pinErrorCount increments each time
     var pin by rememberSaveable(pinErrorCount) { mutableStateOf("") }
-    // showError is true whenever there has been at least one error, resets when pinErrorCount resets to 0
-    var showError by rememberSaveable(pinErrorCount) { mutableStateOf(pinErrorCount > 0) }
 
-    val context = LocalContext.current
-    val isTv = remember { context.isTelevision }
+    val lockedOut = lockoutRemainingSeconds > 0
+    // Error stays visible until the user starts typing again; resets on every new failed attempt
+    // or when a lockout starts / ends.
+    var errorDismissed by remember(pinErrorCount, lockedOut) { mutableStateOf(false) }
+    val showError = (pinErrorCount > 0 || lockedOut) && !errorDismissed
+    val errorText = when {
+        lockedOut -> stringResource(R.string.vault_pin_locked_out, lockoutRemainingSeconds)
+        pinErrorCount > 0 -> errorMessage
+        else -> ""
+    }
+    val hintText = if (showError && !lockedOut && remainingAttempts != null) {
+        stringResource(R.string.vault_pin_attempts_remaining, remainingAttempts)
+    } else {
+        ""
+    }
 
     val onDigit: (Char) -> Unit = { digit ->
-        if (pin.length < VAULT_PIN_LENGTH) {
-            showError = false
+        if (!lockedOut && pin.length < VAULT_PIN_LENGTH) {
+            errorDismissed = true
             pin += digit
             if (pin.length == VAULT_PIN_LENGTH) {
                 onSubmit(pin)
@@ -266,53 +286,62 @@ private fun PinEntryContent(
         if (pin.isNotEmpty()) pin = pin.dropLast(1)
     }
 
-    if (isTv) {
-        // Landscape two-pane layout: the info sits on the left, the keypad (kept at a comfortable
-        // width so the keys don't stretch across the screen) on the right.
-        Row(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PinEntryHeader(
-                modifier = Modifier.weight(1f),
-                title = title,
-                description = description,
-                filledCount = pin.length,
-                showError = showError,
-                errorMessage = errorMessage,
-            )
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+    // Use the available space instead of a TV flag: a landscape tablet gets a two-pane layout
+    // with a bounded keypad, while narrow/portrait screens scroll so no key is ever clipped.
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val useWideLayout = maxWidth >= 720.dp && maxWidth > maxHeight
+        if (useWideLayout) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(56.dp),
+            ) {
+                PinEntryHeader(
+                    modifier = Modifier.weight(1f),
+                    title = title,
+                    description = description,
+                    filledCount = pin.length,
+                    showError = showError,
+                    errorMessage = errorText,
+                    hintMessage = hintText,
+                )
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    PinKeypad(
+                        modifier = Modifier.widthIn(max = 340.dp),
+                        enabled = !lockedOut,
+                        onDigit = onDigit,
+                        onBackspace = onBackspace,
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(modifier = Modifier.size(16.dp))
+                PinEntryHeader(
+                    title = title,
+                    description = description,
+                    filledCount = pin.length,
+                    showError = showError,
+                    errorMessage = errorText,
+                    hintMessage = hintText,
+                )
+                Spacer(modifier = Modifier.size(28.dp))
                 PinKeypad(
-                    modifier = Modifier.widthIn(max = 360.dp),
+                    modifier = Modifier.widthIn(max = 320.dp),
+                    enabled = !lockedOut,
                     onDigit = onDigit,
                     onBackspace = onBackspace,
                 )
+                Spacer(modifier = Modifier.size(16.dp))
             }
-        }
-    } else {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(modifier = Modifier.size(16.dp))
-            PinEntryHeader(
-                title = title,
-                description = description,
-                filledCount = pin.length,
-                showError = showError,
-                errorMessage = errorMessage,
-            )
-            Spacer(modifier = Modifier.size(32.dp))
-            PinKeypad(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                onDigit = onDigit,
-                onBackspace = onBackspace,
-            )
-            Spacer(modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -325,6 +354,7 @@ private fun PinEntryHeader(
     showError: Boolean,
     errorMessage: String,
     modifier: Modifier = Modifier,
+    hintMessage: String = "",
 ) {
     Column(
         modifier = modifier,
@@ -366,6 +396,14 @@ private fun PinEntryHeader(
                 text = errorMessage,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (showError && hintMessage.isNotEmpty()) {
+            Text(
+                text = hintMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }

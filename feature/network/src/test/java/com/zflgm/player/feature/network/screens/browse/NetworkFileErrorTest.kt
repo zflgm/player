@@ -35,38 +35,26 @@ class NetworkFileErrorTest {
     }
 
     @Test
-    fun `maps HTTP and FTP failures`() {
+    fun `maps generic filesystem failure messages`() {
         assertEquals(
             NetworkFileErrorKind.NOT_FOUND,
-            classifyNetworkFileError(IllegalStateException("HTTP 404 Not Found")).kind,
-        )
-        assertEquals(
-            NetworkFileErrorKind.PERMISSION_DENIED,
-            classifyNetworkFileError(IllegalStateException("HTTP 403 Forbidden")).kind,
+            classifyNetworkFileError(IllegalStateException("no such file or directory")).kind,
         )
         assertEquals(
             NetworkFileErrorKind.ALREADY_EXISTS,
-            classifyNetworkFileError(IllegalStateException("HTTP 409 Conflict")).kind,
-        )
-        assertEquals(
-            NetworkFileErrorKind.NOT_FOUND,
-            classifyNetworkFileError(IllegalStateException("550 No such file or directory")).kind,
-        )
-        assertEquals(
-            NetworkFileErrorKind.PERMISSION_DENIED,
-            classifyNetworkFileError(IllegalStateException("550 Permission denied")).kind,
+            classifyNetworkFileError(IllegalStateException("destination already exists")).kind,
         )
         assertEquals(
             NetworkFileErrorKind.INVALID_NAME,
-            classifyNetworkFileError(IllegalStateException("553 File name not allowed")).kind,
+            classifyNetworkFileError(IllegalStateException("File name too long")).kind,
         )
         assertEquals(
             NetworkFileErrorKind.STORAGE_FULL,
-            classifyNetworkFileError(IllegalStateException("552 Disk full")).kind,
+            classifyNetworkFileError(IllegalStateException("No space left on device")).kind,
         )
         assertEquals(
             NetworkFileErrorKind.UNSUPPORTED,
-            classifyNetworkFileError(IllegalStateException("502 Command not implemented")).kind,
+            classifyNetworkFileError(UnsupportedOperationException("not supported")).kind,
         )
     }
 
@@ -100,7 +88,7 @@ class NetworkFileErrorTest {
 
     @Test
     fun `finds the relevant cause inside a wrapped exception chain`() {
-        val wrapped = IllegalStateException("Move failed", RuntimeException("HTTP 403 Forbidden"))
+        val wrapped = IllegalStateException("Move failed", RuntimeException("STATUS_ACCESS_DENIED"))
         val failure = classifyNetworkFileError(wrapped)
         assertEquals(NetworkFileErrorKind.PERMISSION_DENIED, failure.kind)
         assertEquals("Move failed", failure.detail)

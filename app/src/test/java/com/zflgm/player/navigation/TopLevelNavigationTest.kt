@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.zflgm.player.feature.playlist.navigation.PlaylistDetailRoute
+import com.zflgm.player.feature.playlist.navigation.PlaylistPickerRoute
 import com.zflgm.player.settings.navigation.SettingsRoute
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -104,6 +105,85 @@ class TopLevelNavigationTest {
 
         playlistStack.removeLastOrNull()
         state.switchTo(TopLevelDestination.PLAYLISTS.route)
+        assert(state.keepsTopLevelChrome)
+    }
+
+    @Test
+    fun motionCategoriesUseExplicitRouteTypesInsteadOfSerializedText() {
+        val detailKey = Pair(
+            PlaylistDetailRoute(7).toString(),
+            PlaylistDetailRoute::class.toString(),
+        )
+        val pickerKey = Pair(
+            PlaylistPickerRoute(playlistId = 7).toString(),
+            PlaylistPickerRoute::class.toString(),
+        )
+        val settingsKey = Pair(SettingsRoute.toString(), SettingsRoute::class.toString())
+
+        assertEquals(NavMotion.INSTANT, PlaylistDetailRoute(7).routeMotionCategory())
+        assertEquals(NavMotion.INSTANT, PlaylistPickerRoute(playlistId = 7).routeMotionCategory())
+        assertEquals(NavMotion.INSTANT, detailKey.routeMotionCategory())
+        assertEquals(NavMotion.INSTANT, pickerKey.routeMotionCategory())
+        assertEquals(NavMotion.DRILL_DOWN, SettingsRoute.routeMotionCategory())
+        assertEquals(NavMotion.DRILL_DOWN, settingsKey.routeMotionCategory())
+
+        assertEquals(
+            NavMotion.TAB_SWITCH,
+            resolveNavMotion(
+                initialContentKeys = listOf(settingsKey),
+                targetContentKeys = listOf(TopLevelDestination.MEDIA.route),
+                betweenTopLevelDestinations = true,
+            ),
+        )
+        assertEquals(
+            NavMotion.DRILL_DOWN,
+            resolveNavMotion(
+                initialContentKeys = listOf(settingsKey),
+                targetContentKeys = listOf(Pair("SettingsLibraries", "SettingsLibraries")),
+                betweenTopLevelDestinations = false,
+            ),
+        )
+        assertEquals(
+            NavMotion.INSTANT,
+            resolveNavMotion(
+                initialContentKeys = listOf(settingsKey),
+                targetContentKeys = listOf(pickerKey),
+                betweenTopLevelDestinations = false,
+            ),
+        )
+        assertEquals(
+            NavMotion.INSTANT,
+            resolveNavMotion(
+                initialContentKeys = listOf(detailKey),
+                targetContentKeys = listOf(TopLevelDestination.PLAYLISTS.route),
+                betweenTopLevelDestinations = true,
+            ),
+        )
+    }
+
+    @Test
+    fun motionTokensMatchUnifiedTransitionSpec() {
+        assertEquals(160, NavMotionTokens.TAB_ENTER_MILLIS)
+        assertEquals(120, NavMotionTokens.TAB_EXIT_MILLIS)
+        assertEquals(200, NavMotionTokens.DRILL_ENTER_MILLIS)
+        assertEquals(140, NavMotionTokens.DRILL_EXIT_MILLIS)
+    }
+
+    @Test
+    fun settingsCategorySwitchingStaysOnSingleRouteAndKeepsTopLevelChrome() {
+        val stacks = TopLevelDestination.entries.associate { destination ->
+            destination.route to NavBackStack<NavKey>(destination.route)
+        }
+        val state = TopLevelNavState(
+            destinations = TopLevelDestination.entries,
+            backStacks = stacks,
+            selectedIndexState = mutableIntStateOf(0),
+        )
+        state.switchTo(TopLevelDestination.SETTINGS.route)
+        val settingsStack = stacks.getValue(TopLevelDestination.SETTINGS.route)
+
+        assertEquals(listOf(SettingsRoute), settingsStack)
+        assert(state.isAtTopLevel)
         assert(state.keepsTopLevelChrome)
     }
 

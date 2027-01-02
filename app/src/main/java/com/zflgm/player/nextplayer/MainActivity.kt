@@ -60,6 +60,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.media.services.MediaOperationsService
+import com.zflgm.player.core.model.NavButtonSize
 import com.zflgm.player.core.model.ThemeConfig
 import com.zflgm.player.core.ui.components.LocalNavigationBottomPadding
 import com.zflgm.player.core.ui.components.LocalTopLevelBottomBarVisibleSetter
@@ -125,10 +126,20 @@ class MainActivity : FragmentActivity() {
                 )
             }
 
+            val uiFontScale = when (val currentState = state) {
+                is MainActivityUiState.Success -> currentState.preferences.uiFontSize.scale
+                MainActivityUiState.Loading -> 1f
+            }
+            val navButtonSize = when (val currentState = state) {
+                is MainActivityUiState.Success -> currentState.preferences.navButtonSize
+                MainActivityUiState.Loading -> NavButtonSize.LARGE
+            }
+
             PlayerTheme(
                 darkTheme = shouldUseDarkTheme,
                 highContrastDarkTheme = shouldUseHighContrastDarkTheme(state = state),
                 dynamicColor = shouldUseDynamicTheming(state = state),
+                fontScale = uiFontScale,
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -154,6 +165,7 @@ class MainActivity : FragmentActivity() {
                     NavigationLayout(
                         state = navState,
                         showBottomBar = showTopLevelBottomBar,
+                        navButtonSize = navButtonSize,
                     ) { layoutPaddingValues ->
                         val railPadding = layoutPaddingValues.calculateStartPadding(LocalLayoutDirection.current)
                         val navigationInsetsDecorator = remember(navState, railPadding) {
@@ -178,13 +190,13 @@ class MainActivity : FragmentActivity() {
                                 entries = navState.rememberEntries(provider, navigationInsetsDecorator),
                                 onBack = { navState.goBack() },
                                 transitionSpec = {
-                                    navState.navigationTransition(initialState, targetState, forward = true)
+                                    navState.navigationTransition(initialState, targetState)
                                 },
                                 popTransitionSpec = {
-                                    navState.navigationTransition(initialState, targetState, forward = false)
+                                    navState.navigationTransition(initialState, targetState)
                                 },
                                 predictivePopTransitionSpec = {
-                                    navState.navigationTransition(initialState, targetState, forward = false)
+                                    navState.navigationTransition(initialState, targetState)
                                 },
                             )
                         }
@@ -200,6 +212,7 @@ fun NavigationLayout(
     modifier: Modifier = Modifier,
     state: TopLevelNavState,
     showBottomBar: Boolean,
+    navButtonSize: NavButtonSize = NavButtonSize.LARGE,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -236,6 +249,7 @@ fun NavigationLayout(
         if (showNavRail && showNavigation) {
             NextNavigationRail(
                 state = state,
+                navButtonSize = navButtonSize,
                 modifier = Modifier.onSizeChanged { railWidth = with(density) { it.width.toDp() } },
             )
         }

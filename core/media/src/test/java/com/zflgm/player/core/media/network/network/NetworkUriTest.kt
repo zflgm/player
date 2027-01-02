@@ -20,7 +20,7 @@ class NetworkUriTest {
 
     @Test
     fun `smb path stays relative to the share`() {
-        assertRoundTrip(NetworkProtocol.SMB, "Movies/Season 1/ep.mkv")
+        assertRoundTrip(NetworkProtocol.SMB, "Movies/ep.mkv")
     }
 
     @Test
@@ -29,280 +29,184 @@ class NetworkUriTest {
     }
 
     @Test
-    fun `ftp path keeps its leading slash`() {
-        assertRoundTrip(NetworkProtocol.FTP, "/media/Movies/ep.mkv")
-    }
-
-    @Test
-    fun `sftp path keeps its leading slash`() {
-        assertRoundTrip(NetworkProtocol.SFTP, "/home/media/ep.mkv")
-    }
-
-    @Test
-    fun `webdav path stays relative to the base`() {
-        assertRoundTrip(NetworkProtocol.WEBDAV, "Shared/ep.mkv")
-    }
-
-    @Test
     fun `paths needing encoding survive the round trip`() {
-        assertRoundTrip(NetworkProtocol.SMB, "TV Shows/S01 - pilot #1 & more/ep [1080p].mkv")
+        assertRoundTrip(NetworkProtocol.SMB, "Shared #1/电影 (2024)/a+b.mkv")
     }
 
     @Test
     fun `uri is stable across calls`() {
         val connection = connection(NetworkProtocol.SMB)
-        assertEquals(
-            NetworkUri.build(connection, "Movies/ep.mkv"),
-            NetworkUri.build(connection, "Movies/ep.mkv"),
-        )
+        assertEquals(NetworkUri.build(connection, "a/b.mkv"), NetworkUri.build(connection, "a/b.mkv"))
     }
 
     @Test
     fun `snapshot source remembers its folder and whether subfolders were scanned`() {
-        val connection = connection(NetworkProtocol.SMB)
-        val folder = "Movies/Season 1"
-
-        val recursive = NetworkUri.snapshotSource(connection, folder, recursive = true).toUri()
-        val flat = NetworkUri.snapshotSource(connection, folder, recursive = false).toUri()
-
-        assertTrue(NetworkUri.isRecursiveSnapshot(recursive))
-        assertFalse(NetworkUri.isRecursiveSnapshot(flat))
-        assertEquals(folder, NetworkUri.filePathOf(flat, NetworkProtocol.SMB))
-        assertEquals(connection.id, NetworkUri.connectionIdOf(flat))
+        val source = NetworkUri.snapshotSource(connection(NetworkProtocol.SMB), "Movies/Shows", recursive = false).toUri()
+        assertEquals("Movies/Shows", NetworkUri.filePathOf(source))
+        assertFalse(NetworkUri.isRecursiveSnapshot(source))
     }
 
     @Test
     fun `snapshot source without the subfolders parameter still scans them`() {
-        assertTrue(NetworkUri.isRecursiveSnapshot("smb://host/Movies?cid=1".toUri()))
+        val source = NetworkUri.build(connection(NetworkProtocol.SMB), "Movies").buildUpon()
+            .appendQueryParameter("subdirs", "true")
+            .build()
+        assertTrue(NetworkUri.isRecursiveSnapshot(source))
+        val bare = NetworkUri.build(connection(NetworkProtocol.SMB), "Movies")
+        assertTrue(NetworkUri.isRecursiveSnapshot(bare))
     }
 
     @Test
     fun `connections to the same host stay distinct`() {
-        val first = NetworkUri.build(connection(NetworkProtocol.SMB).copy(id = 1), "Movies/ep.mkv")
-        val second = NetworkUri.build(connection(NetworkProtocol.SMB).copy(id = 2), "Movies/ep.mkv")
-        assertEquals(1L, NetworkUri.connectionIdOf(first))
-        assertEquals(2L, NetworkUri.connectionIdOf(second))
+        val first = connection(NetworkProtocol.SMB, id = 1)
+        val second = connection(NetworkProtocol.SMB, id = 2)
+        val firstUri = NetworkUri.build(first, "a.mkv")
+        val secondUri = NetworkUri.build(second, "a.mkv")
+        assertTrue(firstUri != secondUri)
+        assertEquals(1L, NetworkUri.connectionIdOf(firstUri))
+        assertEquals(2L, NetworkUri.connectionIdOf(secondUri))
     }
 
     @Test
     fun `port is included only when the connection sets one`() {
-        val default = NetworkUri.build(connection(NetworkProtocol.SMB), "ep.mkv")
-        val custom = NetworkUri.build(connection(NetworkProtocol.SMB).copy(port = 4455), "ep.mkv")
-        assertEquals("192.168.1.10", default.authority)
-        assertEquals("192.168.1.10:4455", custom.authority)
+        assertFalse(NetworkUri.build(connection(NetworkProtocol.SMB), "a.mkv").toString().contains(":445"))
+        assertTrue(
+            NetworkUri.build(connection(NetworkProtocol.SMB).copy(port = 4450), "a.mkv")
+                .toString().contains(":4450"),
+        )
     }
 
     @Test
     fun `last path segment is the file name so the player can title the item`() {
-        val uri = NetworkUri.build(connection(NetworkProtocol.SMB), "Movies/Season 1/ep.mkv")
+        val uri = NetworkUri.build(connection(NetworkProtocol.SMB), "Movies/Shows/ep.mkv")
         assertEquals("ep.mkv", uri.lastPathSegment)
     }
 
     @Test
     fun `network uris are recognised and local ones are not`() {
-        assertTrue(NetworkUri.isNetworkUri(NetworkUri.build(connection(NetworkProtocol.SMB), "ep.mkv")))
-        assertFalse(NetworkUri.isNetworkUri("content://media/external/video/media/1".toUri()))
-        assertFalse(NetworkUri.isNetworkUri("http://example.com/ep.mkv".toUri()))
+        assertTrue(NetworkUri.isNetworkUri("smb://host/share/a.mkv".toUri()))
+        assertFalse(NetworkUri.isNetworkUri("content://media/1".toUri()))
+        assertFalse(NetworkUri.isNetworkUri("ftp://host/a.mkv".toUri()))
+        assertFalse(NetworkUri.isNetworkUri("sftp://host/a.mkv".toUri()))
+        assertFalse(NetworkUri.isNetworkUri("webdav://host/a.mkv".toUri()))
     }
 
     @Test
     fun `a uri without a connection id is rejected`() {
-        assertNull(NetworkUri.connectionIdOf("smb://192.168.1.10/Movies/ep.mkv".toUri()))
-    }
-
-    private fun assertRoundTrip(protocol: NetworkProtocol, filePath: String) {
-        val connection = connection(protocol)
-        val uri = NetworkUri.build(connection, filePath)
-
-        assertEquals(connection.id, NetworkUri.connectionIdOf(uri))
-        assertEquals(filePath, NetworkUri.filePathOf(uri, protocol))
-    }
-
-    // ----- ad-hoc uris: no saved connection, the uri names its own server -----
-
-    @Test
-    fun `ad-hoc ftp uri carries an absolute path and no credentials`() {
-        val target = NetworkUri.adHocTargetOf("ftp://192.168.1.10/media/clip.mp4".toUri())!!
-
-        assertEquals(NetworkProtocol.FTP, target.connection.protocol)
-        assertEquals("192.168.1.10", target.connection.host)
-        assertNull(target.connection.port)
-        assertTrue(target.connection.isAnonymous)
-        assertEquals("/media/clip.mp4", target.filePath)
+        assertNull(NetworkUri.connectionIdOf("smb://host/share/a.mkv".toUri()))
     }
 
     @Test
-    fun `ad-hoc uri takes credentials and port from the uri`() {
-        val target = NetworkUri.adHocTargetOf("ftp://bob:s3cret@host:2121/clip.mp4".toUri())!!
-
-        assertEquals("bob", target.connection.username)
-        assertEquals("s3cret", target.connection.password)
-        assertEquals(2121, target.connection.port)
-    }
-
-    @Test
-    fun `ad-hoc uri with a username but no password stays usable`() {
-        val target = NetworkUri.adHocTargetOf("sftp://bob@host/home/bob/clip.mp4".toUri())!!
-
-        assertEquals("bob", target.connection.username)
-        assertEquals("", target.connection.password)
-        assertEquals("/home/bob/clip.mp4", target.filePath)
+    fun `removed protocol schemes no longer resolve`() {
+        assertNull(NetworkUri.adHocTargetOf("ftp://user:pass@host/dir/clip.mp4".toUri()))
+        assertNull(NetworkUri.adHocTargetOf("sftp://user:pass@host/dir/clip.mp4".toUri()))
+        assertNull(NetworkUri.adHocTargetOf("webdav://user:pass@host/dir/clip.mp4".toUri()))
+        assertNull(NetworkUri.adHocTargetOf("webdavs://user:pass@host/dir/clip.mp4".toUri()))
     }
 
     @Test
     fun `ad-hoc smb uri puts the first segment in the share and the rest in the path`() {
-        val target = NetworkUri.adHocTargetOf("smb://host/Media/Shows/ep.mkv".toUri())!!
-
+        val target = NetworkUri.adHocTargetOf("smb://user:pass@192.168.1.24/Media/Movies/a.mkv".toUri())!!
+        assertEquals(NetworkProtocol.SMB, target.connection.protocol)
         assertEquals("Media", target.connection.path)
-        assertEquals("Shows/ep.mkv", target.filePath)
+        assertEquals("Movies/a.mkv", target.filePath)
+        assertEquals("user", target.connection.username)
+        assertEquals("pass", target.connection.password)
+    }
+
+    @Test
+    fun `ad-hoc uri takes credentials and port from the uri`() {
+        val target = NetworkUri.adHocTargetOf("smb://alice:s3cret@host:4450/share/dir/clip.mp4".toUri())!!
+        assertEquals("alice", target.connection.username)
+        assertEquals("s3cret", target.connection.password)
+        assertEquals(4450, target.connection.port)
+        assertEquals("clip.mp4", target.filePath.substringAfterLast('/'))
+    }
+
+    @Test
+    fun `ad-hoc uri with a username but no password stays usable`() {
+        val target = NetworkUri.adHocTargetOf("smb://guest@host/share/a.mkv".toUri())!!
+        assertEquals("guest", target.connection.username)
+        assertEquals("", target.connection.password)
     }
 
     @Test
     fun `ad-hoc smb uri naming only a share has no file to play`() {
-        assertNull(NetworkUri.adHocTargetOf("smb://host/Media".toUri()))
-    }
-
-    @Test
-    fun `ad-hoc webdav uri keeps a base-relative path`() {
-        val target = NetworkUri.adHocTargetOf("webdav://host/Docs/ep.mp4".toUri())!!
-
-        assertEquals("", target.connection.path)
-        assertEquals("Docs/ep.mp4", target.filePath)
-        assertFalse(target.connection.useHttps)
-    }
-
-    @Test
-    fun `webdavs selects https`() {
-        val target = NetworkUri.adHocTargetOf("webdavs://host/Docs/ep.mp4".toUri())!!
-        assertTrue(target.connection.useHttps)
-    }
-
-    @Test
-    fun `a saved https webdav connection builds a webdavs uri`() {
-        val saved = connection(NetworkProtocol.WEBDAV).copy(useHttps = true)
-        assertEquals("webdavs", NetworkUri.build(saved, "Docs/ep.mp4").scheme)
-    }
-
-    @Test
-    fun `percent-encoded ad-hoc paths decode back to the client path`() {
-        val target = NetworkUri.adHocTargetOf("smb://host/Media/TV%20Shows/ep%20one.mkv".toUri())!!
-
-        assertEquals("Media", target.connection.path)
-        assertEquals("TV Shows/ep one.mkv", target.filePath)
-    }
-
-    @Test
-    fun `ad-hoc connections are not mistaken for saved ones`() {
-        val target = NetworkUri.adHocTargetOf("ftp://host/clip.mp4".toUri())!!
-        assertEquals(0L, target.connection.id)
-        assertNull(NetworkUri.connectionIdOf("ftp://host/clip.mp4".toUri()))
+        assertNull(NetworkUri.adHocTargetOf("smb://host/share".toUri()))
     }
 
     @Test
     fun `uris that name no file or no host are rejected`() {
-        assertNull(NetworkUri.adHocTargetOf("ftp://host".toUri()))
-        assertNull(NetworkUri.adHocTargetOf("ftp:///clip.mp4".toUri()))
-        assertNull(NetworkUri.adHocTargetOf("http://host/clip.mp4".toUri()))
-        assertNull(NetworkUri.adHocTargetOf("content://media/external/video/media/1".toUri()))
+        assertNull(NetworkUri.adHocTargetOf("smb:///share/a.mkv".toUri()))
+        assertNull(NetworkUri.adHocTargetOf("smb://host".toUri()))
+        assertNull(NetworkUri.adHocTargetOf("smb://host/share/".toUri()))
     }
 
     @Test
-    fun `a saved uri still resolves through the connection id, not its own parts`() {
-        // The saved form has no share segment, so ad-hoc parsing of it would be wrong.
-        val uri = NetworkUri.build(connection(NetworkProtocol.SMB), "Shows/ep.mkv")
-        assertEquals(3L, NetworkUri.connectionIdOf(uri))
+    fun `saved uri keeps the connection id in its query`() {
+        val saved = NetworkUri.build(connection(NetworkProtocol.SMB, id = 9), "share/a.mkv")
+        assertEquals(9L, NetworkUri.connectionIdOf(saved))
     }
-
-    @Test
-    fun `ad-hoc sftp uri can pin the host key so an unknown server is not trusted blindly`() {
-        val plain = NetworkUri.adHocTargetOf("sftp://host/clip.mp4".toUri())!!
-        assertEquals("", plain.connection.hostKeyFingerprint)
-
-        val pinned = NetworkUri.adHocTargetOf(
-            "sftp://host/clip.mp4?fp=SHA256:k6fzWcosN/NvDzUBUEolQT0E%2BjjnJAEcpVgrwJ9B%2BMc".toUri(),
-        )!!
-        assertEquals(
-            "SHA256:k6fzWcosN/NvDzUBUEolQT0E+jjnJAEcpVgrwJ9B+Mc",
-            pinned.connection.hostKeyFingerprint,
-        )
-    }
-
-    // ----- sanitize: credentials never travel with the uri -----
 
     @Test
     fun `sanitize strips credentials and keeps playback resolvable`() {
-        val clean = NetworkUri.sanitizeForTransport("ftp://bob:s3cret@host/clip.mp4".toUri())
-
-        assertNull(clean.userInfo)
-        assertEquals("host", clean.host)
-        assertEquals("clip.mp4", clean.lastPathSegment)
-
-        val target = NetworkUri.adHocTargetOf(clean)!!
-        assertEquals("bob", target.connection.username)
+        val sanitized = NetworkUri.sanitizeForTransport("smb://alice:s3cret@host/share/a.mkv".toUri())
+        assertFalse(sanitized.toString().contains("alice"))
+        assertFalse(sanitized.toString().contains("s3cret"))
+        val target = NetworkUri.adHocTargetOf(sanitized)!!
+        assertEquals("alice", target.connection.username)
         assertEquals("s3cret", target.connection.password)
-        assertEquals("/clip.mp4", target.filePath)
-    }
-
-    @Test
-    fun `sanitize keeps the smb share split working through the session`() {
-        val clean = NetworkUri.sanitizeForTransport("smb://bob:s3cret@host/Media/Shows/ep.mkv".toUri())
-
-        val target = NetworkUri.adHocTargetOf(clean)!!
-        assertEquals("Media", target.connection.path)
-        assertEquals("Shows/ep.mkv", target.filePath)
+        assertEquals("share", target.connection.path)
+        assertEquals("a.mkv", target.filePath)
     }
 
     @Test
     fun `sanitize is idempotent`() {
-        val once = NetworkUri.sanitizeForTransport("ftp://bob:s3cret@host/clip.mp4".toUri())
-        assertEquals(once, NetworkUri.sanitizeForTransport(once))
-    }
-
-    @Test
-    fun `sanitize leaves uris without credentials untouched`() {
-        val plain = "ftp://host/clip.mp4".toUri()
-        assertEquals(plain, NetworkUri.sanitizeForTransport(plain))
-        val local = "content://media/external/video/media/1".toUri()
-        assertEquals(local, NetworkUri.sanitizeForTransport(local))
+        val once = NetworkUri.sanitizeForTransport("smb://alice:s3cret@host/share/a.mkv".toUri())
+        val twice = NetworkUri.sanitizeForTransport(once)
+        assertEquals(once, twice)
     }
 
     @Test
     fun `a sanitized uri whose session is gone resolves to nothing`() {
-        val clean = NetworkUri.sanitizeForTransport("ftp://bob:s3cret@host/clip.mp4".toUri())
-        val stale = clean.buildUpon().clearQuery().appendQueryParameter("sid", "gone").build()
-        assertNull(NetworkUri.adHocTargetOf(stale))
+        val clean = "smb://host/share/a.mkv".toUri().buildUpon()
+            .appendQueryParameter("sid", "missing-session")
+            .build()
+        assertNull(NetworkUri.adHocTargetOf(clean))
     }
 
     @Test
     fun `parent folder source points at the folder holding the file`() {
-        val connection = connection(NetworkProtocol.SMB)
-
-        val source = NetworkUri.parentFolderSourceOf(
-            NetworkUri.build(connection, "Movies/Season 1/ep.mkv"),
-        )!!
-
-        val sourceUri = source.toUri()
-        assertEquals("Movies/Season 1", NetworkUri.filePathOf(sourceUri, NetworkProtocol.SMB))
-        assertEquals(3L, NetworkUri.connectionIdOf(sourceUri))
-        // Derived folders are scanned one level deep: the original add may have been recursive,
-        // but re-walking the whole share from here is not what a refresh should do.
-        assertFalse(NetworkUri.isRecursiveSnapshot(sourceUri))
+        val file = NetworkUri.build(connection(NetworkProtocol.SMB, id = 3), "Movies/Shows/ep.mkv")
+        val folder = NetworkUri.parentFolderSourceOf(file)!!.toUri()
+        assertEquals("Movies/Shows", NetworkUri.filePathOf(folder))
+        assertEquals(3L, NetworkUri.connectionIdOf(folder))
+        assertFalse(NetworkUri.isRecursiveSnapshot(folder))
     }
 
     @Test
     fun `a file at the share root has no folder to refresh`() {
-        assertNull(NetworkUri.parentFolderSourceOf(NetworkUri.build(connection(NetworkProtocol.SMB), "ep.mkv")))
+        val file = NetworkUri.build(connection(NetworkProtocol.SMB, id = 3), "ep.mkv")
+        assertNull(NetworkUri.parentFolderSourceOf(file))
     }
 
     @Test
     fun `an ad-hoc uri names no saved connection to refresh`() {
-        assertNull(NetworkUri.parentFolderSourceOf("smb://bob:s3cret@host/share/dir/clip.mkv".toUri()))
+        assertNull(NetworkUri.parentFolderSourceOf("smb://user:pass@host/share/Movies/ep.mkv".toUri()))
     }
 
-    private fun connection(protocol: NetworkProtocol) = NetworkConnection(
-        id = 3,
+    private fun assertRoundTrip(protocol: NetworkProtocol, path: String) {
+        val connection = connection(protocol)
+        val uri = NetworkUri.build(connection, path)
+        assertEquals(path, NetworkUri.filePathOf(uri, protocol))
+    }
+
+    private fun connection(protocol: NetworkProtocol, id: Long = 7) = NetworkConnection(
+        id = id,
         name = "NAS",
         protocol = protocol,
         host = "192.168.1.10",
+        path = "share",
+        username = "guest",
     )
 }

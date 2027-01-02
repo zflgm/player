@@ -759,10 +759,15 @@ class PlayerService : MediaSessionService() {
         val renderersFactory = NextRenderersFactory(applicationContext).setDecoderManager(decoderManager)
 
         trackSelector = DefaultTrackSelector(applicationContext).apply {
+            val subtitleDisabled = playerPreferences.preferredSubtitleLanguage ==
+                PlayerPreferences.PREFERRED_SUBTITLE_LANGUAGE_NONE
             setParameters(
                 buildUponParameters()
                     .setPreferredAudioLanguage(playerPreferences.preferredAudioLanguage)
-                    .setPreferredTextLanguage(playerPreferences.preferredSubtitleLanguage),
+                    .setPreferredTextLanguage(
+                        playerPreferences.preferredSubtitleLanguage.takeUnless { subtitleDisabled }.orEmpty(),
+                    )
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subtitleDisabled),
             )
         }
 

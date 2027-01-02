@@ -11,7 +11,7 @@
 
 - `app/`：应用入口、顶层导航、播放器/图库壳层
 - `core/model` / `core/domain` / `core/data` / `core/database` / `core/datastore`：偏好、数据仓库、Room 数据库、DataStore
-- `core/media`：SMB/FTP/SFTP/WebDAV 客户端、网络数据源、缓存与预取
+- `core/media`：SMB 客户端（仅保留 SMB）、网络数据源、缓存与预取
 - `core/ui`：设计系统、通用组件、图库状态
 - `feature/player`：播放服务、播放器控制与手势
 - `feature/network`：网络浏览与图库
@@ -76,7 +76,7 @@
 
 ### 3.3 图库与缓存
 
-- 全屏图片阅读器使用连续横向浏览、邻图预加载、双指/双击缩放；状态逻辑在 `core/ui/gallery/GalleryReaderState.kt`。
+- 全屏图片阅读器支持连续竖向、连续横向、单图三种模式循环，支持图片网格跳转、邻图预加载、双指/双击缩放；状态逻辑在 `core/ui/gallery/GalleryReaderState.kt`。
 - 网络图片经 Coil 加载并缓存；播放视频时网络图片请求需要为播放让路。
 - 删除 NAS 原图时要同步清理播放列表对应项；区分“网络只读预览”和“播放列表内可删除”的边界。
 - 不要为了图库预览破坏 SMB 并发预算或视频播放优先级。
@@ -98,23 +98,26 @@
 
 ### 3.5 导航与 Compose 过渡动效
 
-- 主要位置：`app/src/main/java/com/zflgm/player/navigation/TopLevelNavigation.kt`
-  - 顶层 tab 切换当前使用 `fadeIn(180ms) + fadeOut(140ms)`。
-  - 二级页面当前是 `fadeIn + scaleIn(0.96→1.0)` 与 `fadeOut` 的组合。
-  - 播放列表详情/Picker 当前刻意使用 `EnterTransition.None togetherWith ExitTransition.None` 硬切：注释记录首帧会同时组合约 20 个封面及 Coil 请求，做动画会冻结在半途、看起来卡顿；不要未经实测恢复它们的滑动动画。
-- 已知问题（待办）：设置页及其进入/返回、设置项切换的过渡体感混乱且掉帧；很可能与上述多套时长/缓动叠加及大屏整屏绘制有关。打磨时应统一转场规范、避免同时 slide/scale 两张全屏大场景，并在真实平板上用高刷和 4K 壁纸/复杂内容验证。
+- 主要位置：`app/src/main/java/com/zflgm/player/navigation/TopLevelNavigation.kt`、`NavMotion.kt`
+- 动效由 `NavMotion.kt` 按路由类型分类统一管理（不再使用 `key.toString().contains(...)` 判断）：
+  - `TAB_SWITCH`：顶部标签切换，进入 160ms / 退出 120ms 淡入淡出（FastOutSlowIn）。
+  - `DRILL_DOWN`：二级页面逐层进入，进入 200ms / 退出 140ms 淡入淡出，不做整屏缩放、不加延迟，前进与返回使用同一套时长曲线。
+  - `INSTANT`：播放列表详情与播放列表选择器保持 `EnterTransition.None + ExitTransition.None` 硬切（首帧会同时组合大量封面与 Coil 请求，做动画容易卡顿，不要未经实测恢复它们的滑动动画）。
+- 设置页为单路由主从（`SettingsHostScreen`），分类切换只动右侧内容区，`keepsTopLevelChrome` 保持为 true，顶栏和侧栏常驻、不重排。
+- 导航按钮大小（`NavButtonSize`）与字体大小（`UiFontSize`）均可在设置 → 外观调整并实时生效，侧栏预览同步变化。
 - 侧栏导航代码也在 `TopLevelNavigation.kt`：
   - `NextNavigationRail` 宽 `224.dp`；
-  - `SidebarNavItem` 行高 `44.dp`、图标 `20.dp`、圆角 `12.dp`；
+  - `SidebarNavItem` 行高和图标尺寸随 `NavButtonSize` 变化；
   - 设置入口与主页/播放列表/网络共用 `SidebarNavItem`。
-  - 待办：侧栏按钮放大/增加点击热区，并在设置 → 外观增加导航按钮大小、字体大小等可持久化选项。
 
 ### 3.6 设置与偏好存储
 
 - 偏好模型：`core/model/.../ApplicationPreferences.kt`、`PlayerPreferences.kt`；持久化经 `PreferencesRepository` / DataStore。
-- 外观页：`feature/settings/src/main/java/com/zflgm/player/settings/screens/appearance/AppearancePreferencesScreen.kt` 及对应 ViewModel。
-- 当前外观页只有主题模式（深色/浅色/跟随系统）、高对比度深色、动态取色（支持设备上）；尚无字号/导航尺寸设置。
-- 新增偏好时同步更新 ViewModel 事件、DataStore 读取/写入和预览用默认值，避免只改 UI 不落盘。
+- 新设置宿主：`feature/settings/src/main/java/com/zflgm/player/settings/screens/host/SettingsHostScreen.kt` + `SettingsHostViewModel.kt`，组件库在 `settings/ui/SettingsComponents.kt`，档位映射纯函数在 `settings/ui/PreferencePresets.kt`。
+- 六个分类：外观（主题/高对比度纯黑/导航按钮大小/字体大小）、播放、手势、音频与字幕、媒体库与缓存、关于（版本、GitHub、开源许可、重置设置）。设置项不使用滑杆，统一为开关、行内分段选项、底部选择器和确认弹窗。
+- 应用只保留 SMB，FTP/SFTP/WebDAV 的旧页面、路由、文案引用与依赖已删除；数据库旧协议值读取时回退为 SMB。
+- 保险箱入口和历史记录入口位于主页顶部工具栏；旧版设置内入口与旧设置页面已移除。
+- 新增偏好时同步更新 `PreferencePresets` / `SettingsHostViewModel` 事件、DataStore 读取和写入，并补充 `PreferencePresetsTest`；避免只改 UI 不落盘。
 
 ## 4. 回归验证清单
 

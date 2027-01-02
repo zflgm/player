@@ -78,6 +78,7 @@ class MediaPickerViewModel(
         val openSettings: () -> Unit,
         val openSearch: () -> Unit,
         val openVault: () -> Unit,
+        val openHistory: () -> Unit,
     )
 
     val folderPath = input.folderId
@@ -109,6 +110,7 @@ class MediaPickerViewModel(
             is MediaPickerAction.OnSettingsClick -> output.openSettings()
             is MediaPickerAction.OnSearchClick -> output.openSearch()
             is MediaPickerAction.OnVaultClick -> output.openVault()
+            is MediaPickerAction.OnHistoryClick -> output.openHistory()
             is MediaPickerAction.Refresh -> refresh()
             is MediaPickerAction.RenameVideo -> renameVideo(action.uri, action.to)
             is MediaPickerAction.UpdateMenu -> updateMenu(action.preferences)
@@ -544,6 +546,7 @@ sealed interface MediaPickerAction {
     data object OnSettingsClick : MediaPickerAction
     data object OnSearchClick : MediaPickerAction
     data object OnVaultClick : MediaPickerAction
+    data object OnHistoryClick : MediaPickerAction
     data object Refresh : MediaPickerAction
     data class RenameVideo(val uri: Uri, val to: String) : MediaPickerAction
     data class UpdateMenu(val preferences: ApplicationPreferences) : MediaPickerAction

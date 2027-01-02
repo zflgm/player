@@ -26,17 +26,8 @@ import com.zflgm.player.feature.playlist.screens.list.PlaylistListViewModel
 import com.zflgm.player.feature.videopicker.screens.mediapicker.MediaPickerViewModel
 import com.zflgm.player.feature.videopicker.screens.search.SearchViewModel
 import com.zflgm.player.feature.videopicker.screens.vault.VaultViewModel
-import com.zflgm.player.settings.screens.about.AboutPreferencesViewModel
 import com.zflgm.player.settings.screens.about.LibrariesViewModel
-import com.zflgm.player.settings.screens.appearance.AppearancePreferencesViewModel
-import com.zflgm.player.settings.screens.audio.AudioPreferencesViewModel
-import com.zflgm.player.settings.screens.general.GeneralPreferencesViewModel
-import com.zflgm.player.settings.screens.gesture.GesturePreferencesViewModel
-import com.zflgm.player.settings.screens.medialibrary.FolderPreferencesViewModel
-import com.zflgm.player.settings.screens.medialibrary.MediaLibraryPreferencesViewModel
-import com.zflgm.player.settings.screens.player.PlayerPreferencesViewModel
-import com.zflgm.player.settings.screens.subtitle.SubtitlePreferencesViewModel
-import com.zflgm.player.settings.screens.thumbnail.ThumbnailPreferencesViewModel
+import com.zflgm.player.settings.screens.host.SettingsHostViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -89,19 +80,10 @@ class KoinGraphTest {
                 viewModel<PlaylistDetailViewModel>(store, PlaylistDetailViewModel.Input(-1), PlaylistDetailViewModel.Output({}, { _, _ -> }))
                 viewModel<SearchViewModel>(store, SearchViewModel.Output({}, {}, {}))
                 viewModel<VaultViewModel>(store, VaultViewModel.Output({}, {}, {}))
-                viewModel<AboutPreferencesViewModel>(store, AboutPreferencesViewModel.Output({}, {}))
                 viewModel<LibrariesViewModel>(store, LibrariesViewModel.Output({}))
-                viewModel<AppearancePreferencesViewModel>(store, AppearancePreferencesViewModel.Output({}))
-                viewModel<AudioPreferencesViewModel>(store, AudioPreferencesViewModel.Output({}))
-                viewModel<GeneralPreferencesViewModel>(store, GeneralPreferencesViewModel.Output({}))
-                viewModel<GesturePreferencesViewModel>(store, GesturePreferencesViewModel.Output({}))
-                viewModel<FolderPreferencesViewModel>(store, FolderPreferencesViewModel.Output({}))
-                viewModel<MediaLibraryPreferencesViewModel>(store, MediaLibraryPreferencesViewModel.Output({}, {}, {}))
-                viewModel<PlayerPreferencesViewModel>(store, PlayerPreferencesViewModel.Output({}))
-                viewModel<SubtitlePreferencesViewModel>(store, SubtitlePreferencesViewModel.Output({}))
-                viewModel<ThumbnailPreferencesViewModel>(store, ThumbnailPreferencesViewModel.Output({}))
+                viewModel<SettingsHostViewModel>(store, SettingsHostViewModel.Output())
 
-                val output = MediaPickerViewModel.Output({}, {}, {}, {}, {}, {}, {})
+                val output = MediaPickerViewModel.Output({}, {}, {}, {}, {}, {}, {}, {})
                 val first = viewModel<MediaPickerViewModel>(store, MediaPickerViewModel.Input("/first"), output)
                 assertEquals("/first", first.folderPath)
                 assertSame(first, viewModel<MediaPickerViewModel>(store, MediaPickerViewModel.Input("/ignored"), output))

@@ -1,5 +1,7 @@
 package com.zflgm.player.settings.screens.about
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -120,5 +123,13 @@ private fun LibrariesScreenContent(
                 )
             }
         }
+    }
+}
+
+internal fun UriHandler.openUriOrShowToast(uri: String, context: Context) {
+    try {
+        openUri(uri = uri)
+    } catch (e: Exception) {
+        Toast.makeText(context, context.getString(R.string.error_opening_link), Toast.LENGTH_SHORT).show()
     }
 }

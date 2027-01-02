@@ -12,8 +12,7 @@ import java.util.concurrent.TimeoutException
 /**
  * User-actionable categories for failures raised by remote file operations.
  *
- * Protocol clients surface very different exceptions (SMB status codes, FTP reply strings, HTTP
- * statuses, SFTP failures or plain IO errors). The UI must never dump those raw strings into a
+ * SMB surfaces status codes and plain IO errors. The UI must never dump those raw strings into a
  * toast; it classifies the failure once so the ViewModel can show one consistent, localized
  * message while keeping the original detail for diagnostics.
  */
@@ -63,27 +62,17 @@ internal fun classifyNetworkFileError(error: Throwable): NetworkFileFailure {
     val upper = combined.uppercase()
     val lower = combined.lowercase()
 
-    val looksHttp = lower.contains("http") || lower.contains("sardine") || lower.contains("status code")
-    fun hasHttpCode(code: Int): Boolean = looksHttp && Regex("\\b$code\\b").containsMatchIn(combined)
-
-    // FTP clients surface the server's reply string (e.g. "550 Permission denied") directly.
-    val ftpCode = Regex("(?:^|[:|]\\s*)(\\d{3})(?:\\s|$)").find(combined)?.groupValues?.get(1)?.toIntOrNull()
-
     fun chainHasSimpleName(name: String): Boolean = chain.any { it.javaClass.simpleName == name }
-    fun isFtpCode(vararg codes: Int): Boolean = codes.any { it == ftpCode }
 
     val kind = when {
         upper.contains("STATUS_OBJECT_NAME_COLLISION") ||
             upper.contains("STATUS_OBJECT_NAME_EXISTS") ||
             upper.contains("STATUS_OBJECT_NAME_ALREADY_EXISTS") ||
-            upper.contains("SSH_FX_FILE_ALREADY_EXISTS") ||
             lower.contains("destination already exists") ||
-            lower.contains("already exists") ||
-            hasHttpCode(409) -> NetworkFileErrorKind.ALREADY_EXISTS
+            lower.contains("already exists") -> NetworkFileErrorKind.ALREADY_EXISTS
 
         upper.contains("STATUS_MEDIA_WRITE_PROTECTED") ||
             upper.contains("STATUS_FILE_IS_READ_ONLY") ||
-            upper.contains("SSH_FX_WRITE_PROTECT") ||
             lower.contains("read-only file system") ||
             lower.contains("readonly file system") ||
             lower.contains("write protected") -> NetworkFileErrorKind.READ_ONLY
@@ -92,9 +81,7 @@ internal fun classifyNetworkFileError(error: Throwable): NetworkFileFailure {
             upper.contains("STATUS_QUOTA_EXCEEDED") ||
             lower.contains("no space left") ||
             lower.contains("disk full") ||
-            lower.contains("quota exceeded") ||
-            hasHttpCode(507) ||
-            isFtpCode(552) -> NetworkFileErrorKind.STORAGE_FULL
+            lower.contains("quota exceeded") -> NetworkFileErrorKind.STORAGE_FULL
 
         upper.contains("STATUS_SHARING_VIOLATION") ||
             upper.contains("STATUS_FILE_LOCK_CONFLICT") ||
@@ -121,20 +108,15 @@ internal fun classifyNetworkFileError(error: Throwable): NetworkFileFailure {
             lower.contains("not connected") ||
             lower.contains("socket closed") ||
             lower.contains("timed out") ||
-            lower.contains("timeout") ||
-            isFtpCode(421, 425, 426, 434) -> NetworkFileErrorKind.CONNECTION_LOST
+            lower.contains("timeout") -> NetworkFileErrorKind.CONNECTION_LOST
 
         upper.contains("STATUS_OBJECT_NAME_NOT_FOUND") ||
             upper.contains("STATUS_OBJECT_PATH_NOT_FOUND") ||
             upper.contains("STATUS_NO_SUCH_FILE") ||
-            upper.contains("SSH_FX_NO_SUCH_FILE") ||
             lower.contains("no such file") ||
             lower.contains("no such directory") ||
             lower.contains("not found") ||
-            lower.contains("does not exist") ||
-            hasHttpCode(404) ||
-            ftpCode == 550 && (lower.contains("no such") || lower.contains("not found")) ->
-            NetworkFileErrorKind.NOT_FOUND
+            lower.contains("does not exist") -> NetworkFileErrorKind.NOT_FOUND
 
         upper.contains("STATUS_OBJECT_NAME_INVALID") ||
             upper.contains("STATUS_INVALID_PARAMETER") ||
@@ -142,28 +124,21 @@ internal fun classifyNetworkFileError(error: Throwable): NetworkFileFailure {
             lower.contains("invalid argument") ||
             lower.contains("file name too long") ||
             lower.contains("name too long") ||
-            lower.contains("illegal character") ||
-            isFtpCode(553) -> NetworkFileErrorKind.INVALID_NAME
+            lower.contains("illegal character") -> NetworkFileErrorKind.INVALID_NAME
 
         chain.any { it is UnsupportedOperationException } ||
             lower.contains("not supported") ||
-            lower.contains("not implemented") ||
-            hasHttpCode(501) ||
-            isFtpCode(500, 502, 504) -> NetworkFileErrorKind.UNSUPPORTED
+            lower.contains("not implemented") -> NetworkFileErrorKind.UNSUPPORTED
 
         upper.contains("STATUS_ACCESS_DENIED") ||
             upper.contains("STATUS_CANNOT_DELETE") ||
             upper.contains("STATUS_NETWORK_ACCESS_DENIED") ||
-            upper.contains("SSH_FX_PERMISSION_DENIED") ||
             chainHasSimpleName("AccessDeniedException") ||
             chainHasSimpleName("SecurityException") ||
             lower.contains("permission denied") ||
             lower.contains("access denied") ||
             lower.contains("operation not permitted") ||
-            lower.contains("refusing to ") ||
-            hasHttpCode(401) ||
-            hasHttpCode(403) ||
-            isFtpCode(530, 532, 550) -> NetworkFileErrorKind.PERMISSION_DENIED
+            lower.contains("refusing to ") -> NetworkFileErrorKind.PERMISSION_DENIED
 
         else -> NetworkFileErrorKind.UNKNOWN
     }

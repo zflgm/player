@@ -24,8 +24,8 @@ class NetworkSessionsTest {
         val created = mutableListOf<NetworkConnection>()
         val sessions = sessions(created)
 
-        val first = sessions.target("ftp://192.168.1.10/clip.mp4".toUri())
-        val second = sessions.target("ftp://192.168.1.11/clip.mp4".toUri())
+        val first = sessions.target("smb://192.168.1.10/share/clip.mp4".toUri())
+        val second = sessions.target("smb://192.168.1.11/share/clip.mp4".toUri())
 
         assertNotSame(first.client, second.client)
         assertEquals(2, created.size)
@@ -36,8 +36,8 @@ class NetworkSessionsTest {
         val created = mutableListOf<NetworkConnection>()
         val sessions = sessions(created)
 
-        val first = sessions.target("ftp://192.168.1.10/clip.mp4".toUri())
-        val second = sessions.target("ftp://192.168.1.10/other.mp4".toUri())
+        val first = sessions.target("smb://192.168.1.10/share/clip.mp4".toUri())
+        val second = sessions.target("smb://192.168.1.10/share/other.mp4".toUri())
 
         assertSame(first.client, second.client)
         assertEquals(1, created.size)
@@ -53,15 +53,15 @@ class NetworkSessionsTest {
         val created = mutableListOf<NetworkConnection>()
         val sessions = sessions(created)
 
-        val playing = sessions.target("ftp://192.168.1.10/a.mp4".toUri())
+        val playing = sessions.target("smb://192.168.1.10/share/a.mp4".toUri())
         sessions.retain(playing.client)
 
         // Three more connections than the pool keeps, all opened after the one that is playing.
-        sessions.target("ftp://192.168.1.11/b.mp4".toUri())
-        sessions.target("ftp://192.168.1.12/c.mp4".toUri())
-        sessions.target("ftp://192.168.1.13/d.mp4".toUri())
+        sessions.target("smb://192.168.1.11/share/b.mp4".toUri())
+        sessions.target("smb://192.168.1.12/share/c.mp4".toUri())
+        sessions.target("smb://192.168.1.13/share/d.mp4".toUri())
 
-        val again = sessions.target("ftp://192.168.1.10/a.mp4".toUri())
+        val again = sessions.target("smb://192.168.1.10/share/a.mp4".toUri())
 
         assertSame(playing.client, again.client)
     }
@@ -72,12 +72,12 @@ class NetworkSessionsTest {
         val created = mutableListOf<NetworkConnection>()
         val sessions = sessions(created)
 
-        val first = sessions.target("ftp://192.168.1.10/a.mp4".toUri())
-        sessions.target("ftp://192.168.1.11/b.mp4".toUri())
-        sessions.target("ftp://192.168.1.12/c.mp4".toUri())
-        sessions.target("ftp://192.168.1.13/d.mp4".toUri())
+        val first = sessions.target("smb://192.168.1.10/share/a.mp4".toUri())
+        sessions.target("smb://192.168.1.11/share/b.mp4".toUri())
+        sessions.target("smb://192.168.1.12/share/c.mp4".toUri())
+        sessions.target("smb://192.168.1.13/share/d.mp4".toUri())
 
-        val again = sessions.target("ftp://192.168.1.10/a.mp4".toUri())
+        val again = sessions.target("smb://192.168.1.10/share/a.mp4".toUri())
 
         assertNotSame(first.client, again.client)
     }
@@ -90,10 +90,10 @@ class NetworkSessionsTest {
             clientFactory = NetworkClientFactory { FakeClient(deleted) },
         )
 
-        val result = sessions.delete("ftp://192.168.1.10/Shows/Episode.mp4".toUri())
+        val result = sessions.delete("smb://192.168.1.10/share/Shows/Episode.mp4".toUri())
 
         assertEquals(Result.success(Unit), result)
-        assertEquals(listOf("/Shows/Episode.mp4"), deleted)
+        assertEquals(listOf("Shows/Episode.mp4"), deleted)
     }
 
     @Test
@@ -105,7 +105,7 @@ class NetworkSessionsTest {
             },
         )
 
-        val result = sessions.delete("ftp://192.168.1.10/Shows/Episode.mp4".toUri())
+        val result = sessions.delete("smb://192.168.1.10/share/Shows/Episode.mp4".toUri())
 
         assertEquals("550 Permission denied", result.exceptionOrNull()?.message)
     }

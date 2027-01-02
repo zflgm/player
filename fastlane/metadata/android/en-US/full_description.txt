@@ -1,14 +1,18 @@
-Player is a native video and NAS media player written in Kotlin and Jetpack Compose. It provides a simple, fast and easy-to-use interface for playing local, SMB, FTP, SFTP and WebDAV media on Android devices.
+Player is a native SMB-focused NAS and local media player written in Kotlin and Jetpack Compose. It provides a simple, fast and easy-to-use interface for playing local and SMB media on Android devices.
 
 Key Features:
 
- * Local and network video playback with 4K hardware decoding
- * Mixed network folder browsing for videos and images
- * Full-screen image viewer with continuous paging and pinch/double-tap zoom
- * Playlists with local and network media
- * Encrypted storage for network credentials
- * Adaptive prefetching, connection pooling and fast seeking
- * Material 3 interface, audio/subtitle track selection, playback speed and PiP
+ * SMB-only network support, focused on stable 4K playback and fast seek
+ * Local and SMB video playback with 4K hardware decoding
+ * Fast seek (lands on the nearest keyframe, with optional precise seek), sliding-window reads, adaptive prefetching, connection reuse, per-host concurrency limits and reconnect support
+ * Mixed network folder browsing for videos and images with filters, natural sorting and cover grids
+ * Full-screen image reader with continuous horizontal, continuous vertical and single-image modes, image grid navigation, neighbor preloading, pinch/double-tap zoom and NAS image deletion
+ * Playlists for local and network media with folder-level adding and drag sorting
+ * Redesigned tablet settings: persistent category sidebar, no sliders (switches, segmented options, bottom sheets and confirmation dialogs), appearance/navigation size/font size controls, playback, gestures, audio and subtitles, media library and cache
+ * Vault PIN keypad adapted for tablets with a 30-second lockout after 5 failed attempts; history and vault shortcuts on the home toolbar
+ * Unified, lightweight navigation transitions
+ * Audio/subtitle tracks, playback speed, picture-in-picture, brightness/volume gestures
+ * Encrypted storage for SMB credentials via Android Keystore
  * No ads, tracking or excessive permissions
 
 Project Repo: https://github.com/zflgm/player

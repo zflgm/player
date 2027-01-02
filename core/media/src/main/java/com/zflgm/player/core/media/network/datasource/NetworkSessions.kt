@@ -243,8 +243,6 @@ class NetworkSessions(
                 connection.port?.toString().orEmpty(),
                 connection.username,
                 connection.path,
-                connection.useHttps.toString(),
-                connection.hostKeyFingerprint,
             ).joinToString("|")
         }
 

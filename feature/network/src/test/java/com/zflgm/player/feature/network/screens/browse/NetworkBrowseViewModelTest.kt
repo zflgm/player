@@ -15,7 +15,6 @@ import com.zflgm.player.core.media.network.NetworkConnectionResolver
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.media.network.image.NetworkImageRepository
-import com.zflgm.player.core.media.network.sftp.HostKeyMismatch
 import com.zflgm.player.core.model.M3UPlaylist
 import com.zflgm.player.core.model.M3UPlaylistItem
 import com.zflgm.player.core.model.NetworkConnection
@@ -56,31 +55,16 @@ class NetworkBrowseViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `wrapped host key mismatch retains trusted and presented fingerprints`() =
-        runTest(mainDispatcherRule.testDispatcher) {
-            val mismatch = HostKeyMismatch("SHA256:trusted", "SHA256:presented")
-            val viewModel = viewModel(connectResult = Result.failure(IllegalStateException("SSH failed", mismatch)))
-
-            advanceUntilIdle()
-
-            assertEquals(
-                NetworkBrowseError(
-                    message = "SSH failed",
-                    hostKeyMismatch = NetworkBrowseHostKeyMismatch("SHA256:trusted", "SHA256:presented"),
-                ),
-                viewModel.state.value.error,
-            )
-        }
-
-    @Test
-    fun `ordinary connection error keeps its message without fingerprint details`() =
+    fun `connection error keeps its message`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val viewModel = viewModel(connectResult = Result.failure(IllegalStateException("Server unavailable")))
 
             advanceUntilIdle()
 
-            assertEquals("Server unavailable", viewModel.state.value.error?.message)
-            assertNull(viewModel.state.value.error?.hostKeyMismatch)
+            assertEquals(
+                NetworkBrowseError(message = "Server unavailable"),
+                viewModel.state.value.error,
+            )
         }
 
     @Test
@@ -703,10 +687,10 @@ class NetworkBrowseViewModelTest {
     private fun connection() = NetworkConnection(
         id = 7,
         name = "Media server",
-        protocol = NetworkProtocol.SFTP,
-        host = "sftp.example",
+        protocol = NetworkProtocol.SMB,
+        host = "smb.example",
         username = "media",
-        hostKeyFingerprint = "SHA256:trusted",
+        path = "Media",
     )
 }
 

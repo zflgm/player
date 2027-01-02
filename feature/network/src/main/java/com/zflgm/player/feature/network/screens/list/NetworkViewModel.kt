@@ -7,8 +7,6 @@ import com.zflgm.player.core.media.network.discovery.DiscoveredSmbHost
 import com.zflgm.player.core.media.network.discovery.SmbHostScanner
 import com.zflgm.player.core.media.network.discovery.SmbShareEnumerator
 import com.zflgm.player.core.media.network.discovery.SmbShareEntry
-import com.zflgm.player.core.media.network.keys.SshKeyStore
-import com.zflgm.player.core.model.NetworkAuthentication
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkProtocol
 import com.zflgm.player.core.ui.base.MviViewModel
@@ -45,7 +43,6 @@ data class NetworkUiState(
 @KoinViewModel
 class NetworkViewModel(
     private val repository: NetworkConnectionRepository,
-    private val sshKeyStore: SshKeyStore,
     private val hostScanner: SmbHostScanner,
     private val shareEnumerator: SmbShareEnumerator,
     @InjectedParam internal var output: Output,
@@ -200,11 +197,11 @@ class NetworkViewModel(
     private fun deleteConnection(id: Long) {
         viewModelScope.launch {
             try {
-                deleteConnectionAndCleanup(id, repository, sshKeyStore)
+                repository.delete(id)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                // There is no deletion error UI yet; key cleanup restores the row before failure.
+                // There is no deletion error UI yet.
             }
         }
     }
@@ -227,31 +224,3 @@ sealed interface NetworkAction {
 }
 
 private const val SMB_PORT = 445
-
-internal suspend fun deleteConnectionAndCleanup(
-    id: Long,
-    repository: NetworkConnectionRepository,
-    sshKeyStore: SshKeyStore,
-) {
-    val connection = repository.getConnection(id) ?: return
-    withContext(NonCancellable) {
-        repository.delete(id)
-        if (
-            connection.authentication == NetworkAuthentication.SSH_KEY &&
-            connection.privateKeyFileName.isNotBlank()
-        ) {
-            try {
-                sshKeyStore.delete(connection.privateKeyFileName)
-            } catch (keyFailure: Throwable) {
-                try {
-                    repository.upsert(connection)
-                } catch (rollbackFailure: Throwable) {
-                    if (rollbackFailure !== keyFailure) {
-                        keyFailure.addSuppressed(rollbackFailure)
-                    }
-                }
-                throw keyFailure
-            }
-        }
-    }
-}

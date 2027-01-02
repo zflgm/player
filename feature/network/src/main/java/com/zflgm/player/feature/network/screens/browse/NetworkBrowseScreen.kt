@@ -204,43 +204,11 @@ internal fun NetworkBrowseScreenContent(
                     )
                     Spacer(Modifier.size(4.dp))
                     Text(
-                        text = if (error.hostKeyMismatch != null) {
-                            stringResource(R.string.host_key_mismatch)
-                        } else {
-                            error.message ?: stringResource(R.string.connection_failed)
-                        },
+                        text = error.message ?: stringResource(R.string.connection_failed),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
-                    error.hostKeyMismatch?.let { mismatch ->
-                        Spacer(Modifier.size(4.dp))
-                        SelectionContainer {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.ssh_host_key_trusted_fingerprint,
-                                        mismatch.trustedFingerprint,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.ssh_host_key_presented_fingerprint,
-                                        mismatch.presentedFingerprint,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
                     Spacer(Modifier.size(16.dp))
                     Button(onClick = { onAction(NetworkBrowseAction.Retry) }) { Text(stringResource(R.string.retry)) }
                 }

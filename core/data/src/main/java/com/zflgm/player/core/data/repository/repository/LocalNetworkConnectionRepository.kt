@@ -4,7 +4,6 @@ import com.zflgm.player.core.data.security.SecretCipher
 import com.zflgm.player.core.database.dao.NetworkConnectionDao
 import com.zflgm.player.core.database.entities.NetworkConnectionEntity
 import com.zflgm.player.core.media.network.datasource.VideoCache
-import com.zflgm.player.core.model.NetworkAuthentication
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkProtocol
 import kotlinx.coroutines.Dispatchers
@@ -39,18 +38,13 @@ class LocalNetworkConnectionRepository(
     private fun NetworkConnectionEntity.toModel() = NetworkConnection(
         id = id,
         name = name,
+        // Rows saved by older builds may still hold FTP/SFTP/WebDAV protocol names; only SMB exists now.
         protocol = runCatching { NetworkProtocol.valueOf(protocol) }.getOrDefault(NetworkProtocol.SMB),
         host = host,
         port = port,
         path = path,
         username = username,
         password = secretCipher.decrypt(password),
-        useHttps = useHttps,
-        authentication = runCatching { NetworkAuthentication.valueOf(authentication) }
-            .getOrDefault(NetworkAuthentication.PASSWORD),
-        privateKeyFileName = privateKeyFileName,
-        privateKeyPassphrase = secretCipher.decrypt(privateKeyPassphrase),
-        hostKeyFingerprint = hostKeyFingerprint,
     )
 
     private fun NetworkConnection.toEntity() = NetworkConnectionEntity(
@@ -62,10 +56,5 @@ class LocalNetworkConnectionRepository(
         path = path,
         username = username,
         password = secretCipher.encrypt(password),
-        useHttps = useHttps,
-        authentication = authentication.name,
-        privateKeyFileName = privateKeyFileName,
-        privateKeyPassphrase = secretCipher.encrypt(privateKeyPassphrase),
-        hostKeyFingerprint = hostKeyFingerprint,
     )
 }

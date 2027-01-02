@@ -11,15 +11,23 @@ import org.robolectric.RobolectricTestRunner
 class NetworkImageUriTest {
 
     @Test
-    fun `network image uris are recognized for every supported protocol`() {
+    fun `only SMB image uris are recognized`() {
         listOf(
             "smb://192.168.31.24/Media/pictures/a.jpg?cid=1",
+            "smb://192.168.31.24/Media/pictures/B.JPEG",
+            "smb://192.168.31.24/Media/pictures/c.PNG",
+            "smb://192.168.31.24/Media/pictures/d.webp",
+            "smb://192.168.31.24/share/trip/e.heic?cid=2",
+        ).forEach { raw ->
+            assertTrue(raw, isNetworkImageUri(Uri.parse(raw)))
+        }
+        listOf(
             "ftp://user:pass@host/photos/B.JPEG",
-            "sftp://user@host/photos/c.PNG?fp=SHA256%3Aabc",
+            "sftp://user@host/photos/c.PNG",
             "webdav://host/photos/d.webp",
             "webdavs://host/share/trip/e.heic?cid=2",
         ).forEach { raw ->
-            assertTrue(raw, isNetworkImageUri(Uri.parse(raw)))
+            assertFalse(raw, isNetworkImageUri(Uri.parse(raw)))
         }
     }
 

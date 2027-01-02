@@ -5,15 +5,15 @@ import org.junit.Test
 
 class NetworkConnectionTest {
     @Test
-    fun `SFTP defaults to port 22`() {
-        assertEquals(22, NetworkProtocol.SFTP.defaultPort)
+    fun `SMB defaults to port 445`() {
+        assertEquals(445, NetworkProtocol.SMB.defaultPort)
     }
 
     @Test
-    fun `network connection defaults to password authentication`() {
-        assertEquals(NetworkAuthentication.PASSWORD, NetworkConnection.sample.authentication)
-        assertEquals("", NetworkConnection.sample.privateKeyFileName)
-        assertEquals("", NetworkConnection.sample.privateKeyPassphrase)
-        assertEquals("", NetworkConnection.sample.hostKeyFingerprint)
+    fun `network connection keeps username and password fields`() {
+        val connection = NetworkConnection.sample
+        assertEquals(NetworkProtocol.SMB, connection.protocol)
+        assertEquals("guest", connection.username)
+        assertEquals(445, connection.effectivePort)
     }
 }

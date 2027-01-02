@@ -19,7 +19,6 @@ import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.media.network.image.NetworkImageRepository
 import com.zflgm.player.core.media.network.isNetworkImageFile
 import com.zflgm.player.core.media.network.isNetworkVideoFile
-import com.zflgm.player.core.media.network.sftp.HostKeyMismatch
 import com.zflgm.player.core.model.ApplicationPreferences
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
@@ -324,14 +323,8 @@ internal fun conflictingMoveNames(
     return items.filter { it.name.lowercase(Locale.ROOT) in existing }.map { it.name }
 }
 
-data class NetworkBrowseHostKeyMismatch(
-    val trustedFingerprint: String,
-    val presentedFingerprint: String,
-)
-
 data class NetworkBrowseError(
     val message: String?,
-    val hostKeyMismatch: NetworkBrowseHostKeyMismatch? = null,
 )
 
 /**
@@ -1133,20 +1126,8 @@ class NetworkBrowseViewModel(
         else -> systemService.getString(kind.messageRes)
     }
 
-    private fun Throwable.toNetworkBrowseError(): NetworkBrowseError {
-        val mismatch = generateSequence(this) { it.cause }
-            .filterIsInstance<HostKeyMismatch>()
-            .firstOrNull()
-        return NetworkBrowseError(
-            message = toUserMessage(),
-            hostKeyMismatch = mismatch?.let {
-                NetworkBrowseHostKeyMismatch(
-                    trustedFingerprint = it.expectedFingerprint,
-                    presentedFingerprint = it.presentedFingerprint,
-                )
-            },
-        )
-    }
+    private fun Throwable.toNetworkBrowseError(): NetworkBrowseError =
+        NetworkBrowseError(message = toUserMessage())
 
     private fun toast(@StringRes messageRes: Int, vararg args: Any) {
         val text = systemService.getString(messageRes).let { template ->

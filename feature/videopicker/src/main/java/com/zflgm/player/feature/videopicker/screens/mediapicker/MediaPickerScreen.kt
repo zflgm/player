@@ -353,6 +353,18 @@ internal fun MediaPickerScreenContent(
                             onClick = { showQuickSettingsDialog = true },
                             modifier = topBarDownModifier,
                         )
+                        NextToolbarIconButton(
+                            icon = NextIcons.History,
+                            contentDescription = stringResource(R.string.history),
+                            onClick = { onAction(MediaPickerAction.OnHistoryClick) },
+                            modifier = topBarDownModifier,
+                        )
+                        NextToolbarIconButton(
+                            icon = NextIcons.Lock,
+                            contentDescription = stringResource(R.string.vault),
+                            onClick = { onAction(MediaPickerAction.OnVaultClick) },
+                            modifier = topBarDownModifier,
+                        )
                     }
                 },
             )
@@ -726,6 +738,9 @@ private fun SetupVaultPinDialog(
 
     val context = LocalContext.current
     val isTv = remember { context.isTelevision }
+    val configuration = LocalConfiguration.current
+    val useWideLayout = isTv ||
+        (configuration.screenWidthDp >= 720 && configuration.screenWidthDp > configuration.screenHeightDp)
 
     val onDigit: (Char) -> Unit = { digit ->
         if (currentPin.length < VAULT_PIN_LENGTH) {
@@ -751,15 +766,16 @@ private fun SetupVaultPinDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = !isTv),
+        properties = DialogProperties(usePlatformDefaultWidth = !useWideLayout),
     ) {
         Surface(
-            modifier = if (isTv) Modifier.fillMaxWidth(0.72f) else Modifier.fillMaxWidth(),
+            modifier = if (useWideLayout) Modifier.widthIn(max = 760.dp).fillMaxWidth(0.92f) else Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            if (isTv) {
-                // Landscape TV: info on the left, keypad on the right so it fits a short screen.
+            if (useWideLayout) {
+                // Landscape tablets / TV: info on the left, keypad on the right so it fits a short
+                // landscape screen without the keypad growing past the available height.
                 Row(
                     modifier = Modifier.padding(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -795,9 +811,9 @@ private fun SetupVaultPinDialog(
                         filledCount = currentPin.length,
                         showError = showError,
                     )
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(28.dp))
                     PinKeypad(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.widthIn(max = 320.dp),
                         onDigit = onDigit,
                         onBackspace = onBackspace,
                     )

@@ -2,16 +2,6 @@ package com.zflgm.player.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,9 +60,12 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
+import com.zflgm.player.core.model.NavButtonSize
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.components.tvFocusRing
 import com.zflgm.player.core.ui.designsystem.NextIcons
+import com.zflgm.player.core.ui.navigation.SidebarNavigationItem
+import com.zflgm.player.core.ui.navigation.sidebarNavMetrics
 import com.zflgm.player.feature.network.navigation.NetworkRoute
 import com.zflgm.player.feature.playlist.navigation.PlaylistDetailRoute
 import com.zflgm.player.feature.playlist.navigation.PlaylistListRoute
@@ -204,64 +197,16 @@ class TopLevelNavState(
 fun TopLevelNavState.isNavigationBetweenTopLevelDestinations(initialState: Scene<NavKey>, targetState: Scene<NavKey>): Boolean =
     topLevelContentKeys.run { contains(initialState.entries.lastOrNull()?.contentKey) && contains(targetState.entries.lastOrNull()?.contentKey) }
 
-private fun Scene<NavKey>.isPlaylistDetailScene(): Boolean =
-    entries.any { entry ->
-        val key = entry.contentKey
-        key is PlaylistDetailRoute ||
-            key is PlaylistPickerRoute ||
-            key.toString().contains("PlaylistDetailRoute") ||
-            key.toString().contains("PlaylistPickerRoute")
-    }
-
 internal fun TopLevelNavState.navigationTransition(
     initialState: Scene<NavKey>,
     targetState: Scene<NavKey>,
-    forward: Boolean = true,
 ): ContentTransform {
-    // Playlist detail lives inside the tab's fixed content pane. Animating it while its first grid
-    // frame composes (20 covers, Coil requests) freezes the motion halfway and reads as a stutter;
-    // swapping it immediately keeps the rail and bottom bar still and the page snaps in.
-    if (initialState.isPlaylistDetailScene() || targetState.isPlaylistDetailScene()) {
-        return EnterTransition.None togetherWith ExitTransition.None
-    }
-    if (isNavigationBetweenTopLevelDestinations(initialState, targetState)) {
-        return fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
-            fadeOut(tween(140, easing = FastOutLinearInEasing))
-    }
-
-    // Secondary pages: keep the transition on the destination only (a gentle fade + tiny scale)
-    // instead of sliding two full-screen 3048×2032 scenes. A hard cut felt abrupt; the old
-    // full-width slide moved both scenes every frame and dropped frames.
-    val enter = if (forward) {
-        fadeIn(
-            animationSpec = tween(
-                durationMillis = 220,
-                delayMillis = 16,
-                easing = LinearOutSlowInEasing,
-            ),
-            initialAlpha = 0.30f,
-        ) + scaleIn(
-            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-            initialScale = 0.96f,
-        )
-    } else {
-        fadeIn(
-            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-            initialAlpha = 0f,
-        )
-    }
-    val exit = if (forward) {
-        fadeOut(
-            animationSpec = tween(durationMillis = 120, easing = LinearOutSlowInEasing),
-            targetAlpha = 0.75f,
-        )
-    } else {
-        fadeOut(
-            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-            targetAlpha = 0f,
-        )
-    }
-    return enter togetherWith exit
+    val motion = resolveNavMotion(
+        initialContentKeys = initialState.entries.map { it.contentKey },
+        targetContentKeys = targetState.entries.map { it.contentKey },
+        betweenTopLevelDestinations = isNavigationBetweenTopLevelDestinations(initialState, targetState),
+    )
+    return navMotionTransform(motion)
 }
 
 @Composable
@@ -292,14 +237,19 @@ fun NextNavigationBar(
 }
 
 @Composable
-fun NextNavigationRail(state: TopLevelNavState, modifier: Modifier = Modifier) {
+fun NextNavigationRail(
+    state: TopLevelNavState,
+    modifier: Modifier = Modifier,
+    navButtonSize: NavButtonSize = NavButtonSize.LARGE,
+) {
     val primaryDestinations = state.destinations.filterNot { it == TopLevelDestination.SETTINGS }
     val settingsDestination = state.destinations.firstOrNull { it == TopLevelDestination.SETTINGS }
+    val metrics = navButtonSize.sidebarNavMetrics()
 
     Surface(
         modifier = modifier
             .fillMaxHeight()
-            .width(224.dp),
+            .width(metrics.railWidth),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
@@ -308,7 +258,7 @@ fun NextNavigationRail(state: TopLevelNavState, modifier: Modifier = Modifier) {
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
                 )
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = metrics.railHorizontalPadding),
         ) {
             Row(
                 modifier = Modifier
@@ -354,12 +304,14 @@ fun NextNavigationRail(state: TopLevelNavState, modifier: Modifier = Modifier) {
             )
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.itemSpacing),
             ) {
                 primaryDestinations.forEach { destination ->
-                    SidebarNavItem(
-                        destination = destination,
-                        isSelected = destination.route == state.topLevelRoute,
+                    SidebarNavigationItem(
+                        icon = destination.icon,
+                        label = stringResource(destination.labelRes),
+                        selected = destination.route == state.topLevelRoute,
+                        metrics = metrics,
                         onClick = { state.switchTo(destination.route) },
                         modifier = Modifier.testTag("top_level_tab_${destination.name}"),
                     )
@@ -371,70 +323,17 @@ fun NextNavigationRail(state: TopLevelNavState, modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
             )
             settingsDestination?.let { destination ->
-                SidebarNavItem(
-                    destination = destination,
-                    isSelected = destination.route == state.topLevelRoute,
+                SidebarNavigationItem(
+                    icon = destination.icon,
+                    label = stringResource(destination.labelRes),
+                    selected = destination.route == state.topLevelRoute,
+                    metrics = metrics,
                     onClick = { state.switchTo(destination.route) },
                     modifier = Modifier.testTag("top_level_tab_${destination.name}"),
                 )
             }
             // 额外底部冗余：避免侧栏「设置」贴着平板底部手势条被吞掉。
             Spacer(Modifier.height(28.dp))
-        }
-    }
-}
-
-@Composable
-private fun SidebarNavItem(
-    destination: TopLevelDestination,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(12.dp)
-    val contentColor = if (isSelected) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val iconColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        contentColor
-    }
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-        } else {
-            Color.Transparent
-        },
-        contentColor = contentColor,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .tvFocusRing(shape = shape)
-            .semantics { role = Role.Tab },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = destination.icon,
-                contentDescription = stringResource(destination.labelRes),
-                tint = iconColor,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = stringResource(destination.labelRes),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                color = contentColor,
-                maxLines = 1,
-            )
         }
     }
 }

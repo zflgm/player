@@ -9,6 +9,8 @@ data class ApplicationPreferences(
     val themeConfig: ThemeConfig = ThemeConfig.SYSTEM,
     val useHighContrastDarkTheme: Boolean = false,
     val useDynamicColors: Boolean = false,
+    val navButtonSize: NavButtonSize = NavButtonSize.LARGE,
+    val uiFontSize: UiFontSize = UiFontSize.STANDARD,
     val markLastPlayedMedia: Boolean = true,
     val excludeFolders: List<String> = emptyList(),
     val mediaViewMode: MediaViewMode = MediaViewMode.FOLDERS,

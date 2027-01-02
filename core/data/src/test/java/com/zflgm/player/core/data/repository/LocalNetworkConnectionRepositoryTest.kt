@@ -4,7 +4,6 @@ import com.zflgm.player.core.data.security.SecretCipher
 import com.zflgm.player.core.database.dao.NetworkConnectionDao
 import com.zflgm.player.core.database.entities.NetworkConnectionEntity
 import com.zflgm.player.core.media.network.datasource.VideoCache
-import com.zflgm.player.core.model.NetworkAuthentication
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkProtocol
 import kotlinx.coroutines.flow.Flow
@@ -30,16 +29,15 @@ class LocalNetworkConnectionRepositoryTest {
     }
 
     @Test
-    fun `upsert and get connection preserves authentication settings`() = runTest {
+    fun `upsert and get SMB connection preserves fields`() = runTest {
         val connection = NetworkConnection(
-            name = "SFTP",
-            protocol = NetworkProtocol.SFTP,
-            host = "10.0.2.2",
+            name = "NAS",
+            protocol = NetworkProtocol.SMB,
+            host = "192.168.1.10",
+            port = 4450,
+            path = "Media",
             username = "alice",
-            authentication = NetworkAuthentication.SSH_KEY,
-            privateKeyFileName = "123.key",
-            privateKeyPassphrase = "passphrase",
-            hostKeyFingerprint = "SHA256:abc",
+            password = "secret",
         )
 
         assertEquals(1L, repository.upsert(connection))
@@ -47,26 +45,25 @@ class LocalNetworkConnectionRepositoryTest {
     }
 
     @Test
-    fun `unknown stored authentication falls back to password`() = runTest {
+    fun `legacy non-SMB protocol rows fall back to SMB`() = runTest {
         dao.seed(
             NetworkConnectionEntity(
                 id = 7,
                 name = "Legacy",
-                protocol = NetworkProtocol.SFTP.name,
+                protocol = "SFTP",
                 host = "10.0.2.2",
                 port = 22,
-                authentication = "UNKNOWN",
+                path = "/media",
             ),
         )
 
-        assertEquals(
-            NetworkAuthentication.PASSWORD,
-            repository.getConnection(7)?.authentication,
-        )
+        val loaded = repository.getConnection(7)!!
+        assertEquals(NetworkProtocol.SMB, loaded.protocol)
+        assertEquals("Legacy", loaded.name)
     }
 
     @Test
-    fun `password and passphrase are stored encrypted`() = runTest {
+    fun `password is stored encrypted`() = runTest {
         repository.upsert(
             NetworkConnection(
                 name = "NAS",
@@ -74,17 +71,12 @@ class LocalNetworkConnectionRepositoryTest {
                 host = "10.0.2.2",
                 username = "bob",
                 password = "hunter2",
-                privateKeyPassphrase = "key-pass",
             ),
         )
 
         val stored = dao.stored()
         assertEquals("enc:2retnuh", stored.password)
-        assertEquals("enc:ssap-yek", stored.privateKeyPassphrase)
-        // Reading back still yields the real secrets.
-        val loaded = repository.getConnection(1)!!
-        assertEquals("hunter2", loaded.password)
-        assertEquals("key-pass", loaded.privateKeyPassphrase)
+        assertEquals("hunter2", repository.getConnection(1)!!.password)
     }
 
     @Test
@@ -93,15 +85,16 @@ class LocalNetworkConnectionRepositoryTest {
             NetworkConnectionEntity(
                 id = 5,
                 name = "Old",
-                protocol = NetworkProtocol.FTP.name,
+                protocol = "FTP",
                 host = "10.0.2.2",
                 port = null,
                 password = "plain-secret",
-                privateKeyPassphrase = "",
             ),
         )
 
-        assertEquals("plain-secret", repository.getConnection(5)?.password)
+        val loaded = repository.getConnection(5)!!
+        assertEquals("plain-secret", loaded.password)
+        assertEquals(NetworkProtocol.SMB, loaded.protocol)
     }
 
     private class FakeSecretCipher : SecretCipher {

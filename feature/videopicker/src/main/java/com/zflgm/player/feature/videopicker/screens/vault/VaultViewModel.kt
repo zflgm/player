@@ -16,6 +16,7 @@ import com.zflgm.player.core.ui.base.MviViewModel
 import com.zflgm.player.feature.videopicker.state.SelectionItem
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,8 @@ import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
 
 const val VAULT_PIN_LENGTH = 4
+const val VAULT_MAX_PIN_ATTEMPTS = 5
+const val VAULT_LOCKOUT_SECONDS = 30
 
 @KoinViewModel
 class VaultViewModel(
@@ -49,6 +52,7 @@ class VaultViewModel(
     val events = eventsInternal.receiveAsFlow()
 
     private var hiddenVideosJob: Job? = null
+    private var lockoutJob: Job? = null
     private var hasVaultSortOverride = false
 
     init {
@@ -87,7 +91,12 @@ class VaultViewModel(
             is VaultAction.SubmitPinConfirmation -> submitPinConfirmation(action.pin)
             is VaultAction.SubmitUnlockPin -> submitUnlockPin(action.pin)
             is VaultAction.BiometricAuthenticated -> {
-                if (stateInternal.value.stage == VaultStage.LOCKED && stateInternal.value.biometricEnabled) unlockVault()
+                if (stateInternal.value.stage == VaultStage.LOCKED &&
+                    stateInternal.value.biometricEnabled &&
+                    stateInternal.value.lockoutRemainingSeconds == 0
+                ) {
+                    unlockVault()
+                }
             }
             is VaultAction.CompleteBiometricSetup -> completeBiometricSetup(action.enabled)
             is VaultAction.SetBiometricEnabled -> setBiometricEnabled(action.enabled)
@@ -140,12 +149,32 @@ class VaultViewModel(
     }
 
     private fun submitUnlockPin(pin: String) {
+        if (stateInternal.value.lockoutRemainingSeconds > 0) return
         viewModelScope.launch {
             val isValid = vaultPinRepository.verifyPin(pin)
             if (isValid) {
                 unlockVault()
             } else {
-                stateInternal.update { it.copy(pinErrorCount = it.pinErrorCount + 1) }
+                val errors = stateInternal.value.pinErrorCount + 1
+                if (errors >= VAULT_MAX_PIN_ATTEMPTS) {
+                    startLockout()
+                } else {
+                    stateInternal.update { it.copy(pinErrorCount = errors) }
+                }
+            }
+        }
+    }
+
+    /** After repeated wrong PINs, block further attempts for [VAULT_LOCKOUT_SECONDS] seconds. */
+    private fun startLockout() {
+        lockoutJob?.cancel()
+        stateInternal.update { it.copy(pinErrorCount = 0, lockoutRemainingSeconds = VAULT_LOCKOUT_SECONDS) }
+        lockoutJob = viewModelScope.launch {
+            var remaining = VAULT_LOCKOUT_SECONDS
+            while (remaining > 0) {
+                delay(1_000)
+                remaining -= 1
+                stateInternal.update { it.copy(lockoutRemainingSeconds = remaining) }
             }
         }
     }
@@ -168,7 +197,8 @@ class VaultViewModel(
     }
 
     private fun unlockVault() {
-        stateInternal.update { it.copy(stage = VaultStage.UNLOCKED, pinErrorCount = 0) }
+        lockoutJob?.cancel()
+        stateInternal.update { it.copy(stage = VaultStage.UNLOCKED, pinErrorCount = 0, lockoutRemainingSeconds = 0) }
         collectHiddenVideos()
     }
 
@@ -239,6 +269,8 @@ data class VaultUiState(
     val stage: VaultStage = VaultStage.LOADING,
     val pendingPin: String? = null,
     val pinErrorCount: Int = 0,
+    /** Seconds left before PIN entry is allowed again; 0 when not locked out. */
+    val lockoutRemainingSeconds: Int = 0,
     val setPinGeneration: Int = 0,
     val biometricEnabled: Boolean = false,
     val hiddenVideos: List<Video> = emptyList(),

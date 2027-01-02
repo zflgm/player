@@ -94,6 +94,7 @@ import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.ViewSidebar
 
 object NextIcons {
     val Add = Icons.Outlined.Add
@@ -154,6 +155,7 @@ object NextIcons {
     val Search = Icons.Outlined.Search
     val Selection = Icons.Outlined.DoneAll
     val Settings = Icons.Outlined.Settings
+    val Sidebar = Icons.Outlined.ViewSidebar
     val Share = Icons.Outlined.Share
     val SmartButton = Icons.Outlined.SmartButton
     val Style = Icons.Outlined.Style

@@ -35,18 +35,12 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines.android)
 
-    // Network protocols + local streaming proxy
+    // SMB client + local streaming proxy
     implementation(libs.smbj)
-    implementation(libs.commons.net)
-    implementation(libs.sshj)
-    implementation(libs.bouncycastle.provider)
-    implementation(libs.sardine.android) {
-        // xpp3/stax bundle org.xmlpull.v1, which conflicts with the classes
-        // already provided by the Android platform and breaks R8 minification.
-        exclude(group = "xpp3", module = "xpp3")
-        exclude(group = "stax", module = "stax")
-        exclude(group = "stax", module = "stax-api")
-    }
+    // smbj asks for slf4j-api 2.0.9; keep runtime aligned on 2.0.17 (already used across the app).
+    implementation("org.slf4j:slf4j-api:2.0.17")
+    // smbj's transitive bcprov 1.79 isn't cached on the build server; align on 1.80.2 like before.
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80.2")
     implementation(libs.androidx.media3.datasource)
     implementation(libs.androidx.media3.database)
 

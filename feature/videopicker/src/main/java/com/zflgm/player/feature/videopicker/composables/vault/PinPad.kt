@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -91,6 +92,7 @@ fun PinKeypad(
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val context = LocalContext.current
     val isTv = remember { context.isTelevision }
@@ -127,6 +129,7 @@ fun PinKeypad(
                                     .onFocusChanged { isFirstKeyFocused = it.hasFocus }
                             },
                         isTv = isTv,
+                        enabled = enabled,
                         label = digit.toString(),
                         onClick = { onDigit(digit) },
                     )
@@ -141,12 +144,14 @@ fun PinKeypad(
             PinKey(
                 modifier = Modifier.weight(1f),
                 isTv = isTv,
+                enabled = enabled,
                 label = "0",
                 onClick = { onDigit('0') },
             )
             PinKeyIcon(
                 modifier = Modifier.weight(1f),
                 isTv = isTv,
+                enabled = enabled,
                 onClick = onBackspace,
             )
         }
@@ -157,16 +162,18 @@ fun PinKeypad(
 private fun PinKey(
     modifier: Modifier = Modifier,
     isTv: Boolean = false,
+    enabled: Boolean = true,
     label: String,
     onClick: () -> Unit,
 ) {
     Column(
         modifier = modifier
             .aspectRatio(1.4f)
+            .thenIf(!enabled) { Modifier.alpha(0.38f) }
             .tvFocusRing(isTv, shape = MaterialTheme.shapes.large)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -183,14 +190,16 @@ private fun PinKey(
 private fun PinKeyIcon(
     modifier: Modifier = Modifier,
     isTv: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Column(
         modifier = modifier
             .aspectRatio(1.4f)
+            .thenIf(!enabled) { Modifier.alpha(0.38f) }
             .tvFocusRing(isTv, shape = MaterialTheme.shapes.large)
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

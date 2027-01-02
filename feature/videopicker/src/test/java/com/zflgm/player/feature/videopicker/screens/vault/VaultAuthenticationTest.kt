@@ -16,8 +16,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -202,6 +204,42 @@ class VaultAuthenticationTest {
         reopened.onAction(VaultAction.SubmitUnlockPin("1234"))
         advanceUntilIdle()
         assertEquals(VaultStage.UNLOCKED, reopened.state.value.stage)
+    }
+
+    @Test
+    fun `five wrong PINs lock entry for thirty seconds`() = runTest(dispatcher.scheduler) {
+        biometricEnabled = true
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        repeat(VAULT_MAX_PIN_ATTEMPTS - 1) { index ->
+            viewModel.onAction(VaultAction.SubmitUnlockPin("0000"))
+            advanceUntilIdle()
+            assertEquals(index + 1, viewModel.state.value.pinErrorCount)
+            assertEquals(0, viewModel.state.value.lockoutRemainingSeconds)
+        }
+
+        viewModel.onAction(VaultAction.SubmitUnlockPin("0000"))
+        runCurrent()
+        assertEquals(VAULT_LOCKOUT_SECONDS, viewModel.state.value.lockoutRemainingSeconds)
+        assertEquals(0, viewModel.state.value.pinErrorCount)
+
+        // Correct PIN and biometrics are both rejected while locked out.
+        viewModel.onAction(VaultAction.SubmitUnlockPin("1234"))
+        viewModel.onAction(VaultAction.BiometricAuthenticated)
+        runCurrent()
+        assertEquals(VaultStage.LOCKED, viewModel.state.value.stage)
+
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(VAULT_LOCKOUT_SECONDS - 1, viewModel.state.value.lockoutRemainingSeconds)
+
+        advanceUntilIdle()
+        assertEquals(0, viewModel.state.value.lockoutRemainingSeconds)
+
+        viewModel.onAction(VaultAction.SubmitUnlockPin("1234"))
+        advanceUntilIdle()
+        assertEquals(VaultStage.UNLOCKED, viewModel.state.value.stage)
     }
 
     private fun createViewModel(hasPin: CompletableDeferred<Boolean> = CompletableDeferred(true)) = VaultViewModel(
