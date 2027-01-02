@@ -68,7 +68,9 @@ import com.zflgm.player.core.model.ApplicationPreferences
 import com.zflgm.player.core.model.ControlButtonsPosition
 import com.zflgm.player.core.model.DoubleTapGesture
 import com.zflgm.player.core.model.Font
+import com.zflgm.player.core.model.LoopMode
 import com.zflgm.player.core.model.NavButtonSize
+import com.zflgm.player.core.model.PLAYBACK_SPEED_PRESETS
 import com.zflgm.player.core.model.PlayerPreferences
 import com.zflgm.player.core.model.ThemeConfig
 import com.zflgm.player.core.model.ThumbnailGenerationStrategy
@@ -532,6 +534,25 @@ private fun PlaybackCategory(
     onAction: (SettingsHostEvent) -> Unit,
 ) {
     val context = LocalContext.current
+    var showSpeedSheet by remember { mutableStateOf(false) }
+    val speedOptions = (PLAYBACK_SPEED_PRESETS + preferences.defaultPlaybackSpeed)
+        .distinct()
+        .sorted()
+        .map { speed -> SettingsOption(value = speed, label = "${speed}×") }
+    val loopModeOptions = listOf(
+        SettingsOption(
+            value = LoopMode.OFF,
+            label = stringResource(R.string.settings_host_loop_off),
+        ),
+        SettingsOption(
+            value = LoopMode.ONE,
+            label = stringResource(R.string.settings_host_loop_one),
+        ),
+        SettingsOption(
+            value = LoopMode.ALL,
+            label = stringResource(R.string.settings_host_loop_all),
+        ),
+    )
     val hideOptions = ControllerAutoHidePreset.entries.map { preset ->
         SettingsOption(
             value = preset,
@@ -596,6 +617,23 @@ private fun PlaybackCategory(
                 },
             )
             SettingsRowDivider()
+            SettingsSelectRow(
+                title = stringResource(R.string.default_playback_speed),
+                description = stringResource(R.string.settings_host_default_speed_desc),
+                valueText = "${preferences.defaultPlaybackSpeed}×",
+                onClick = { showSpeedSheet = true },
+            )
+            SettingsRowDivider()
+            SettingsSegmentedRow(
+                title = stringResource(R.string.settings_host_loop_mode_title),
+                description = stringResource(R.string.settings_host_loop_mode_desc),
+                options = loopModeOptions,
+                selected = preferences.loopMode,
+                onSelect = { mode ->
+                    onAction(SettingsHostEvent.UpdatePlayerPreferences { it.copy(loopMode = mode) })
+                },
+            )
+            SettingsRowDivider()
             SettingsSwitchRow(
                 title = stringResource(R.string.fast_seek),
                 description = stringResource(R.string.fast_seek_description),
@@ -650,6 +688,15 @@ private fun PlaybackCategory(
 
         SettingsSectionTitle(text = stringResource(R.string.settings_host_group_player_interface))
         SettingsCard {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_host_show_remaining_title),
+                description = stringResource(R.string.settings_host_show_remaining_desc),
+                checked = preferences.showRemainingTime,
+                onCheckedChange = { checked ->
+                    onAction(SettingsHostEvent.UpdatePlayerPreferences { it.copy(showRemainingTime = checked) })
+                },
+            )
+            SettingsRowDivider()
             SettingsSegmentedRow(
                 title = stringResource(R.string.settings_host_controller_timeout_title),
                 description = stringResource(R.string.settings_host_controller_timeout_desc),
@@ -687,6 +734,18 @@ private fun PlaybackCategory(
                 },
             )
         }
+    }
+
+    if (showSpeedSheet) {
+        SettingsOptionSheet(
+            title = stringResource(R.string.default_playback_speed),
+            options = speedOptions,
+            selected = preferences.defaultPlaybackSpeed,
+            onSelect = { speed ->
+                onAction(SettingsHostEvent.UpdatePlayerPreferences { it.copy(defaultPlaybackSpeed = speed) })
+            },
+            onDismissRequest = { showSpeedSheet = false },
+        )
     }
 }
 
@@ -942,6 +1001,19 @@ private fun AudioSubtitlesCategory(
                 description = stringResource(R.string.preferred_audio_lang_description),
                 valueText = languageLabel(preferences.preferredAudioLanguage),
                 onClick = { activeSheet = AudioSubtitleSheet.AUDIO_LANGUAGE },
+            )
+            SettingsRowDivider()
+            SettingsSwitchRow(
+                title = stringResource(R.string.pause_on_headset_disconnect),
+                description = stringResource(R.string.pause_on_headset_disconnect_desc),
+                checked = preferences.pauseOnHeadsetDisconnect,
+                onCheckedChange = { checked ->
+                    onAction(
+                        SettingsHostEvent.UpdatePlayerPreferences {
+                            it.copy(pauseOnHeadsetDisconnect = checked)
+                        },
+                    )
+                },
             )
             SettingsRowDivider()
             SettingsSwitchRow(

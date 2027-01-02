@@ -46,6 +46,7 @@ fun BoxScope.OverlayView(
     modifier: Modifier = Modifier,
     show: Boolean,
     title: String,
+    panelWidthFraction: Float = 0.45f,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val configuration = LocalConfiguration.current
@@ -85,7 +86,7 @@ fun BoxScope.OverlayView(
                             .fillMaxHeight(0.45f)
                     } else {
                         Modifier
-                            .fillMaxWidth(0.45f)
+                            .fillMaxWidth(panelWidthFraction)
                             .fillMaxHeight()
                     },
                 ),

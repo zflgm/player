@@ -49,6 +49,7 @@ fun PlayerContentFrame(
     itemDragState: ItemDragState,
     videoTransformState: VideoTransformState,
     subtitleConfiguration: SubtitleConfiguration,
+    onPictureBoundsChanged: (top: Float, bottom: Float) -> Unit = { _, _ -> },
 ) {
     val presentationState = rememberPresentationState(player)
     val rotationDegrees = videoTransformState.rotationDegrees
@@ -111,6 +112,7 @@ fun PlayerContentFrame(
                         val rooted = it.boundsInRoot()
                         pictureTop = rooted.top
                         pictureBottom = rooted.bottom
+                        onPictureBoundsChanged(rooted.top, rooted.bottom)
                         // The surface is recreated when the canvas is rotated, so re-apply on every layout pass.
                         rootView.applyCanvasRotation(rotationDegrees)
                     }

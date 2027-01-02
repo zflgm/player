@@ -182,8 +182,12 @@ interface PlaylistDao {
     @Delete
     suspend fun deleteItems(items: List<PlaylistItemEntity>)
 
-    @Query("UPDATE playlist_item SET position = position + :offset WHERE playlist_id = :playlistId")
-    suspend fun shiftPositions(playlistId: Long, offset: Int)
+    /**
+     * Moves every row to a disjoint negative position before writing the final 0..n-1 order. The
+     * unique (playlist_id, position) index would otherwise trip if the stored positions had gaps.
+     */
+    @Query("UPDATE playlist_item SET position = -position - 1 WHERE playlist_id = :playlistId")
+    suspend fun parkPositions(playlistId: Long)
 
     /** Rewrites `sort_order` for the whole list; the caller owns which ids are included. */
     @Transaction
@@ -293,16 +297,25 @@ interface PlaylistDao {
     data class SnapshotDiff(val added: Int, val removed: Int)
 
     suspend fun requireEditablePlaylist(playlistId: Long) {
-        require(getPlaylistEntity(playlistId)?.type in REORDERABLE_PLAYLIST_TYPES) {
+        require(normalizedPlaylistType(getPlaylistEntity(playlistId)) in REORDERABLE_PLAYLIST_TYPES) {
             "Only local and network playlists can be edited"
         }
     }
 
     /** Sort order lives in `position`, which snapshots and local lists both own; M3U rows are rewritten by refresh. */
     suspend fun requireReorderablePlaylist(playlistId: Long) {
-        require(getPlaylistEntity(playlistId)?.type in REORDERABLE_PLAYLIST_TYPES) {
+        require(normalizedPlaylistType(getPlaylistEntity(playlistId)) in REORDERABLE_PLAYLIST_TYPES) {
             "Only local and network playlists can be reordered"
         }
+    }
+
+    /**
+     * Matches the read-side model mapping: a legacy/unknown stored type falls back to LOCAL, while
+     * linked M3U lists stay non-editable.
+     */
+    private fun normalizedPlaylistType(entity: PlaylistEntity?): String? {
+        val type = entity?.type ?: return null
+        return if (type in KNOWN_PLAYLIST_TYPES) type else LOCAL_PLAYLIST_TYPE
     }
 
     /** Appends below the highest position; rows already in the playlist are ignored. */
@@ -342,18 +355,14 @@ interface PlaylistDao {
     @Transaction
     suspend fun replaceOrder(playlistId: Long, orderedUris: List<String>) {
         val currentItems = getItems(playlistId)
-        require(orderedUris.size == orderedUris.distinct().size) {
-            "Playlist order must not contain duplicate URIs"
-        }
-        require(orderedUris.toSet() == currentItems.mapTo(mutableSetOf()) { it.uri }) {
-            "Playlist order must contain every current item exactly once"
-        }
-        if (orderedUris == currentItems.map { it.uri }) return
+        val currentUris = currentItems.map { it.uri }
+        val effectiveOrder = mergePlaylistOrder(currentUris, orderedUris)
+        if (effectiveOrder == currentUris) return
 
-        shiftPositions(playlistId, currentItems.size + 1)
+        parkPositions(playlistId)
         val itemsByUri = currentItems.associateBy { it.uri }
         updateItems(
-            orderedUris.mapIndexed { position, uri ->
+            effectiveOrder.mapIndexed { position, uri ->
                 itemsByUri.getValue(uri).copy(position = position)
             },
         )
@@ -388,7 +397,7 @@ interface PlaylistDao {
         val items = getItems(playlistId)
         if (items.withIndex().all { (index, item) -> item.position == index }) return
 
-        shiftPositions(playlistId, items.size + 1)
+        parkPositions(playlistId)
         updateItems(items.mapIndexed { position, item -> item.copy(position = position) })
     }
 
@@ -407,5 +416,6 @@ interface PlaylistDao {
         private const val SNAPSHOT_PLAYLIST_TYPE = "NETWORK"
         private val LINKED_PLAYLIST_TYPES = setOf("M3U_URL", "M3U_FILE")
         private val REORDERABLE_PLAYLIST_TYPES = setOf(LOCAL_PLAYLIST_TYPE, SNAPSHOT_PLAYLIST_TYPE)
+        private val KNOWN_PLAYLIST_TYPES = REORDERABLE_PLAYLIST_TYPES + LINKED_PLAYLIST_TYPES
     }
 }

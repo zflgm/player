@@ -26,6 +26,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import com.zflgm.player.core.common.extensions.isTelevision
+import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.ui.components.requestFocusUntilLanded
 import com.zflgm.player.core.ui.components.thenIf
 import com.zflgm.player.feature.player.state.ControlBarHeights
@@ -36,6 +37,7 @@ import com.zflgm.player.feature.player.state.VideoTransformState
 import com.zflgm.player.feature.player.state.rememberChaptersState
 import com.zflgm.player.feature.player.state.rememberMediaPresentationState
 import com.zflgm.player.feature.player.state.rememberMetadataState
+import com.zflgm.player.feature.player.state.rememberPlaybackFileSize
 import com.zflgm.player.feature.player.state.rememberPlayerKeyInputState
 import com.zflgm.player.feature.player.ui.DpadSeekIndicator
 import com.zflgm.player.feature.player.ui.OverlayShowView
@@ -58,6 +60,10 @@ internal fun MediaPlayerControls(
     controlBarHeights: ControlBarHeights,
     onPictureInPictureClick: () -> Unit,
     modifier: Modifier = Modifier,
+    networkSessions: NetworkSessions? = null,
+    pictureTop: Float = 0f,
+    pictureBottom: Float = 0f,
+    showPlaybackInfo: Boolean = true,
     onDeleteClick: () -> Unit = {},
 ) {
     val playerPreferences = state.playerPreferences
@@ -65,6 +71,11 @@ internal fun MediaPlayerControls(
     val mediaPresentationState = rememberMediaPresentationState(player)
     val progressState = rememberProgressStateWithTickInterval(player)
     val chaptersState = rememberChaptersState(player, progressState)
+    val fileSizeText = rememberPlaybackFileSize(
+        mediaId = metadataState.mediaId,
+        networkSessions = networkSessions,
+        enabled = controlsVisibilityState.controlsVisible,
+    )
     val keyInputState = rememberPlayerKeyInputState(
         player = player,
         controls = controlsVisibilityState,
@@ -159,6 +170,10 @@ internal fun MediaPlayerControls(
                     canDeleteCurrentVideo = state.canDeleteCurrentVideo,
                     onToggleTimeDisplay = { onAction(PlayerAction.ToggleTimeDisplay) },
                     onPictureInPictureClick = onPictureInPictureClick,
+                    fileSizeText = fileSizeText,
+                    pictureTop = pictureTop,
+                    pictureBottom = pictureBottom,
+                    showPlaybackInfo = showPlaybackInfo,
                     middleControlsModifier = Modifier.thenIf(isTv) {
                         focusRequester(middleControlsFocusRequester)
                             .onFocusChanged { isMiddleControlsFocused = it.hasFocus }

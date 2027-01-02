@@ -1,6 +1,7 @@
 package com.zflgm.player.feature.playlist.screens.detail
 
 import android.net.Uri
+import android.util.Log
 import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
@@ -554,6 +555,7 @@ class PlaylistDetailViewModel(
                 stateInternal.update { it.copy(updateActionState = ActionState.Idle) }
                 throw cancellation
             } catch (error: Throwable) {
+                Log.e(TAG, "Failed to update playlist ${input.playlistId}", error)
                 val message = systemService.getString(R.string.playlist_update_failed)
                 stateInternal.update {
                     it.copy(updateActionState = ActionState.Failed(Error(message, error)))
@@ -581,6 +583,10 @@ class PlaylistDetailViewModel(
 
     private fun showToast(message: String) {
         systemService.showToast(message, Toast.LENGTH_SHORT)
+    }
+
+    private companion object {
+        const val TAG = "PlaylistDetail"
     }
 }
 

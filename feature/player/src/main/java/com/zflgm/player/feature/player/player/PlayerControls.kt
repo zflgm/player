@@ -5,19 +5,40 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -64,6 +85,10 @@ fun PlayerControls(
     onToggleTimeDisplay: () -> Unit,
     onPictureInPictureClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fileSizeText: String? = null,
+    pictureTop: Float = 0f,
+    pictureBottom: Float = 0f,
+    showPlaybackInfo: Boolean = true,
     middleControlsModifier: Modifier = Modifier,
 ) {
     val isPortrait = LocalConfiguration.current.isPortrait
@@ -80,10 +105,50 @@ fun PlayerControls(
     } else {
         null
     }
-    Box(
+    val playbackInfo = when {
+        queuePosition != null && fileSizeText != null -> "$queuePosition · $fileSizeText"
+        queuePosition != null -> queuePosition
+        fileSizeText != null -> fileSizeText
+        else -> null
+    }
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
+        val density = LocalDensity.current
+        val layoutDirection = LocalLayoutDirection.current
+        val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+        val screenHeightPx = with(density) { maxHeight.toPx() }
+        val topInsetPx = with(density) { insets.calculateTopPadding().toPx() }
+        val bottomInsetPx = with(density) { insets.calculateBottomPadding().toPx() }
+        val startInsetDp = insets.calculateStartPadding(layoutDirection)
+        val startInsetPx = with(density) { startInsetDp.toPx() }
+        val controlsVisible = controlsVisibilityState.controlsVisible
+        val topBlockedPx = if (controlsVisible) {
+            maxOf(controlBarHeights.top.toFloat(), topInsetPx)
+        } else {
+            topInsetPx
+        }
+        val bottomBlockedPx = if (controlsVisible) {
+            maxOf(controlBarHeights.bottom.toFloat(), bottomInsetPx)
+        } else {
+            bottomInsetPx
+        }
+        val gapPx = with(density) { 6.dp.toPx() }
+        var badgeHeightPx by remember { mutableIntStateOf(with(density) { 26.dp.roundToPx() }) }
+        val requiredSpace = badgeHeightPx + gapPx
+        val topSpace = (pictureTop - topBlockedPx).coerceAtLeast(0f)
+        val bottomSpace = (screenHeightPx - bottomBlockedPx - pictureBottom).coerceAtLeast(0f)
+        val badgeTopPx = when {
+            bottomSpace >= requiredSpace -> pictureBottom + gapPx
+            topSpace >= requiredSpace -> pictureTop - gapPx - badgeHeightPx
+            else -> (topBlockedPx + gapPx).coerceAtMost(
+                (screenHeightPx - bottomBlockedPx - badgeHeightPx - gapPx)
+                    .coerceAtLeast(topInsetPx),
+            )
+        }
+        val badgeStartPx = startInsetPx + with(density) { 16.dp.toPx() }
+
         Column {
             AnimatedVisibility(
                 visible = controlsVisibilityState.controlsVisible,
@@ -93,7 +158,7 @@ fun PlayerControls(
             ) {
                 ControlsTopView(
                     title = title,
-                    queuePosition = queuePosition,
+                    queuePosition = null,
                     onDeleteClick = onDeleteClick,
                     showDelete = canDeleteCurrentVideo,
                     onPlaylistClick = { onShowOverlay(OverlayView.PLAYLIST) },
@@ -153,5 +218,26 @@ fun PlayerControls(
                 modifier = middleControlsModifier,
             )
         }
+        if (showPlaybackInfo && playbackInfo != null) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset { IntOffset(badgeStartPx.roundToInt(), badgeTopPx.roundToInt()) }
+                    .onSizeChanged { badgeHeightPx = it.height }
+                    .testTag(PLAYBACK_INFO_TEST_TAG),
+                shape = RoundedCornerShape(6.dp),
+                color = Color.Black.copy(alpha = 0.62f),
+            ) {
+                Text(
+                    text = playbackInfo,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
+
+const val PLAYBACK_INFO_TEST_TAG = "playbackInfo"

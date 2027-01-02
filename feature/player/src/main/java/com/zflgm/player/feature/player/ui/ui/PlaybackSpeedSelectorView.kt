@@ -2,36 +2,49 @@ package com.zflgm.player.feature.player.ui
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.zflgm.player.core.common.extensions.round
+import com.zflgm.player.core.model.PLAYBACK_SPEED_PRESETS
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.feature.player.state.rememberPlaybackParametersState
+import kotlin.math.abs
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
-// Quarter-speed steps up to 2x, which is the whole range worth reaching for mid-video. Anything finer came from a
-// slider, and a slider in this sheet could land on values like 1.35 that no preset row could ever show as selected.
-private val playbackSpeeds = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+private val SPEED_ITEM_HEIGHT = 52.dp
+private val SPEED_WHEEL_HEIGHT = 240.dp
+private val SPEED_WHEEL_VERTICAL_PADDING = 94.dp
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -41,56 +54,132 @@ fun BoxScope.PlaybackSpeedSelectorView(
     player: Player,
 ) {
     val playbackParametersState = rememberPlaybackParametersState(player)
-    val selectedSpeed = playbackParametersState.speed.round(2)
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val selectedIndex = nearestSpeedIndex(playbackParametersState.speed.round(2))
+    val centeredIndex by remember(listState) {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            if (visibleItems.isEmpty()) {
+                null
+            } else {
+                val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+                visibleItems.minByOrNull { item ->
+                    abs((item.offset + item.size / 2) - viewportCenter)
+                }?.index
+            }
+        }
+    }
+
+    LaunchedEffect(show) {
+        if (show) {
+            listState.scrollToItem(nearestSpeedIndex(playbackParametersState.speed.round(2)))
+        }
+    }
+    LaunchedEffect(show, listState) {
+        if (!show) return@LaunchedEffect
+        var hasScrolled = false
+        snapshotFlow { listState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                if (scrolling) {
+                    hasScrolled = true
+                } else if (hasScrolled) {
+                    hasScrolled = false
+                    val speed = centeredIndex
+                        ?.let { PLAYBACK_SPEED_PRESETS.getOrNull(it) }
+                        ?: return@collect
+                    if (speed != playbackParametersState.speed.round(2)) {
+                        playbackParametersState.setPlaybackSpeed(speed)
+                    }
+                }
+            }
+    }
 
     OverlayView(
         modifier = modifier,
         show = show,
         title = stringResource(R.string.select_playback_speed),
+        panelWidthFraction = 0.28f,
     ) {
-        Column(
+        val highlightedIndex = centeredIndex ?: selectedIndex
+        LazyColumn(
             modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp)
-                .padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .fillMaxWidth()
+                .height(SPEED_WHEEL_HEIGHT),
+            state = listState,
+            contentPadding = PaddingValues(vertical = SPEED_WHEEL_VERTICAL_PADDING),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            flingBehavior = rememberSnapFlingBehavior(lazyListState = listState),
         ) {
-            FlowRow(
-                maxItemsInEachRow = 4,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                playbackSpeeds.forEach { speed ->
-                    val selected = speed == selectedSpeed
+            itemsIndexed(
+                items = PLAYBACK_SPEED_PRESETS,
+                key = { _, speed -> speed },
+            ) { index, speed ->
+                val selected = index == highlightedIndex
+                val distance = abs(index - highlightedIndex)
+                val rowAlpha = when {
+                    selected -> 1f
+                    distance == 1 -> 0.62f
+                    distance == 2 -> 0.38f
+                    else -> 0.22f
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(SPEED_ITEM_HEIGHT)
+                        .clickable {
+                            playbackParametersState.setPlaybackSpeed(speed)
+                            coroutineScope.launch { listState.animateScrollToItem(index) }
+                        }
+                        .padding(horizontal = 28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Box(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .border(
-                                width = 1.dp,
-                                color = LocalContentColor.current,
-                                shape = CircleShape,
-                            )
-                            .clickable { playbackParametersState.setPlaybackSpeed(speed) }
-                            .padding(
-                                horizontal = 8.dp,
-                                vertical = 8.dp,
-                            )
-                            .weight(1f),
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (selected) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                } else {
+                                    androidx.compose.ui.graphics.Color.Transparent
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "${speed}x",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "${speed}×",
+                            modifier = Modifier.alpha(rowAlpha),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = if (selected) 28.sp else 21.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            ),
                             color = if (selected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
                                 MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
                             },
+                            maxLines = 1,
                         )
                     }
                 }
             }
         }
     }
+}
+
+internal fun nearestSpeedIndex(speed: Float): Int {
+    var bestIndex = 0
+    var bestDistance = Float.MAX_VALUE
+    PLAYBACK_SPEED_PRESETS.forEachIndexed { index, preset ->
+        val distance = abs(preset - speed)
+        if (distance < bestDistance) {
+            bestIndex = index
+            bestDistance = distance
+        }
+    }
+    return bestIndex
 }

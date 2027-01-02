@@ -36,14 +36,23 @@ class PlaybackSpeedSelectorViewTest {
                     }
                 }
             }
-            listOf("0.25x", "0.5x", "0.75x", "1.0x", "1.25x", "1.5x", "1.75x", "2.0x").forEach { label ->
-                composeRule.onNodeWithText(label).assertExists()
-            }
-            composeRule.onNodeWithText("3.0x").assertDoesNotExist()
+            composeRule.onNodeWithText("1.0×").assertExists()
+            composeRule.onNodeWithText("3.0×").assertDoesNotExist()
             composeRule.onNodeWithText(composeRule.activity.getString(R.string.skip_silence)).assertDoesNotExist()
         } finally {
             composeRule.runOnIdle { player.release() }
         }
+    }
+
+    @Test
+    fun nearestSpeedIndexSnapsToTheWheelPresets() {
+        org.junit.Assert.assertEquals(0, nearestSpeedIndex(0.25f))
+        org.junit.Assert.assertEquals(3, nearestSpeedIndex(1.0f))
+        org.junit.Assert.assertEquals(5, nearestSpeedIndex(1.4f))
+        org.junit.Assert.assertEquals(
+            com.zflgm.player.core.model.PLAYBACK_SPEED_PRESETS.lastIndex,
+            nearestSpeedIndex(2.0f),
+        )
     }
 
     private class TestPlayer : SimpleBasePlayer(Looper.getMainLooper()) {

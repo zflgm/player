@@ -770,7 +770,7 @@
     <string name="settings_host_seek_increment_desc">Seconds skipped per fast-forward or rewind step (5–60 s)</string>
     <string name="settings_host_never_hide">Never</string>
     <string name="settings_host_control_buttons_title">Control button position</string>
-    <string name="settings_host_orientation_desc">How the player rotates during playback</string>
+    <string name="settings_host_orientation_desc">How the player rotates during playback (controlled by the system on Android 16+ large screens)</string>
     <string name="settings_host_orientation_auto">Auto</string>
     <string name="settings_host_orientation_landscape">Landscape</string>
     <string name="settings_host_orientation_portrait">Portrait</string>
@@ -812,4 +812,12 @@
     <string name="settings_host_subtitle_size_extra_large">Extra large</string>
     <string name="settings_host_frame_position_desc">Where in the video the thumbnail is captured</string>
     <string name="settings_host_new_media_desc">Mark newly added videos as new for the selected period</string>
+    <string name="settings_host_default_speed_desc">Playback speed used when a video starts</string>
+    <string name="settings_host_loop_mode_title">Default loop mode</string>
+    <string name="settings_host_loop_mode_desc">Loop behavior applied when a video opens</string>
+    <string name="settings_host_loop_off">Off</string>
+    <string name="settings_host_loop_one">Single video</string>
+    <string name="settings_host_loop_all">Loop all</string>
+    <string name="settings_host_show_remaining_title">Show remaining time</string>
+    <string name="settings_host_show_remaining_desc">Show time left instead of elapsed time in the player controls</string>
 </resources>

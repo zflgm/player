@@ -205,6 +205,7 @@ class PlayerActivity : ComponentActivity() {
                     MediaPlayerScreen(
                         viewModel = viewModel,
                         player = player,
+                        networkSessions = networkSessions,
                         onDeleteClick = ::requestDeleteCurrentVideo,
                     )
                     deleteTarget?.let { target ->

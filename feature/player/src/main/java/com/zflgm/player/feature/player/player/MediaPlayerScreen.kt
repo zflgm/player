@@ -9,8 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -23,6 +25,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.zflgm.player.core.media.network.datasource.NetworkSessions
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.theme.PlayerTheme
 import com.zflgm.player.feature.player.state.ControlsVisibilityState
@@ -55,6 +58,7 @@ val LocalUseMaterialYouControls = compositionLocalOf { false }
 fun MediaPlayerScreen(
     viewModel: PlayerViewModel,
     player: Player?,
+    networkSessions: NetworkSessions? = null,
     onDeleteClick: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -63,6 +67,7 @@ fun MediaPlayerScreen(
         player = player,
         state = state,
         onAction = viewModel::onAction,
+        networkSessions = networkSessions,
         onDeleteClick = onDeleteClick,
     )
 }
@@ -73,6 +78,7 @@ internal fun MediaPlayerContent(
     player: Player?,
     state: PlayerUiState,
     onAction: (PlayerAction) -> Unit,
+    networkSessions: NetworkSessions? = null,
     onDeleteClick: () -> Unit = {},
 ) {
     val playerPreferences = state.playerPreferences
@@ -91,6 +97,10 @@ internal fun MediaPlayerContent(
         return
     }
     val context = LocalContext.current
+    // Root-relative top/bottom of the fitted video surface, reported by PlayerContentFrame. The
+    // playback info badge uses these to stay in the black letterbox whenever there is room.
+    var pictureTop by remember { mutableFloatStateOf(0f) }
+    var pictureBottom by remember { mutableFloatStateOf(0f) }
     val isPortrait = LocalConfiguration.current.isPortrait
     val controlsVisibilityState = rememberControlsVisibilityState(
         player = player,
@@ -178,6 +188,10 @@ internal fun MediaPlayerContent(
                 pictureInPictureState = pictureInPictureState,
                 itemDragState = itemDragState,
                 videoTransformState = videoTransformState,
+                onPictureBoundsChanged = { top, bottom ->
+                    pictureTop = top
+                    pictureBottom = bottom
+                },
                 subtitleConfiguration = SubtitleConfiguration(
                     useSystemCaptionStyle = playerPreferences.useSystemCaptionStyle,
                     showBackground = playerPreferences.subtitleBackground,
@@ -208,6 +222,10 @@ internal fun MediaPlayerContent(
             player = player,
             state = state,
             onAction = onAction,
+            networkSessions = networkSessions,
+            pictureTop = pictureTop,
+            pictureBottom = pictureBottom,
+            showPlaybackInfo = pictureInPictureState?.isInPictureInPictureMode != true,
             onDeleteClick = onDeleteClick,
             controlsVisibilityState = controlsVisibilityState,
             tapGestureState = tapGestureState,

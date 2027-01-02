@@ -41,7 +41,7 @@ class PreferencePresetsTest {
             PreferencePresets.longPressSpeedPreset(defaults.longPressControlsSpeed),
         )
         assertEquals(
-            OrientationPreset.PORTRAIT,
+            OrientationPreset.AUTOMATIC,
             PreferencePresets.orientationPreset(defaults.playerScreenOrientation),
         )
     }

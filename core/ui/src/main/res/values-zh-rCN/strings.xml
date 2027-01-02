@@ -750,7 +750,7 @@
     <string name="settings_host_seek_increment_desc">快进或快退时每次跳转的秒数（5–60 秒）</string>
     <string name="settings_host_never_hide">不隐藏</string>
     <string name="settings_host_control_buttons_title">控制按钮位置</string>
-    <string name="settings_host_orientation_desc">播放时画面的旋转方式</string>
+    <string name="settings_host_orientation_desc">播放时画面的旋转方式（Android 16 及以上大屏由系统决定）</string>
     <string name="settings_host_orientation_auto">自动</string>
     <string name="settings_host_orientation_landscape">横屏</string>
     <string name="settings_host_orientation_portrait">竖屏</string>
@@ -792,4 +792,12 @@
     <string name="settings_host_subtitle_size_extra_large">特大</string>
     <string name="settings_host_frame_position_desc">从视频的哪个位置截取缩略图</string>
     <string name="settings_host_new_media_desc">新添加的视频在所选时间内标记为新视频</string>
+    <string name="settings_host_default_speed_desc">视频开始播放时使用的默认速度</string>
+    <string name="settings_host_loop_mode_title">默认循环模式</string>
+    <string name="settings_host_loop_mode_desc">打开视频时默认采用的循环方式</string>
+    <string name="settings_host_loop_off">关闭</string>
+    <string name="settings_host_loop_one">单个视频</string>
+    <string name="settings_host_loop_all">全部循环</string>
+    <string name="settings_host_show_remaining_title">显示剩余时间</string>
+    <string name="settings_host_show_remaining_desc">播放控件中显示剩余时间，而不是已播放时长</string>
 </resources>

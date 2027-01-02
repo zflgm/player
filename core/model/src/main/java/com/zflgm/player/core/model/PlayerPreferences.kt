@@ -8,7 +8,7 @@ data class PlayerPreferences(
     val rememberPlayerBrightness: Boolean = false,
     val playerBrightness: Float = 0.5f,
     val rememberSelections: Boolean = true,
-    val playerScreenOrientation: ScreenOrientation = ScreenOrientation.PORTRAIT,
+    val playerScreenOrientation: ScreenOrientation = ScreenOrientation.AUTOMATIC,
     val defaultPlaybackSpeed: Float = 1.0f,
     val autoplay: Boolean = true,
     /**
