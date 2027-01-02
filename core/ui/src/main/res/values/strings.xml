@@ -718,10 +718,10 @@
     <!-- Sidebar navigation & font size -->
     <string name="sidebar_nav_section">Sidebar navigation</string>
     <string name="nav_button_size_title">Navigation button size</string>
-    <string name="nav_button_size_desc">Enlarge the text, icon and tap height of sidebar buttons</string>
-    <string name="nav_button_size_standard">Standard</string>
+    <string name="nav_button_size_desc">Adjust the text, icon and tap height of sidebar buttons</string>
+    <string name="nav_button_size_small">Small</string>
+    <string name="nav_button_size_medium">Medium</string>
     <string name="nav_button_size_large">Large</string>
-    <string name="nav_button_size_extra_large">Extra large</string>
     <string name="nav_button_size_spec">Button height %1$d dp · Icon %2$d dp · Text %3$d sp · Corner %4$d dp · Sidebar width %5$d dp</string>
     <string name="sidebar_preview_title">Sidebar preview</string>
     <string name="sidebar_preview_scale">1:1 actual size</string>
@@ -767,6 +767,7 @@
     <string name="settings_host_controller_timeout_title">Auto-hide controls</string>
     <string name="settings_host_controller_timeout_desc">Hide playback controls after a delay; choose Never to keep them visible</string>
     <string name="settings_host_seconds_short">%1$d s</string>
+    <string name="settings_host_seek_increment_desc">Seconds skipped per fast-forward or rewind step (5–60 s)</string>
     <string name="settings_host_never_hide">Never</string>
     <string name="settings_host_control_buttons_title">Control button position</string>
     <string name="settings_host_orientation_desc">How the player rotates during playback</string>

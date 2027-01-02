@@ -11,11 +11,12 @@ import kotlin.math.abs
  */
 object PreferencePresets {
     const val NEVER_HIDE_CONTROLS_SECONDS = 0
+    const val SEEK_INCREMENT_MIN_SECONDS = 5
+    const val SEEK_INCREMENT_MAX_SECONDS = 60
 
     private const val SENSITIVITY_LOW_THRESHOLD = 0.425f
     private const val SENSITIVITY_STANDARD_THRESHOLD = 0.65f
 
-    private val SEEK_INCREMENTS = SeekIncrementPreset.entries
     private val AUTO_HIDE_OPTIONS = listOf(
         ControllerAutoHidePreset.THREE,
         ControllerAutoHidePreset.FOUR,
@@ -32,7 +33,8 @@ object PreferencePresets {
         else -> SensitivityPreset.HIGH
     }
 
-    fun seekIncrementPreset(seconds: Int): SeekIncrementPreset = SEEK_INCREMENTS.minBy { abs(it.seconds - seconds) }
+    fun clampSeekIncrement(seconds: Int): Int =
+        seconds.coerceIn(SEEK_INCREMENT_MIN_SECONDS, SEEK_INCREMENT_MAX_SECONDS)
 
     fun controllerAutoHidePreset(seconds: Int): ControllerAutoHidePreset {
         if (seconds <= NEVER_HIDE_CONTROLS_SECONDS) return ControllerAutoHidePreset.NEVER
@@ -84,13 +86,6 @@ enum class SensitivityPreset(val value: Float) {
     LOW(0.35f),
     STANDARD(0.50f),
     HIGH(0.80f),
-}
-
-enum class SeekIncrementPreset(val seconds: Int) {
-    FIVE(5),
-    TEN(10),
-    FIFTEEN(15),
-    THIRTY(30),
 }
 
 enum class ControllerAutoHidePreset(val seconds: Int) {

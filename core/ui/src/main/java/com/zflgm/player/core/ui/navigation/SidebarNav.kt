@@ -47,10 +47,10 @@ data class SidebarNavMetrics(
 )
 
 fun NavButtonSize.sidebarNavMetrics(): SidebarNavMetrics = when (this) {
-    NavButtonSize.STANDARD -> SidebarNavMetrics(
+    NavButtonSize.SMALL -> SidebarNavMetrics(
         railWidth = 224.dp,
         railHorizontalPadding = 12.dp,
-        itemHeight = 44.dp,
+        itemHeight = 42.dp,
         itemHorizontalPadding = 12.dp,
         iconSize = 20.dp,
         iconTextGap = 12.dp,
@@ -59,28 +59,28 @@ fun NavButtonSize.sidebarNavMetrics(): SidebarNavMetrics = when (this) {
         itemSpacing = 5.dp,
     )
 
-    NavButtonSize.LARGE -> SidebarNavMetrics(
-        railWidth = 264.dp,
+    NavButtonSize.MEDIUM -> SidebarNavMetrics(
+        railWidth = 248.dp,
         railHorizontalPadding = 14.dp,
-        itemHeight = 64.dp,
-        itemHorizontalPadding = 16.dp,
-        iconSize = 28.dp,
-        iconTextGap = 14.dp,
-        labelSize = 18.sp,
-        cornerRadius = 16.dp,
+        itemHeight = 56.dp,
+        itemHorizontalPadding = 14.dp,
+        iconSize = 24.dp,
+        iconTextGap = 13.dp,
+        labelSize = 17.sp,
+        cornerRadius = 14.dp,
         itemSpacing = 6.dp,
     )
 
-    NavButtonSize.EXTRA_LARGE -> SidebarNavMetrics(
-        railWidth = 288.dp,
-        railHorizontalPadding = 16.dp,
-        itemHeight = 78.dp,
-        itemHorizontalPadding = 18.dp,
-        iconSize = 34.dp,
-        iconTextGap = 16.dp,
-        labelSize = 21.sp,
-        cornerRadius = 18.dp,
-        itemSpacing = 8.dp,
+    NavButtonSize.LARGE -> SidebarNavMetrics(
+        railWidth = 264.dp,
+        railHorizontalPadding = 14.dp,
+        itemHeight = 62.dp,
+        itemHorizontalPadding = 16.dp,
+        iconSize = 27.dp,
+        iconTextGap = 14.dp,
+        labelSize = 18.sp,
+        cornerRadius = 16.dp,
+        itemSpacing = 7.dp,
     )
 }
 

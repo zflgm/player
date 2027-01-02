@@ -132,7 +132,7 @@ class MainActivity : FragmentActivity() {
             }
             val navButtonSize = when (val currentState = state) {
                 is MainActivityUiState.Success -> currentState.preferences.navButtonSize
-                MainActivityUiState.Loading -> NavButtonSize.LARGE
+                MainActivityUiState.Loading -> NavButtonSize.MEDIUM
             }
 
             PlayerTheme(
@@ -212,7 +212,7 @@ fun NavigationLayout(
     modifier: Modifier = Modifier,
     state: TopLevelNavState,
     showBottomBar: Boolean,
-    navButtonSize: NavButtonSize = NavButtonSize.LARGE,
+    navButtonSize: NavButtonSize = NavButtonSize.MEDIUM,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
     content: @Composable (PaddingValues) -> Unit,
 ) {

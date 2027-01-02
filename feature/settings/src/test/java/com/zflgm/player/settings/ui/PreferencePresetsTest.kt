@@ -19,7 +19,11 @@ class PreferencePresetsTest {
             ControllerAutoHidePreset.FOUR,
             PreferencePresets.controllerAutoHidePreset(defaults.controllerAutoHideTimeout),
         )
-        assertEquals(10, PreferencePresets.seekIncrementPreset(defaults.seekIncrement).seconds)
+        assertEquals(
+            PreferencePresets.SEEK_INCREMENT_MIN_SECONDS,
+            PreferencePresets.clampSeekIncrement(1),
+        )
+        assertEquals(10, PreferencePresets.clampSeekIncrement(defaults.seekIncrement))
         assertEquals(
             SensitivityPreset.STANDARD,
             PreferencePresets.sensitivityPreset(defaults.seekSensitivity),
@@ -64,15 +68,15 @@ class PreferencePresetsTest {
     }
 
     @Test
-    fun seekIncrementPresetUsesNearestOption() {
-        assertEquals(SeekIncrementPreset.FIVE, PreferencePresets.seekIncrementPreset(1))
-        assertEquals(SeekIncrementPreset.FIVE, PreferencePresets.seekIncrementPreset(7))
-        assertEquals(SeekIncrementPreset.TEN, PreferencePresets.seekIncrementPreset(8))
-        assertEquals(SeekIncrementPreset.TEN, PreferencePresets.seekIncrementPreset(10))
-        assertEquals(SeekIncrementPreset.FIFTEEN, PreferencePresets.seekIncrementPreset(13))
-        assertEquals(SeekIncrementPreset.THIRTY, PreferencePresets.seekIncrementPreset(23))
-        assertEquals(SeekIncrementPreset.THIRTY, PreferencePresets.seekIncrementPreset(60))
-        assertEquals(listOf(5, 10, 15, 30), SeekIncrementPreset.entries.map { it.seconds })
+    fun seekIncrementClampsLegacyAndSliderValues() {
+        assertEquals(5, PreferencePresets.SEEK_INCREMENT_MIN_SECONDS)
+        assertEquals(60, PreferencePresets.SEEK_INCREMENT_MAX_SECONDS)
+        assertEquals(5, PreferencePresets.clampSeekIncrement(1))
+        assertEquals(5, PreferencePresets.clampSeekIncrement(5))
+        assertEquals(10, PreferencePresets.clampSeekIncrement(10))
+        assertEquals(37, PreferencePresets.clampSeekIncrement(37))
+        assertEquals(60, PreferencePresets.clampSeekIncrement(60))
+        assertEquals(60, PreferencePresets.clampSeekIncrement(120))
     }
 
     @Test

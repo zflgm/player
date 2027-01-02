@@ -240,7 +240,7 @@ fun NextNavigationBar(
 fun NextNavigationRail(
     state: TopLevelNavState,
     modifier: Modifier = Modifier,
-    navButtonSize: NavButtonSize = NavButtonSize.LARGE,
+    navButtonSize: NavButtonSize = NavButtonSize.MEDIUM,
 ) {
     val primaryDestinations = state.destinations.filterNot { it == TopLevelDestination.SETTINGS }
     val settingsDestination = state.destinations.firstOrNull { it == TopLevelDestination.SETTINGS }

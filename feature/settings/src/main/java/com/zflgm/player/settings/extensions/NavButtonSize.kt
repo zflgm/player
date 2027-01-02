@@ -8,9 +8,9 @@ import com.zflgm.player.core.ui.R
 @Composable
 fun NavButtonSize.name(): String {
     val stringRes = when (this) {
-        NavButtonSize.STANDARD -> R.string.nav_button_size_standard
+        NavButtonSize.SMALL -> R.string.nav_button_size_small
+        NavButtonSize.MEDIUM -> R.string.nav_button_size_medium
         NavButtonSize.LARGE -> R.string.nav_button_size_large
-        NavButtonSize.EXTRA_LARGE -> R.string.nav_button_size_extra_large
     }
 
     return stringResource(id = stringRes)

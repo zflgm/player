@@ -85,7 +85,6 @@ import com.zflgm.player.settings.ui.LongPressSpeedPreset
 import com.zflgm.player.settings.ui.NewVideoThresholdPreset
 import com.zflgm.player.settings.ui.OrientationPreset
 import com.zflgm.player.settings.ui.PreferencePresets
-import com.zflgm.player.settings.ui.SeekIncrementPreset
 import com.zflgm.player.settings.ui.SensitivityPreset
 import com.zflgm.player.settings.ui.SettingsActionRow
 import com.zflgm.player.settings.ui.SettingsCard
@@ -98,6 +97,7 @@ import com.zflgm.player.settings.ui.SettingsRowDivider
 import com.zflgm.player.settings.ui.SettingsSectionTitle
 import com.zflgm.player.settings.ui.SettingsSegmentedRow
 import com.zflgm.player.settings.ui.SettingsSelectRow
+import com.zflgm.player.settings.ui.SettingsSliderRow
 import com.zflgm.player.settings.ui.SettingsSwitchRow
 import com.zflgm.player.settings.ui.SubtitleTextSizePreset
 import com.zflgm.player.settings.ui.ThumbnailFramePositionPreset
@@ -705,12 +705,6 @@ private fun GesturesCategory(
             },
         )
     }
-    val seekIncrementOptions = SeekIncrementPreset.entries.map { preset ->
-        SettingsOption(
-            value = preset,
-            label = stringResource(R.string.settings_host_seconds_short, preset.seconds),
-        )
-    }
     val longPressSpeedOptions = LongPressSpeedPreset.entries.map { preset ->
         SettingsOption(
             value = preset,
@@ -736,6 +730,13 @@ private fun GesturesCategory(
         ),
     )
     val sensitivityDescription = stringResource(R.string.settings_host_sensitivity_desc)
+    var pendingSeekIncrement by remember(preferences.seekIncrement) {
+        mutableStateOf(PreferencePresets.clampSeekIncrement(preferences.seekIncrement))
+    }
+    val seekIncrementRange = PreferencePresets.SEEK_INCREMENT_MIN_SECONDS.toFloat()..
+        PreferencePresets.SEEK_INCREMENT_MAX_SECONDS.toFloat()
+    val seekIncrementSteps = PreferencePresets.SEEK_INCREMENT_MAX_SECONDS -
+        PreferencePresets.SEEK_INCREMENT_MIN_SECONDS - 1
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingsSectionTitle(text = stringResource(R.string.settings_host_group_gesture_seek))
@@ -760,13 +761,25 @@ private fun GesturesCategory(
                 },
             )
             SettingsRowDivider()
-            SettingsSegmentedRow(
+            SettingsSliderRow(
                 title = stringResource(R.string.seek_increment),
-                options = seekIncrementOptions,
-                selected = PreferencePresets.seekIncrementPreset(preferences.seekIncrement),
+                description = stringResource(R.string.settings_host_seek_increment_desc),
+                valueText = stringResource(R.string.settings_host_seconds_short, pendingSeekIncrement),
+                value = pendingSeekIncrement.toFloat(),
+                valueRange = seekIncrementRange,
+                steps = seekIncrementSteps,
                 enabled = preferences.useSeekControls,
-                onSelect = { preset ->
-                    onAction(SettingsHostEvent.UpdatePlayerPreferences { it.copy(seekIncrement = preset.seconds) })
+                onValueChange = { seconds ->
+                    pendingSeekIncrement = PreferencePresets.clampSeekIncrement(seconds.roundToInt())
+                },
+                onValueChangeFinished = {
+                    if (pendingSeekIncrement != preferences.seekIncrement) {
+                        onAction(
+                            SettingsHostEvent.UpdatePlayerPreferences {
+                                it.copy(seekIncrement = pendingSeekIncrement)
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -1400,7 +1413,7 @@ private fun SettingsHostScreenPreview() {
             state = SettingsHostUiState(
                 applicationPreferences = ApplicationPreferences(
                     themeConfig = ThemeConfig.SYSTEM,
-                    navButtonSize = NavButtonSize.LARGE,
+                    navButtonSize = NavButtonSize.MEDIUM,
                     uiFontSize = UiFontSize.STANDARD,
                 ),
                 playerPreferences = PlayerPreferences(),

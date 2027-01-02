@@ -1,12 +1,21 @@
 package com.zflgm.player.core.model
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /**
  * Size presets for the sidebar (navigation rail) buttons.
  *
- * [STANDARD] matches the historical 44dp rows; [LARGE] is the default enlarged preset.
+ * Legacy serial names are preserved so preferences saved by older builds keep their relative size.
  */
+@Serializable
 enum class NavButtonSize {
-    STANDARD,
+    @SerialName("STANDARD")
+    SMALL,
+
+    @SerialName("LARGE")
+    MEDIUM,
+
+    @SerialName("EXTRA_LARGE")
     LARGE,
-    EXTRA_LARGE,
 }

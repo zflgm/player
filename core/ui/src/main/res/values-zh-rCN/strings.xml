@@ -698,10 +698,10 @@
     <!-- 侧栏导航与字体大小 -->
     <string name="sidebar_nav_section">侧栏导航</string>
     <string name="nav_button_size_title">导航按钮大小</string>
-    <string name="nav_button_size_desc">放大左侧栏按钮的文字、图标与可点击高度</string>
-    <string name="nav_button_size_standard">标准</string>
+    <string name="nav_button_size_desc">调整左侧栏按钮的文字、图标与可点击高度</string>
+    <string name="nav_button_size_small">小</string>
+    <string name="nav_button_size_medium">中</string>
     <string name="nav_button_size_large">大</string>
-    <string name="nav_button_size_extra_large">特大</string>
     <string name="nav_button_size_spec">按钮高 %1$ddp · 图标 %2$ddp · 文字 %3$dsp · 圆角 %4$ddp · 侧栏宽 %5$ddp</string>
     <string name="sidebar_preview_title">侧栏预览</string>
     <string name="sidebar_preview_scale">1:1 实际尺寸</string>
@@ -747,6 +747,7 @@
     <string name="settings_host_controller_timeout_title">控制栏自动隐藏</string>
     <string name="settings_host_controller_timeout_desc">播放控制栏在设定时间后自动隐藏，选择“不隐藏”则始终保持显示</string>
     <string name="settings_host_seconds_short">%1$d 秒</string>
+    <string name="settings_host_seek_increment_desc">快进或快退时每次跳转的秒数（5–60 秒）</string>
     <string name="settings_host_never_hide">不隐藏</string>
     <string name="settings_host_control_buttons_title">控制按钮位置</string>
     <string name="settings_host_orientation_desc">播放时画面的旋转方式</string>
