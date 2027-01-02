@@ -7,6 +7,7 @@ import com.zflgm.player.core.common.service.system.SystemService
 import com.zflgm.player.core.data.repository.NetworkConnectionRepository
 import com.zflgm.player.core.media.network.NetworkUri
 import com.zflgm.player.core.media.network.datasource.NetworkSessions
+import com.zflgm.player.core.media.network.image.NetworkImageRepository
 import com.zflgm.player.core.media.network.isNetworkImageFile
 import com.zflgm.player.core.model.NetworkConnection
 import com.zflgm.player.core.model.NetworkFile
@@ -14,6 +15,7 @@ import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.gallery.GalleryImageItem
 import com.zflgm.player.core.ui.gallery.GalleryReaderUiState
 import com.zflgm.player.feature.network.screens.browse.compareNatural
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +58,7 @@ class NetworkGalleryViewModel(
     @InjectedParam internal var output: Output,
     private val repository: NetworkConnectionRepository,
     private val networkSessions: NetworkSessions,
+    private val imageRepository: NetworkImageRepository,
     private val systemService: SystemService,
 ) : ViewModel() {
 
@@ -80,6 +83,9 @@ class NetworkGalleryViewModel(
     init {
         load()
     }
+
+    /** Existing local thumbnail for an instant reader placeholder; never triggers a network fetch. */
+    fun cachedThumbnailFile(uri: Uri): File? = imageRepository.cachedThumbnail(uri)
 
     fun onAction(action: NetworkGalleryAction) {
         when (action) {

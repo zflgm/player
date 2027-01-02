@@ -3,6 +3,7 @@ package com.zflgm.player.core.ui.gallery
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,9 +51,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,21 +91,28 @@ import androidx.core.view.WindowInsetsControllerCompat
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import coil3.decode.BlackholeDecoder
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.maxBitmapSize
 import coil3.size.Precision
 import coil3.size.Size
+import com.zflgm.player.core.common.image.NetworkImageForegroundKey
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.components.NextDialog
 import com.zflgm.player.core.ui.designsystem.NextIcons
+import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val LocalGalleryThumbnailFile = compositionLocalOf<(Uri) -> File?> { { null } }
 
 /**
  * Full-screen continuous image reader shared by the playlist viewer (delete enabled) and the
@@ -113,6 +124,7 @@ fun GalleryReaderView(
     onNavigateUp: () -> Unit,
     onRetry: () -> Unit,
     onDeleteImage: (GalleryImageItem) -> Unit = {},
+    thumbnailFileFor: (Uri) -> File? = { null },
 ) {
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     val view = LocalView.current
@@ -169,16 +181,18 @@ fun GalleryReaderView(
             }
 
             else -> {
-                GalleryReader(
-                    images = state.images,
-                    startIndex = state.startIndex,
-                    isDeleting = state.isDeleting,
-                    canDelete = state.canDelete,
-                    chromeVisible = chromeVisible,
-                    onToggleChrome = { chromeVisible = !chromeVisible },
-                    onNavigateUp = onNavigateUp,
-                    onDeleteImage = onDeleteImage,
-                )
+                CompositionLocalProvider(LocalGalleryThumbnailFile provides thumbnailFileFor) {
+                    GalleryReader(
+                        images = state.images,
+                        startIndex = state.startIndex,
+                        isDeleting = state.isDeleting,
+                        canDelete = state.canDelete,
+                        chromeVisible = chromeVisible,
+                        onToggleChrome = { chromeVisible = !chromeVisible },
+                        onNavigateUp = onNavigateUp,
+                        onDeleteImage = onDeleteImage,
+                    )
+                }
             }
         }
 
@@ -230,6 +244,7 @@ private fun GalleryReader(
     }
     var readingMode by rememberSaveable { mutableStateOf(DEFAULT_GALLERY_READING_MODE) }
     var currentIndex by rememberSaveable { mutableIntStateOf(initialIndex) }
+    var lastPrefetchAnchor by remember { mutableIntStateOf(initialIndex) }
     var showGrid by rememberSaveable { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<GalleryImageItem?>(null) }
     val verticalListState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
@@ -277,9 +292,24 @@ private fun GalleryReader(
         horizontalDecodeWidthPx,
     ) {
         if (images.isEmpty()) return@LaunchedEffect
-        val neighbours = listOf(currentIndex + 1, currentIndex - 1).filter { it in images.indices }
-        if (neighbours.isEmpty()) return@LaunchedEffect
-        // Let the visible image get the link first; then warm the next one before the previous.
+        val anchor = normalizeGalleryIndex(currentIndex, images.size)
+        val direction = if (anchor < lastPrefetchAnchor) -1 else 1
+        lastPrefetchAnchor = anchor
+        val prefetchOrder = buildList {
+            for (step in 1..NEIGHBOUR_PREFETCH_AHEAD) {
+                val index = anchor + direction * step
+                if (index in images.indices) add(index)
+            }
+            for (step in 1..NEIGHBOUR_PREFETCH_BEHIND) {
+                val index = anchor - direction * step
+                if (index in images.indices) add(index)
+            }
+        }.distinct()
+        if (prefetchOrder.isEmpty()) return@LaunchedEffect
+        // Let the visible image link first; then warm the pages ahead in scroll direction before
+        // the single opposite neighbour. Two workers keep network load bounded and pick pages in
+        // priority order. A new currentIndex cancels this effect/children, and the repository
+        // checks coroutine cancellation between read chunks so stale prefetches stop promptly.
         delay(NEIGHBOUR_PREFETCH_DELAY_MS)
         val imageLoader = SingletonImageLoader.get(context)
         val (decodeWidthPx, decodeHeightPx) = when (readingMode) {
@@ -287,22 +317,38 @@ private fun GalleryReader(
             GalleryReadingMode.CONTINUOUS_HORIZONTAL -> horizontalDecodeWidthPx to screenHeightPx
             GalleryReadingMode.SINGLE -> screenWidthPx to screenHeightPx
         }
+        // Only the next page is decoded into a bitmap ahead of time. Pages farther ahead are
+        // downloaded into the repository's disk cache with Coil's BlackholeDecoder, so fast swipes
+        // hit local bytes without keeping several full-resolution bitmaps (tens of MB each) alive.
+        val queue = ArrayDeque(
+            prefetchOrder.mapIndexed { position, index ->
+                index to (position < NEIGHBOUR_PREFETCH_DECODE_AHEAD)
+            },
+        )
         coroutineScope {
-            launch {
-                neighbours.forEach { index ->
-                    val request = galleryImageRequest(
-                        context = context,
-                        image = images[index],
-                        widthPx = decodeWidthPx,
-                        heightPx = decodeHeightPx,
-                        maxBitmapSidePx = maxReaderBitmapSidePx,
-                    )
-                    try {
-                        imageLoader.execute(request)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Throwable) {
-                        // Prefetch failure only means the neighbour decodes when it scrolls into view.
+            repeat(minOf(NEIGHBOUR_PREFETCH_CONCURRENCY, queue.size)) {
+                launch {
+                    while (true) {
+                        val (index, decode) = synchronized(queue) {
+                            if (queue.isEmpty()) return@launch
+                            queue.removeFirst()
+                        }
+                        val request = galleryImageRequest(
+                            context = context,
+                            image = images[index],
+                            widthPx = decodeWidthPx,
+                            heightPx = decodeHeightPx,
+                            maxBitmapSidePx = maxReaderBitmapSidePx,
+                            foreground = false,
+                            decode = decode,
+                        )
+                        try {
+                            imageLoader.execute(request)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Throwable) {
+                            // Prefetch failure only means the page decodes when it scrolls into view.
+                        }
                     }
                 }
             }
@@ -477,6 +523,10 @@ private fun ContinuousGalleryImage(
     val request = remember(context, image.uri, retryKey, widthPx, heightPx, maxBitmapSidePx) {
         galleryImageRequest(context, image, widthPx, heightPx, maxBitmapSidePx)
     }
+    val thumbnailFile = rememberGalleryThumbnailFile(image.uri)
+    val placeholderRequest = remember(context, thumbnailFile, widthPx, heightPx) {
+        thumbnailFile?.let { galleryPlaceholderRequest(context, it, widthPx, heightPx) }
+    }
 
     Box(
         modifier = Modifier
@@ -509,7 +559,16 @@ private fun ContinuousGalleryImage(
 
         when (imageState) {
             is AsyncImagePainter.State.Empty, is AsyncImagePainter.State.Loading -> {
-                CircularProgressIndicator(color = Color.White)
+                if (placeholderRequest != null) {
+                    GalleryThumbnailPlaceholder(
+                        request = placeholderRequest,
+                        contentScale = ContentScale.FillWidth,
+                        onAspectRatio = { ratio -> aspectRatio = ratio },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    CircularProgressIndicator(color = Color.White)
+                }
             }
 
             is AsyncImagePainter.State.Error -> {
@@ -576,6 +635,10 @@ private fun HorizontalGalleryImage(
     val request = remember(context, image.uri, retryKey, widthPx, heightPx, maxBitmapSidePx) {
         galleryImageRequest(context, image, widthPx, heightPx, maxBitmapSidePx)
     }
+    val thumbnailFile = rememberGalleryThumbnailFile(image.uri)
+    val placeholderRequest = remember(context, thumbnailFile, widthPx, heightPx) {
+        thumbnailFile?.let { galleryPlaceholderRequest(context, it, widthPx, heightPx) }
+    }
 
     Box(
         modifier = Modifier
@@ -608,7 +671,16 @@ private fun HorizontalGalleryImage(
 
         when (imageState) {
             is AsyncImagePainter.State.Empty, is AsyncImagePainter.State.Loading -> {
-                CircularProgressIndicator(color = Color.White)
+                if (placeholderRequest != null) {
+                    GalleryThumbnailPlaceholder(
+                        request = placeholderRequest,
+                        contentScale = ContentScale.Fit,
+                        onAspectRatio = { ratio -> aspectRatio = ratio },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    CircularProgressIndicator(color = Color.White)
+                }
             }
 
             is AsyncImagePainter.State.Error -> {
@@ -694,6 +766,10 @@ private fun SingleGalleryImage(
     val request = remember(context, image.uri, retryKey, widthPx, heightPx, maxBitmapSidePx) {
         galleryImageRequest(context, image, widthPx, heightPx, maxBitmapSidePx)
     }
+    val thumbnailFile = rememberGalleryThumbnailFile(image.uri)
+    val placeholderRequest = remember(context, thumbnailFile, widthPx, heightPx) {
+        thumbnailFile?.let { galleryPlaceholderRequest(context, it, widthPx, heightPx) }
+    }
     val zoomed = scale > SINGLE_ZOOM_RESET_THRESHOLD
 
     LaunchedEffect(zoomed) { onZoomChanged(zoomed) }
@@ -771,7 +847,23 @@ private fun SingleGalleryImage(
 
         when (imageState) {
             is AsyncImagePainter.State.Empty, is AsyncImagePainter.State.Loading -> {
-                CircularProgressIndicator(color = Color.White)
+                if (placeholderRequest != null) {
+                    GalleryThumbnailPlaceholder(
+                        request = placeholderRequest,
+                        contentScale = ContentScale.Fit,
+                        onAspectRatio = { ratio -> aspectRatio = ratio },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = offset.x
+                                translationY = offset.y
+                            },
+                    )
+                } else {
+                    CircularProgressIndicator(color = Color.White)
+                }
             }
 
             is AsyncImagePainter.State.Error -> {
@@ -1138,13 +1230,62 @@ private suspend fun LazyListState.scrollToItemCentered(index: Int) {
     if (delta != 0) scrollBy(delta.toFloat())
 }
 
+@Composable
+private fun rememberGalleryThumbnailFile(uri: Uri): File? {
+    val provider = LocalGalleryThumbnailFile.current
+    val file by produceState<File?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) { provider(uri) }
+    }
+    return file
+}
+
+@Composable
+private fun GalleryThumbnailPlaceholder(
+    request: ImageRequest,
+    contentScale: ContentScale,
+    onAspectRatio: (Float) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = contentScale,
+        onState = { state ->
+            if (state is AsyncImagePainter.State.Success) {
+                val intrinsic = state.painter.intrinsicSize
+                if (intrinsic.width > 0f && intrinsic.height > 0f) {
+                    onAspectRatio(intrinsic.width / intrinsic.height)
+                }
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+private fun galleryPlaceholderRequest(
+    context: Context,
+    thumbnailFile: File,
+    widthPx: Int,
+    heightPx: Int,
+): ImageRequest = ImageRequest.Builder(context)
+    .data(thumbnailFile)
+    .size(widthPx, heightPx)
+    // Keep the small cached preview out of the full-screen original's memory-cache entry.
+    .memoryCacheKey("reader-placeholder:${thumbnailFile.absolutePath}")
+    .diskCachePolicy(CachePolicy.DISABLED)
+    .precision(Precision.INEXACT)
+    .build()
+
 private fun galleryImageRequest(
     context: Context,
     image: GalleryImageItem,
     widthPx: Int,
     heightPx: Int,
     maxBitmapSidePx: Int,
+    foreground: Boolean = true,
+    decode: Boolean = true,
 ): ImageRequest = ImageRequest.Builder(context)
+    .apply { extras.set(NetworkImageForegroundKey, foreground) }
     .data(image.uri)
     .size(widthPx, heightPx)
     .memoryCacheKey(readerMemoryCacheKey(image.uri.toString(), widthPx, heightPx, maxBitmapSidePx))
@@ -1155,6 +1296,12 @@ private fun galleryImageRequest(
     // keeping memory use low.
     .precision(Precision.INEXACT)
     .maxBitmapSize(Size(maxBitmapSidePx, maxBitmapSidePx))
+    .apply {
+        if (!decode) {
+            memoryCachePolicy(CachePolicy.DISABLED)
+            decoderFactory(BlackholeDecoder.Factory())
+        }
+    }
     .build()
 
 private val GalleryReadingMode.labelRes: Int
@@ -1175,7 +1322,11 @@ private const val CONTINUOUS_IMAGE_PLACEHOLDER_HEIGHT_DP = 320
 private const val HORIZONTAL_IMAGE_PLACEHOLDER_WIDTH_DP = 320
 private const val SINGLE_DOUBLE_TAP_SCALE = 2.5f
 private const val SINGLE_ZOOM_RESET_THRESHOLD = 1.001f
-private const val NEIGHBOUR_PREFETCH_DELAY_MS = 350L
+private const val NEIGHBOUR_PREFETCH_DELAY_MS = 150L
+private const val NEIGHBOUR_PREFETCH_AHEAD = 3
+private const val NEIGHBOUR_PREFETCH_BEHIND = 1
+private const val NEIGHBOUR_PREFETCH_DECODE_AHEAD = 1
+private const val NEIGHBOUR_PREFETCH_CONCURRENCY = 2
 private const val READER_GRID_SHEET_HEIGHT_FRACTION = 0.72f
 private const val READER_GRID_SHEET_WIDTH_FRACTION = 0.9f
 private const val GRID_THUMBNAIL_SIZE_PX = 320

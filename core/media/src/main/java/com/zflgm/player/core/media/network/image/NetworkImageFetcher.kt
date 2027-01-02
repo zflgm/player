@@ -11,9 +11,15 @@ import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import coil3.size.pxOrElse
 import coil3.toAndroidUri
+import com.zflgm.player.core.common.image.NetworkImageForegroundKey
 import com.zflgm.player.core.media.network.NetworkUri
+import com.zflgm.player.core.media.network.datasource.NetworkOperationPriority
 import com.zflgm.player.core.media.network.isNetworkImageFile
+import java.util.concurrent.atomic.AtomicBoolean
+import okio.Buffer
 import okio.FileSystem
+import okio.Source
+import okio.Timeout
 import okio.buffer
 import okio.source
 
@@ -71,13 +77,25 @@ class NetworkImageFetcher internal constructor(
     private val request: Uri,
     private val spec: NetworkImageFetchSpec,
     private val repository: NetworkImageRepository,
+    private val foreground: Boolean,
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
         if (!isNetworkImageUri(request)) return null
 
-        val file = repository.cachedOrFetch(request, spec)
-        val source = file.source().buffer()
+        val priority = if (foreground) {
+            NetworkOperationPriority.FOREGROUND
+        } else {
+            NetworkOperationPriority.BACKGROUND
+        }
+        val file = repository.cachedOrFetch(request, spec, priority)
+        repository.retainFile(file)
+        val source = try {
+            ReleaseOnCloseSource(file.source()) { repository.releaseFile(file) }.buffer()
+        } catch (error: Throwable) {
+            repository.releaseFile(file)
+            throw error
+        }
         return try {
             SourceFetchResult(
                 source = ImageSource(
@@ -109,7 +127,28 @@ class NetworkImageFetcher internal constructor(
                 request = uri,
                 spec = NetworkImageFetchSpec.forRequestedEdge(requested),
                 repository = repository,
+                foreground = options.extras.get(NetworkImageForegroundKey) ?: false,
             )
+        }
+    }
+}
+
+/** Keeps a cache file protected from trim/invalidate until Coil closes its source. */
+private class ReleaseOnCloseSource(
+    private val delegate: Source,
+    private val onClose: () -> Unit,
+) : Source {
+    private val closed = AtomicBoolean(false)
+
+    override fun read(sink: Buffer, byteCount: Long): Long = delegate.read(sink, byteCount)
+
+    override fun timeout(): Timeout = delegate.timeout()
+
+    override fun close() {
+        try {
+            delegate.close()
+        } finally {
+            if (closed.compareAndSet(false, true)) onClose()
         }
     }
 }

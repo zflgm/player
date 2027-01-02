@@ -14,5 +14,6 @@ fun NetworkGalleryScreen(
         state = state,
         onNavigateUp = { viewModel.onAction(NetworkGalleryAction.NavigateUp) },
         onRetry = { viewModel.onAction(NetworkGalleryAction.Retry) },
+        thumbnailFileFor = viewModel::cachedThumbnailFile,
     )
 }

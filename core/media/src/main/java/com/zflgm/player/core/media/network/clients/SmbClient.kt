@@ -222,6 +222,45 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient, Rand
         )
     }
 
+    override suspend fun openPipelinedStream(
+        path: String,
+        offset: Long,
+        pipelineDepth: Int,
+    ): InputStream = withContext(Dispatchers.IO) {
+        if (!isConnected()) connect().getOrThrow()
+        val file = openReadFile(ensureShare(), path)
+        val size = try {
+            file.fileInformation.standardInformation.endOfFile
+        } catch (t: Throwable) {
+            runCatching { file.close() }
+            throw t
+        }
+        if (size <= 0L || offset >= size) {
+            return@withContext DirectSmbInputStream(
+                reader = { fileOffset, buffer, destOffset, length ->
+                    file.read(buffer, fileOffset, destOffset, length)
+                },
+                startOffset = offset,
+                onClosed = { runCatching { file.close() } },
+            )
+        }
+        try {
+            SmbPipelinedInputStream(
+                size = size,
+                startOffset = offset,
+                pipelineDepth = pipelineDepth,
+                executor = imagePipelineExecutor,
+                reader = { fileOffset, buffer, destOffset, length ->
+                    file.read(buffer, fileOffset, destOffset, length)
+                },
+                onClosed = { closeAsync { runCatching { file.close() } } },
+            )
+        } catch (t: Throwable) {
+            closeAsync { runCatching { file.close() } }
+            throw t
+        }
+    }
+
     /**
      * One SMB file handle that supports concurrent positioned reads. This is the video lane's
      * sticky handle: seeks only move the read offset, so the TCP session and tree connect stay
@@ -642,6 +681,13 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient, Rand
         val asyncCloseExecutor: java.util.concurrent.ExecutorService =
             Executors.newCachedThreadPool { runnable ->
                 Thread(runnable, "smb-async-close").apply { isDaemon = true }
+            }
+
+        // Shared by whole-file image streams. At most a few downloads run at once (foreground +
+        // background budgets), each keeping up to four 1 MiB SMB READs in flight.
+        val imagePipelineExecutor: java.util.concurrent.ExecutorService =
+            Executors.newFixedThreadPool(12) { runnable ->
+                Thread(runnable, "smb-image-pipeline").apply { isDaemon = true }
             }
 
         private fun isCancellation(t: Throwable): Boolean {

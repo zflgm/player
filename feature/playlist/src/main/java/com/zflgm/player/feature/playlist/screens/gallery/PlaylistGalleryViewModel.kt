@@ -16,6 +16,7 @@ import com.zflgm.player.core.model.playlistUriDisplayName
 import com.zflgm.player.core.ui.R
 import com.zflgm.player.core.ui.gallery.GalleryImageItem
 import com.zflgm.player.core.ui.gallery.GalleryReaderUiState
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -71,6 +72,9 @@ class PlaylistGalleryViewModel(
     init {
         load()
     }
+
+    /** Existing local thumbnail for an instant reader placeholder; never triggers a network fetch. */
+    fun cachedThumbnailFile(uri: Uri): File? = imageRepository.cachedThumbnail(uri)
 
     fun onAction(action: PlaylistGalleryAction) {
         when (action) {

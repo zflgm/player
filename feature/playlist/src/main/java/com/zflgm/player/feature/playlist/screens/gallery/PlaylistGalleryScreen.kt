@@ -35,5 +35,6 @@ fun PlaylistGalleryScreen(
         onNavigateUp = { viewModel.onAction(PlaylistGalleryAction.NavigateUp) },
         onRetry = { viewModel.onAction(PlaylistGalleryAction.Retry) },
         onDeleteImage = { image -> viewModel.onAction(PlaylistGalleryAction.Delete(image)) },
+        thumbnailFileFor = viewModel::cachedThumbnailFile,
     )
 }

@@ -1,6 +1,7 @@
 package com.zflgm.player
 
 import android.content.Context
+import android.util.Log
 import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
@@ -40,6 +41,11 @@ class AppModule {
     ): NetworkImageRepository = NetworkImageRepository(
         directory = context.cacheDir.resolve("network_image_thumbs"),
         sessions = networkSessions,
+        onTiming = if (BuildConfig.BUILD_TYPE == "debug" || BuildConfig.IMAGE_TIMING_ENABLED) {
+            { timing -> Log.d("NetworkImageRepo", timing.toString()) }
+        } else {
+            null
+        },
     )
 
     @Single

@@ -88,6 +88,17 @@ interface NetworkClient {
     suspend fun openDirectStream(path: String, offset: Long = 0L): InputStream = openStream(path, offset)
 
     /**
+     * Opens a bulk read stream optimized for whole-file downloads such as an image. SMB keeps
+     * several positioned 1 MiB READs in flight while the caller drains the stream in order;
+     * protocols without a pipelined implementation fall back to [openDirectStream].
+     */
+    suspend fun openPipelinedStream(
+        path: String,
+        offset: Long = 0L,
+        pipelineDepth: Int = 4,
+    ): InputStream = openDirectStream(path, offset)
+
+    /**
      * Permanently deletes the file at [path]. Directories are not supported: a folder is a container
      * the user built up, and deleting one by accident takes a whole season with it.
      *

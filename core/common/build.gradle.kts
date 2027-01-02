@@ -31,6 +31,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.github.albfernandez.juniversalchardet)
+    implementation(libs.coil.compose)
 
     // Koin
     implementation(libs.koin.core)

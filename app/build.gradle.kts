@@ -19,6 +19,9 @@ android {
         versionCode = 8
         versionName = "1.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Opt-in timing logs for release A/B builds (e.g. -PimageTiming=true); debug builds log anyway.
+        val imageTiming = (project.findProperty("imageTiming") as String?)?.toBoolean() ?: false
+        buildConfigField("boolean", "IMAGE_TIMING_ENABLED", imageTiming.toString())
     }
 
     buildFeatures {
